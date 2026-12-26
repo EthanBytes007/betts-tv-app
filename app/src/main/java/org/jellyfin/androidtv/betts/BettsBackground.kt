@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -29,14 +30,19 @@ fun BettsPageBackground() {
 		Canvas(Modifier.fillMaxSize()) {
 			// The very first frame can be empty, and a glow without a size crashes
 			if (size.width <= 0f) return@Canvas
-			drawRect(
-				Brush.radialGradient(
-					0f to look.glow,
-					1f to Color.Transparent,
+			// Wide and shallow, as on the web, so it has faded out where the curtains end
+			scale(1f, size.height * 0.525f / (size.width * 0.9f), pivot = Offset.Zero) {
+				drawCircle(
+					Brush.radialGradient(
+						0f to look.glow,
+						1f to Color.Transparent,
+						center = Offset(size.width / 2f, 0f),
+						radius = size.width * 0.9f,
+					),
+					radius = size.width * 0.9f,
 					center = Offset(size.width / 2f, 0f),
-					radius = size.width * 0.62f,
 				)
-			)
+			}
 		}
 		if (season == BettsSeason.THEATRE) {
 			Image(

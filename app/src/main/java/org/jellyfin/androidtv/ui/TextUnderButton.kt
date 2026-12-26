@@ -72,8 +72,8 @@ class TextUnderButton @JvmOverloads constructor(
 			cornerRadius = Style.WIDE_ROUNDING.dp(context).toFloat()
 			setStroke(Style.RING.dp(context), look.lamp.toArgb())
 		}
-		binding.pill.scaleX = if (selected) Style.FOCUS_SCALE else 1f
-		binding.pill.scaleY = if (selected) Style.FOCUS_SCALE else 1f
+		binding.pill.scaleX = if (selected && !wide) Style.FOCUS_SCALE else 1f
+		binding.pill.scaleY = if (selected && !wide) Style.FOCUS_SCALE else 1f
 
 		// Watched and favorite light up in brass
 		val ink = if (filled) look.onAccent.toArgb() else if (isActivated) look.lamp.toArgb() else Color.WHITE

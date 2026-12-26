@@ -30,5 +30,5 @@ key $UP $LEFT $OK; sleep 7; key $UP; sleep 1; key $OK; sleep 4; shot new-year-si
 key $OK $OK; sleep 6; shot theatre-signin
 key $DOWN $OK; sleep 15; shot theatre-home
 key $DOWN; sleep 3; shot theatre-rows
-key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode
+key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode; key $RIGHT $RIGHT; sleep 1; shot theatre-episode-buttons
 adb shell pidof tv.betts.app && echo "STILL RUNNING"

@@ -68,7 +68,7 @@ class MyDetailsOverviewRowPresenter(
 				val parent = button.parent
 				if (parent is ViewGroup) parent.removeView(button)
 
-				button.updatePadding(right = 10.dp(context))
+				button.updatePadding(right = (if (button.wide) 10 else 2).dp(context))
 				binding.fdButtonRow.addView(button)
 			}
 		}
