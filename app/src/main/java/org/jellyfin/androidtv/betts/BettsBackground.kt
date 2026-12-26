@@ -27,6 +27,8 @@ fun BettsPageBackground() {
 
 	Box(Modifier.fillMaxSize().background(look.background)) {
 		Canvas(Modifier.fillMaxSize()) {
+			// The very first frame can be empty, and a glow without a size crashes
+			if (size.width <= 0f) return@Canvas
 			drawRect(
 				Brush.radialGradient(
 					0f to look.glow,
