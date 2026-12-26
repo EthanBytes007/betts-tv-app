@@ -2,11 +2,7 @@
 
 The Betts.TV app for onn, Google TV, Shield and Fire TV boxes. It is [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) 0.20.3 with the Betts.TV look, and it installs beside the official app. It is not made or supported by the Jellyfin project.
 
-| Look | Dates |
-|---|---|
-| New Year's | Dec 31 to Jan 1 |
-| Christmas | Dec 1 to Dec 30 |
-| Movie theatre | The rest of the year |
+The look isn't in here. It comes from the [betts-tv-theme](https://github.com/EthanBytes007/betts-tv-theme/tree/main/tv) repository: holidays, dates, greetings, logos, colors, pictures and animated scenes. TVs pick up changes by themselves. The app only keeps a copy for its first start and for when GitHub can't be reached.
 
 The star at the top of the sign-in screen steps through the looks.
 
@@ -16,21 +12,21 @@ On the TV, open **Downloader** and enter `github.com/EthanBytes007/betts-tv-app/
 
 ## Publish a version
 
-Push a tag such as `v1.0.0`. GitHub tests it, builds it and publishes the APK.
-
-Releases need a permanent signing key, or updates won't install over older versions. Make one once, back it up, and never commit it:
+Push a tag with a short note, which people see on their TV:
 
 ```
-keytool -genkeypair -keystore betts.jks -alias betts -keyalg RSA -keysize 4096 -validity 10000
+git tag -a v1.0.1 -m "Faster home screen"
+git push origin v1.0.1
 ```
 
-Add these under **Settings > Secrets and variables > Actions**: `KEYSTORE_BASE64` (the file, base64 encoded), `KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+GitHub tests it, builds it and publishes it. Each TV offers it the next time the app is opened, or from **Settings > About > Check for updates**.
+
+Android only accepts an update signed with the same key as the installed app. The key is in two repository secrets, `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. [`tools/make-signing-key.ps1`](tools/make-signing-key.ps1) makes one on Windows. **Keep a backup of the key and its password.** Without them, every TV has to uninstall the app to get a new version.
 
 ## Where things are
 
-- `app/src/main/java/org/jellyfin/androidtv/betts`: season dates, scenes and fireworks
-- `app/src/main/res/drawable-nodpi/betts_*`: artwork, made from the betts-tv-theme repository
-- `app/src/main/res/values/theme_betts.xml` and `ui/base/colorScheme.kt`: colors
+- `app/src/main/java/org/jellyfin/androidtv/betts`: reads and draws the look, the home banner and the updater
+- `app/src/main/assets/look`: the copy of the look that comes with the app
 
 ## License
 

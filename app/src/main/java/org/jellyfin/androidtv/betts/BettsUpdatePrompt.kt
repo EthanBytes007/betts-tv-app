@@ -16,8 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,24 +86,30 @@ private fun Message(
 	progress: Float? = null,
 	action: Pair<String, () -> Unit>? = null,
 	other: Pair<String, () -> Unit>? = null,
-) = Column(
-	verticalArrangement = Arrangement.spacedBy(14.dp),
-	modifier = Modifier
-		.width(440.dp)
-		.background(JellyfinTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-		.padding(28.dp),
 ) {
-	Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-	if (text != null) Text(text, color = Color(0xDBFFFFFF), fontSize = 15.sp, lineHeight = 21.sp)
-	if (progress != null) {
-		Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0x59FFFFFF), CircleShape)) {
-			Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(BettsLooks.colors.lamp, CircleShape))
+	// Each message gets the remote's attention, not only the first
+	val focusRequester = remember { FocusRequester() }
+	LaunchedEffect(title) { if (action != null) focusRequester.requestFocus() }
+
+	Column(
+		verticalArrangement = Arrangement.spacedBy(14.dp),
+		modifier = Modifier
+			.width(440.dp)
+			.background(JellyfinTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+			.padding(28.dp),
+	) {
+		Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+		if (text != null) Text(text, color = Color(0xDBFFFFFF), fontSize = 15.sp, lineHeight = 21.sp)
+		if (progress != null) {
+			Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0x59FFFFFF), CircleShape)) {
+				Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(BettsLooks.colors.lamp, CircleShape))
+			}
 		}
-	}
-	if (action != null) {
-		Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
-			Button(onClick = action.second) { Text(action.first, fontWeight = FontWeight.W600) }
-			if (other != null) Button(onClick = other.second) { Text(other.first, fontWeight = FontWeight.W600) }
+		if (action != null) {
+			Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+				Button(onClick = action.second, modifier = Modifier.focusRequester(focusRequester)) { Text(action.first, fontWeight = FontWeight.W600) }
+				if (other != null) Button(onClick = other.second) { Text(other.first, fontWeight = FontWeight.W600) }
+			}
 		}
 	}
 }

@@ -28,10 +28,14 @@ jobs:
       - name: Signing key
         env:
           KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEY" ]; then
-            echo "$KEY" | base64 -d > "$RUNNER_TEMP/betts.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/betts.jks" >> "$GITHUB_ENV"
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/betts.p12"
+            alias=$(keytool -list -keystore "$RUNNER_TEMP/betts.p12" -storepass:env PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+            [ -n "$alias" ] || { echo "::error::The signing key or its password isn't right."; exit 1; }
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/betts.p12" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "::error::Add the signing secrets before publishing a release (see README)."; exit 1
           else
@@ -40,8 +44,7 @@ jobs:
       - name: Test and build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           ./gradlew testDebugUnitTest assembleRelease
           mkdir -p out && cp app/build/outputs/apk/release/*.apk out/betts-tv.apk
@@ -54,4 +57,17 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/betts-tv.apk --title "Betts.TV $GITHUB_REF_NAME" --generate-notes
+        run: |
+          # The app reads version.json to find out that there is a newer version
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          export CODE=$("$tools/aapt2" dump badging out/betts-tv.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
+          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          export NOTES=$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME")
+          python3 - <<'PY'
+          import hashlib, json, os
+          apk = open("out/betts-tv.apk", "rb").read()
+          json.dump({"versionCode": int(os.environ["CODE"]), "version": os.environ["GITHUB_REF_NAME"].lstrip("v"), "notes": os.environ["NOTES"],
+                     "apk": "betts-tv.apk", "size": len(apk), "sha256": hashlib.sha256(apk).hexdigest()}, open("out/version.json", "w"), indent=2)
+          PY
+          cat out/version.json
+          gh release create "$GITHUB_REF_NAME" out/betts-tv.apk out/version.json --title "Betts.TV $GITHUB_REF_NAME" --notes "$NOTES" --latest
