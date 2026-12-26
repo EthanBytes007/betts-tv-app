@@ -1,0 +1,37 @@
+name: Publish test build
+
+# Puts an APK that was already built by the Betts.TV workflow on the "test" release.
+# Started by hand only. Test builds are never marked as the latest release.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Number of the Betts.TV run to publish
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Get the APK
+        run: gh run download "$RUN_ID" -n betts-tv -D out
+      - name: Check it
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging out/betts-tv.apk | grep -E "^package|^application-label:|leanback|native-code|^sdkVersion|^minSdkVersion"
+          "$tools/apksigner" verify --verbose out/betts-tv.apk | head -5
+          sha256sum out/betts-tv.apk; ls -l out
+      - name: Publish
+        run: |
+          commit=$(gh run view "$RUN_ID" --json headSha -q .headSha)
+          gh release view test >/dev/null 2>&1 || gh release create test --target "$commit" --prerelease --title "Betts.TV test build" --notes "For testing only. Uninstall it before installing the first full release."
+          gh release upload test out/betts-tv.apk --clobber
