@@ -1,5 +1,6 @@
 # Makes the key that signs Betts.TV, on your own PC. Nothing is sent anywhere.
 # Run it once, then follow what it prints. Works in the PowerShell that comes with Windows.
+param([switch]$OnlyMakeKey)
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Betts.TV signing key'
 $file = Join-Path $folder 'betts-tv.p12'
@@ -20,6 +21,7 @@ try {
     Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
 }
 Set-Content (Join-Path $folder 'password.txt') $password
+if ($OnlyMakeKey) { return }
 
 $page = 'https://github.com/EthanBytes007/betts-tv-app/settings/secrets/actions/new'
 Write-Host "`nYour key is in: $folder`nBack up that folder somewhere safe, such as a USB drive.`n"

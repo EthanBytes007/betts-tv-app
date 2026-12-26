@@ -1,0 +1,28 @@
+name: Signing key script test
+
+# Makes a throwaway key with the Windows script and checks that Android's tools accept it. Started by hand.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: powershell
+        run: |
+          .\tools\make-signing-key.ps1 -OnlyMakeKey
+          .\tools\make-signing-key.ps1 -OnlyMakeKey
+          $folder = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Betts.TV signing key'
+          Copy-Item "$folder\*" .
+          "certificates left behind: $((Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=Betts.TV').Count)"
+      - shell: bash
+        run: |
+          export PASSWORD=$(tr -d '\r\n' < password.txt)
+          base64 -w0 betts-tv.p12 | base64 -d > round.p12
+          alias=$(keytool -list -keystore round.p12 -storepass:env PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1); echo "alias found: ${#alias} characters"
+          echo hello > a.txt; jar cf a.jar a.txt
+          jarsigner -keystore round.p12 -storepass:env PASSWORD -keypass:env PASSWORD a.jar "$alias" | tail -3; jarsigner -verify a.jar | head -3

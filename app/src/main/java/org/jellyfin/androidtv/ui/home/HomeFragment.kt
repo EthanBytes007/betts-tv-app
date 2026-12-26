@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.fragment.app.Fragment
@@ -144,6 +145,8 @@ class HomeFragment : Fragment() {
 						modifier = Modifier
 							// Moved instead of resized, so the rows aren't laid out again on every frame
 							.offset { IntOffset(0, (BettsBannerHeight.toPx() * bannerShare).roundToInt()) }
+							// The rows take the focus when they finish loading, even if the banner has it. Give it back.
+							.onFocusChanged { if (it.hasFocus && showBanner) scope.launch { bannerFocusRequester.requestFocus() } }
 							.focusGroup()
 							.focusRequester(rowsFocusRequester)
 							.focusProperties {
@@ -156,7 +159,7 @@ class HomeFragment : Fragment() {
 										cancelFocusChange()
 										scope.launch {
 											rowsSupportFragment?.selectedPosition = 0
-											bannerOpen = true
+											if (showBanner) bannerFocusRequester.requestFocus() else bannerOpen = true
 										}
 									} else {
 										rowsSupportFragment?.selectedPosition = 0
