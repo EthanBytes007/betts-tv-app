@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.betts
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -56,7 +59,6 @@ import kotlin.time.Duration.Companion.seconds
 val BettsBannerHeight = 285.dp
 
 private val SLIDE_TIME = 9.seconds
-private val NIGHT = Color(0xFF0A0607)
 private val SOFT_WHITE = Color(0xDBFFFFFF)
 
 /** Which title is showing. Shared by the full-screen picture and the text on top of it. */
@@ -92,6 +94,7 @@ class BettsBannerState {
 @Suppress("MagicNumber")
 @Composable
 fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
+	val night = BettsLook.palette.background
 	Box(modifier.fillMaxSize()) {
 		Crossfade(
 			targetState = state.current?.backdropUrl,
@@ -121,8 +124,8 @@ fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
 						0f to Color(0x99000000),
 						0.24f to Color.Transparent,
 						0.5f to Color.Transparent,
-						0.74f to NIGHT.copy(alpha = 0.88f),
-						1f to NIGHT,
+						0.74f to night.copy(alpha = 0.88f),
+						1f to night,
 					)
 				)
 		)
@@ -309,17 +312,41 @@ private fun NewYearWords() {
 	Text(newYearCountdown(now), color = Color(0xFFFFD77A), fontSize = 22.sp, fontWeight = FontWeight.W600)
 }
 
+/** A brass admission ticket at the theatre, a plain pill during the holidays. */
 @Suppress("MagicNumber")
 @Composable
-private fun Tag(text: String) = Text(
-	text = text,
-	color = Color.White,
-	fontSize = 12.sp,
-	fontWeight = FontWeight.W600,
-	modifier = Modifier
-		.background(Color(0x40FFFFFF), CircleShape)
-		.padding(horizontal = 12.dp, vertical = 4.dp),
-)
+private fun Tag(text: String) {
+	val ticket = rememberBettsSeason() == BettsSeason.THEATRE
+
+	Text(
+		text = text,
+		color = if (ticket) Color(0xFF2A0D0C) else Color.White,
+		fontSize = 12.sp,
+		fontWeight = if (ticket) FontWeight.Bold else FontWeight.W600,
+		modifier = Modifier
+			.then(
+				if (ticket) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFD98F), Color(0xFFE6A648))), TicketShape)
+				else Modifier.background(Color(0x33FFFFFF), CircleShape)
+			)
+			.padding(horizontal = if (ticket) 16.dp else 12.dp, vertical = if (ticket) 5.dp else 4.dp),
+	)
+}
+
+/** A rectangle with a half circle punched out of each end. */
+@Suppress("MagicNumber")
+private val TicketShape = GenericShape { size, _ ->
+	val notch = size.height * 0.2f
+	val middle = size.height / 2f
+	moveTo(0f, 0f)
+	lineTo(size.width, 0f)
+	lineTo(size.width, middle - notch)
+	arcTo(Rect(Offset(size.width, middle), notch), 270f, -180f, false)
+	lineTo(size.width, size.height)
+	lineTo(0f, size.height)
+	lineTo(0f, middle + notch)
+	arcTo(Rect(Offset(0f, middle), notch), 90f, -180f, false)
+	close()
+}
 
 private fun Modifier.onDirection(
 	left: (() -> Unit)? = null,

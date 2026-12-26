@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.androidtv.betts.BettsLook
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -40,6 +42,7 @@ class MainActivity : FragmentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+	private val api by inject<ApiClient>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -61,6 +64,9 @@ class MainActivity : FragmentActivity() {
 			.onEach {
 				interactionTrackerViewModel.notifyInteraction(canCancel = false, userInitiated = false)
 			}.launchIn(lifecycleScope)
+
+		// Follow the colors in the server's Custom CSS and the published holiday dates
+		lifecycleScope.launch { BettsLook.refresh(applicationContext, api) }
 
 		setContent {
 			JellyfinTheme {

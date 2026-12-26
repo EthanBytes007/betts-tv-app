@@ -1,17 +1,19 @@
 package org.jellyfin.androidtv.ui.base
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.ui.graphics.Color
+import org.jellyfin.androidtv.betts.BettsLook
+import org.jellyfin.androidtv.betts.BettsPalette
 import org.jellyfin.design.Tokens
 
-fun colorScheme(): ColorScheme = ColorScheme(
-	background = Color(0xFF0A0607),
+fun colorScheme(look: BettsPalette = BettsLook.palette): ColorScheme = ColorScheme(
+	background = look.background,
 	onBackground = Tokens.Color.colorBluegrey25,
-	button = Color(0xB34D383B),
+	button = Color(0x29FFFFFF),
 	onButton = Color(0xFFDDDDDD),
-	buttonFocused = Color(0xFFFFF8EC),
-	onButtonFocused = Color(0xFF160A0B),
+	buttonFocused = look.accent,
+	onButtonFocused = look.onAccent,
 	buttonDisabled = Color(0x33747474),
 	onButtonDisabled = Color(0xFF686868),
 	buttonActive = Color(0x4DCCCCCC),
@@ -22,22 +24,22 @@ fun colorScheme(): ColorScheme = ColorScheme(
 	onInputFocused = Color(0xFFDDDDDD),
 	selectionControl = Color(0xB3747474),
 	onSelectionControl = Tokens.Color.colorBluegrey25,
-	selectionControlActive = Color(0xFFF0B95A),
+	selectionControlActive = look.lamp,
 	rangeControlBackground = Tokens.Color.colorBluegrey700,
-	rangeControlFill = Color(0xFFF0B95A),
+	rangeControlFill = look.lamp,
 	rangeControlKnob = Tokens.Color.colorBluegrey100,
 	seekbarBuffer = Tokens.Color.colorBluegrey300,
 	recording = Tokens.Color.colorRed300,
 	onRecording = Tokens.Color.colorRed25,
-	badge = Color(0xFFF0B95A),
-	onBadge = Color(0xFF160A0B),
+	badge = Color(0xC71E1E20),
+	onBadge = Color.White,
 	listHeader = Tokens.Color.colorGrey50,
 	listOverline = Tokens.Color.colorGrey500,
 	listHeadline = Tokens.Color.colorGrey25,
 	listCaption = Tokens.Color.colorGrey200,
 	listButton = Color.Transparent,
-	listButtonFocused = Color(0xFF4D383B),
-	surface = Color(0xFF1F1315),
+	listButtonFocused = look.blank,
+	surface = look.surface,
 	scrim = Tokens.Color.colorBlack.copy(alpha = 0.67f),
 )
 
@@ -86,4 +88,5 @@ data class ColorScheme(
 	val scrim: Color,
 )
 
-val LocalColorScheme = staticCompositionLocalOf { colorScheme() }
+// Worked out on every read, so new colors from the server show up straight away
+val LocalColorScheme = compositionLocalWithComputedDefaultOf { colorScheme() }

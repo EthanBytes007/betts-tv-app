@@ -15,7 +15,7 @@ def clip(path): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "
 plot = "A made-up story for testing. Two friends follow a strange light over the hills and find more than they expected, with only one night to get home."
 for i, (t, a, b) in enumerate([("Paper Moons", "#274b8f", "#e08a5b"), ("The Long Harbor", "#0f5257", "#f2c14e"), ("Copper Sky", "#5a1a3c", "#f08a4b")]):
     d = f"{M}/movies/{t} (202{i+4})"; os.makedirs(d); clip(f"{d}/{t} (202{i+4}).mp4"); art(d, t, a, b, logo=i != 1)
-    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa></movie>")
+    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa><genre>Adventure</genre><genre>Mystery</genre><director>Dana Reyes</director>" + "".join(f"<actor><name>{n}</name><role>{r}</role></actor>" for n, r in (("Alex Kim", "Sam"), ("Jo Marsh", "Riley"), ("Lee Ortiz", "The Captain"))) + "</movie>")
 d = f"{M}/shows/Night Ferry (2025)"; os.makedirs(d + "/Season 01"); art(d, "Night Ferry", "#1b2a6b", "#7bd3c0")
 open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{plot}</plot><year>2025</year></tvshow>")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
@@ -38,6 +38,7 @@ for _ in range(60):
     n = call("GET", "/Items/Counts", token=k)
     if n["MovieCount"] == 3 and n["EpisodeCount"] == 3: break
     time.sleep(3)
+call("POST", "/System/Configuration/branding", {"LoginDisclaimer": "", "SplashscreenEnabled": False, "CustomCss": ":root { --tv-accent: #c9f7d0; --tv-on-accent: #06200c; --tv-lamp: #5fe08a; }"}, k)
 call("POST", "/Users/New", {"Name": "guest", "Password": "guest1234"}, k)
 for user in call("GET", "/Users", token=k): user["Policy"]["IsHidden"] = False; call("POST", f"/Users/{user['Id']}/Policy", user["Policy"], k)
 time.sleep(40); print("ready", n)

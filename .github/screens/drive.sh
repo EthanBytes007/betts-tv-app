@@ -20,10 +20,12 @@ key $DOWN; sleep 1; key $LEFT; sleep 2; shot banner-again
 key $OK; sleep 9; shot playing
 key $BACK; sleep 5; shot returned
 key $RIGHT $OK; sleep 5; shot details
+key $RIGHT; sleep 1; shot details-round-button
+key $DOWN; sleep 2; shot details-cast
 key $BACK; sleep 3; key $DOWN $DOWN; sleep 2; key $BACK; sleep 2; shot back-opens-banner
-key $UP $LEFT $OK; sleep 7; shot switch-user
-key $UP; sleep 1; shot signin-toolbar
-key $OK; sleep 4; shot new-year-signin
-key $DOWN $OK; sleep 15; shot new-year-home
-key $OK; sleep 3; shot new-year-next
+key $UP $LEFT $OK; sleep 7; key $UP; sleep 1; key $OK; sleep 4; shot new-year-signin
+key $OK $OK; sleep 6; shot theatre-signin
+key $DOWN $OK; sleep 15; shot theatre-home
+key $DOWN; sleep 3; shot theatre-rows
+key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode
 adb shell pidof tv.betts.app && echo "STILL RUNNING"

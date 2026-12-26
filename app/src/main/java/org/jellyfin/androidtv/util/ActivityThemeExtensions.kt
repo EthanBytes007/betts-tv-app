@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.util
 
+import org.jellyfin.androidtv.betts.BettsSeason
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -14,7 +15,9 @@ import timber.log.Timber
  */
 private val AppTheme.style
 	get() = when (this) {
-		AppTheme.BETTS -> R.style.Theme_Jellyfin_Betts
+		AppTheme.BETTS ->
+			if (BettsSeason.now() == BettsSeason.THEATRE) R.style.Theme_Jellyfin_Betts
+			else R.style.Theme_Jellyfin_Betts_Holiday
 		AppTheme.DARK -> R.style.Theme_Jellyfin
 		AppTheme.EMERALD -> R.style.Theme_Jellyfin_Emerald
 		AppTheme.MUTED_PURPLE -> R.style.Theme_Jellyfin_MutedPurple
@@ -24,7 +27,7 @@ private val AppTheme.style
  * Private view model for the [applyTheme] extension to store the currently set theme.
  */
 class ThemeViewModel : ViewModel() {
-	var theme: AppTheme? = null
+	var style: Int? = null
 }
 
 /**
@@ -37,14 +40,14 @@ fun FragmentActivity.applyTheme() {
 	val userPreferences by inject<UserPreferences>()
 	val theme = userPreferences[UserPreferences.appTheme]
 
-	if (viewModel.theme != theme) {
-		if (viewModel.theme != null) {
+	if (viewModel.style != theme.style) {
+		if (viewModel.style != null) {
 			Timber.i("Recreating activity to apply theme")
-			viewModel.theme = null
+			viewModel.style = null
 			recreate()
 		} else {
 			Timber.i("Applying theme $theme")
-			viewModel.theme = theme
+			viewModel.style = theme.style
 			setTheme(theme.style)
 		}
 	}

@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.ui.presentation
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -258,7 +261,7 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 	)
 
 	BaseRowType.Person -> BaseRowItemDisplayConfig(
-		aspectRatio = ImageHelper.ASPECT_RATIO_7_9.toFloat(),
+		aspectRatio = 1f,
 		image = getImage(imageType),
 		iconRes = R.drawable.ic_user,
 	)
@@ -305,6 +308,7 @@ private fun CardViewHolderContent(
 	}
 
 	val usePreview = displayConfig.overrideShowInfo ?: showInfo
+	val shape = if (item.baseRowType == BaseRowType.Person) CircleShape else JellyfinTheme.shapes.medium
 
 	val card = @Composable {
 		ItemCard(
@@ -375,6 +379,8 @@ private fun CardViewHolderContent(
 			},
 			modifier = Modifier
 				.size(size)
+				.then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier),
+			shape = shape,
 		)
 	}
 

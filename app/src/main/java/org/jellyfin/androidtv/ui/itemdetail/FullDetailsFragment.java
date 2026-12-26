@@ -260,6 +260,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                             if (mResumeButton != null) {
                                 boolean resumeVisible = (mBaseItem.getType() == BaseItemKind.SERIES && !mBaseItem.getUserData().getPlayed()) || JavaCompat.getCanResume(mBaseItem);
                                 mResumeButton.setVisibility(resumeVisible ? View.VISIBLE : View.GONE);
+                                if (playButton != null) playButton.setWide(!resumeVisible);
                                 if (JavaCompat.getCanResume(mBaseItem)) {
                                     mResumeButton.setLabel(getString(R.string.lbl_resume_from, TimeUtils.formatMillis((mBaseItem.getUserData().getPlaybackPositionTicks() / 10000) - getResumePreroll())));
                                 }
@@ -416,14 +417,12 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
             // Figure image size
             Double aspect = imageHelper.getValue().getImageAspectRatio(item, false);
-            posterHeight = aspect > 1 ? Utils.convertDpToPixel(requireContext(), 160) : Utils.convertDpToPixel(requireContext(), item.getType() == BaseItemKind.PERSON || item.getType() == BaseItemKind.MUSIC_ARTIST ? 300 : 200);
+            posterHeight = Utils.convertDpToPixel(requireContext(), aspect > 1 ? 200 : 320);
 
             mDetailsOverviewRow = new MyDetailsOverviewRow(item);
 
-            String primaryImageUrl = imageHelper.getValue().getLogoImageUrl(mBaseItem, 600);
-            if (primaryImageUrl == null) {
-                primaryImageUrl = imageHelper.getValue().getPrimaryImageUrl(mBaseItem, false, null, posterHeight);
-            }
+            // The poster leads the page, as on the web. The title is written beside it.
+            String primaryImageUrl = imageHelper.getValue().getPrimaryImageUrl(mBaseItem, false, null, posterHeight);
 
             mDetailsOverviewRow.setSummary(item.getOverview());
             switch (item.getType()) {
@@ -785,6 +784,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         });
 
         if (BaseItemExtensionsKt.canPlay(baseItem)) {
+            mResumeButton.setWide(true);
             mDetailsOverviewRow.addAction(mResumeButton);
             boolean isSeries = baseItem.getType() == BaseItemKind.SERIES;
             boolean isStarted = baseItem.getUserData().getPlayedPercentage() != null && baseItem.getUserData().getPlayedPercentage() > 0;
@@ -1075,6 +1075,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
         boolean resumeButtonVisible = (isSeries && isStarted && !isFinished) || (JavaCompat.getCanResume(mBaseItem));
         mResumeButton.setVisibility(resumeButtonVisible ? View.VISIBLE : View.GONE);
+        // Only the main action is wide
+        playButton.setWide(!resumeButtonVisible);
 
         if (resumeButtonVisible) {
             mResumeButton.requestFocus();
