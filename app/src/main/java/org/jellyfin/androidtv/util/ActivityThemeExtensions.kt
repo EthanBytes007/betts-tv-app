@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.util
 
-import org.jellyfin.androidtv.betts.BettsSeason
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -15,9 +14,7 @@ import timber.log.Timber
  */
 private val AppTheme.style
 	get() = when (this) {
-		AppTheme.BETTS ->
-			if (BettsSeason.now() == BettsSeason.THEATRE) R.style.Theme_Jellyfin_Betts
-			else R.style.Theme_Jellyfin_Betts_Holiday
+		AppTheme.BETTS -> R.style.Theme_Jellyfin_Betts
 		AppTheme.DARK -> R.style.Theme_Jellyfin
 		AppTheme.EMERALD -> R.style.Theme_Jellyfin_Emerald
 		AppTheme.MUTED_PURPLE -> R.style.Theme_Jellyfin_MutedPurple

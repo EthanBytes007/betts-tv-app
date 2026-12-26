@@ -1,7 +1,7 @@
 package org.jellyfin.androidtv.ui.background
 
 import org.jellyfin.androidtv.betts.BettsPageBackground
-import org.jellyfin.androidtv.betts.BettsLights
+import org.jellyfin.androidtv.betts.BettsTop
 import org.jellyfin.androidtv.betts.BettsArtworkShade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.snap
@@ -60,6 +60,6 @@ fun AppBackground() {
 				AppThemeBackground()
 			}
 		}
-		BettsLights()
+		BettsTop()
 	}
 }

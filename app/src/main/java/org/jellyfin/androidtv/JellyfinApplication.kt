@@ -1,10 +1,16 @@
 package org.jellyfin.androidtv
 
+import org.jellyfin.androidtv.betts.BettsLooks
 import android.app.Application
 import android.content.Context
 import org.jellyfin.androidtv.telemetry.TelemetryService
 
 class JellyfinApplication : Application() {
+	override fun onCreate() {
+		super.onCreate()
+		BettsLooks.restore(this)
+	}
+
 	override fun attachBaseContext(base: Context?) {
 		super.attachBaseContext(base)
 		TelemetryService.init(this)

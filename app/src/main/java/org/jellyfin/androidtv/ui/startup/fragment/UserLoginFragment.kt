@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.startup.fragment
 
+import org.jellyfin.androidtv.betts.BettsLooks
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -75,7 +76,7 @@ class UserLoginFragment : Fragment() {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 				// Update "connecting to ..." text and background
 				userLoginViewModel.server.onEach { server ->
-					val name = server?.name ?: "Betts.TV"
+					val name = server?.name ?: BettsLooks.settings.name
 					binding.subtitle.text = getString(R.string.login_connect_to, name)
 
 					if (server != null) backgroundService.setBackground(server)

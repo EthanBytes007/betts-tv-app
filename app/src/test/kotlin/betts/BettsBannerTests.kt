@@ -33,10 +33,10 @@ class BettsBannerTests : FunSpec({
 		state.current shouldBe c
 	}
 
-	test("New Year adds a slide without a title") {
+	test("A look can add a slide of its own") {
 		val a = title(UUID.randomUUID())
 		val state = BettsBannerState()
-		state.newYear = true
+		state.extraSlide = true
 		state.update(listOf(a))
 		state.count shouldBe 2
 		state.current shouldBe null

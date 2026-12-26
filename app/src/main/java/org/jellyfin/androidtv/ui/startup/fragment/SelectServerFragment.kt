@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.startup.fragment
 
+import org.jellyfin.androidtv.betts.BettsLooks
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -198,9 +199,11 @@ class SelectServerFragment : Fragment() {
 			}
 		}
 
+		binding.welcomeTitle.text = "Welcome to ${BettsLooks.settings.name}!"
+
 		// App info
 		@Suppress("SetTextI18n")
-		binding.appVersion.text = "Betts.TV ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
+		binding.appVersion.text = "${BettsLooks.settings.name} ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 
 		// Set focus to fragment
 		binding.root.requestFocus()

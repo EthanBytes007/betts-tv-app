@@ -1,22 +1,36 @@
 package org.jellyfin.androidtv.betts
 
-import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.core.content.edit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.extensions.brandingApi
-import timber.log.Timber
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.InputStream
+import java.time.LocalDate
 
-/** The colors a Betts.TV look is made of. The names match the settings at the top of the web theme. */
+/*
+ * Everything that makes the app look like Betts.TV is data, kept in the betts-tv-theme repository.
+ * This file describes that data and reads it. Nothing here knows about a particular holiday.
+ * The format is explained in tv/README.md in that repository.
+ */
+
+/** Where a look's files are read from: the copy that comes with the app, or a newer one from GitHub. */
+interface BettsFiles {
+	/** Changes whenever the files do. */
+	val version: String
+
+	fun open(path: String): InputStream?
+}
+
 data class BettsPalette(
 	val accent: Color,
 	val onAccent: Color,
@@ -26,118 +40,330 @@ data class BettsPalette(
 	val surface: Color,
 	val blank: Color,
 ) {
-	companion object {
-		val THEATRE = BettsPalette(
-			accent = Color(0xFFFFF8EC),
-			onAccent = Color(0xFF160A0B),
-			lamp = Color(0xFFF0B95A),
-			background = Color(0xFF0A0607),
-			glow = Color(0xFF35101A),
-			surface = Color(0xFF1F1315),
-			blank = Color(0xFF4D383B),
+	/** Replaces the colors named in [settings], such as "bg" to "#0a0607". */
+	fun with(settings: Map<String, String>): BettsPalette {
+		fun color(name: String, fallback: Color) = settings[name]?.let(::parseColor) ?: fallback
+		return BettsPalette(
+			accent = color("accent", accent),
+			onAccent = color("on-accent", onAccent),
+			lamp = color("lamp", lamp),
+			background = color("bg", background),
+			glow = color("bg-glow", glow),
+			surface = color("surface", surface),
+			blank = color("blank", blank),
 		)
+	}
 
-		/** Used by every holiday, as on the web. */
-		val HOLIDAY = BettsPalette(
+	companion object {
+		/** Plain dark colors, for a look that leaves some out. */
+		val PLAIN = BettsPalette(
 			accent = Color.White,
 			onAccent = Color.Black,
-			lamp = Color(0xFFFFC46B),
-			background = Color(0xFF06080C),
-			glow = Color(0xFF182236),
-			surface = Color(0xFF161B25),
-			blank = Color(0xFF48484C),
+			lamp = Color.White,
+			background = Color(0xFF0B0B0D),
+			glow = Color(0xFF1C1C20),
+			surface = Color(0xFF1A1A1E),
+			blank = Color(0xFF45454A),
 		)
 	}
 }
 
-/**
- * The colors on show. The app comes with the Betts.TV colors, then follows two outside sources:
- *
- * - the server's Custom CSS (Dashboard > Branding), for the everyday colors
- * - seasons.json in the betts-tv-theme repository, for holiday dates and greetings
- *
- * Only colors, dates and greetings are read. Anything missing or unreadable keeps its built-in value,
- * and the last good copy is remembered for the next start.
- */
-object BettsLook {
-	private const val SEASONS_URL = "https://raw.githubusercontent.com/EthanBytes007/betts-tv-theme/main/seasons.json"
-	private const val STORE = "betts_look"
-	private const val KEY_CSS = "css"
-	private const val KEY_SEASONS = "seasons"
-	private const val TIMEOUT_MS = 8_000
-	private const val MAX_SEASONS_LENGTH = 20_000
-
-	var theatre by mutableStateOf(BettsPalette.THEATRE)
-		private set
-
-	val palette get() = if (BettsSeason.now() == BettsSeason.THEATRE) theatre else BettsPalette.HOLIDAY
-
-	/** Brings back what was read last time, so the first screen already has the right look. */
-	fun restore(context: Context) {
-		val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
-		theatre = paletteFromCss(store.getString(KEY_CSS, null).orEmpty())
-		store.getString(KEY_SEASONS, null)?.let(BettsSeason::readSchedule)
+/** First and last day as month * 100 + day, both included. */
+data class BettsDates(val from: Int, val to: Int) {
+	operator fun contains(date: LocalDate): Boolean {
+		@Suppress("MagicNumber")
+		val day = date.monthValue * 100 + date.dayOfMonth
+		// The second half is for holidays that cross New Year
+		return if (from <= to) day in from..to else day >= from || day <= to
 	}
+}
 
-	suspend fun refresh(context: Context, api: ApiClient) = withContext(Dispatchers.IO) {
-		val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+data class BettsLabel(val ticket: Boolean, val colors: List<Color>, val text: Color)
 
-		try {
-			val settings = cssSettings(api.brandingApi.getBrandingOptions().content.customCss.orEmpty())
-			// Kept as the short list of settings instead of the whole theme
-			val css = settings.entries.joinToString("\n") { (name, value) -> "--tv-$name: $value;" }
-			store.edit { putString(KEY_CSS, css) }
-			theatre = paletteFromCss(css)
-		} catch (err: ApiClientException) {
-			Timber.w(err, "Unable to read the theme colors from the server")
-		}
+data class BettsSlide(val label: String?, val title: String, val button: String)
 
-		try {
-			val connection = URL(SEASONS_URL).openConnection() as HttpURLConnection
-			connection.connectTimeout = TIMEOUT_MS
-			connection.readTimeout = TIMEOUT_MS
-			try {
-				if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-					val json = connection.inputStream.bufferedReader().use { it.readText() }
-					if (json.length < MAX_SEASONS_LENGTH && BettsSeason.readSchedule(json)) store.edit { putString(KEY_SEASONS, json) }
-				}
-			} finally {
-				connection.disconnect()
-			}
-		} catch (err: IOException) {
-			Timber.w(err, "Unable to read the holiday dates")
+data class BettsLook(
+	val id: String,
+	/** Folder its pictures are in. */
+	val folder: String,
+	/** Version of the files it was read from. */
+	val version: String,
+	/** Null for the everyday look. */
+	val dates: BettsDates?,
+	/** Whether it comes on by itself. A look that is off can still be previewed. */
+	val on: Boolean,
+	val greeting: String?,
+	val countdown: Boolean,
+	val colors: BettsPalette,
+	val logo: String?,
+	val label: BettsLabel,
+	val slide: BettsSlide?,
+	val page: List<BettsPiece>,
+	val top: List<BettsPiece>,
+	val home: List<BettsPiece>,
+	val signIn: List<BettsPiece>,
+)
+
+data class BettsSettings(
+	val name: String = "Betts.TV",
+	val bannerTitles: Int = 8,
+	val bannerSeconds: Int = 9,
+	val bannerRefreshMinutes: Int = 10,
+)
+
+data class BettsCatalog(
+	val settings: BettsSettings,
+	val everyday: BettsLook,
+	val seasons: List<BettsLook>,
+) {
+	val all get() = seasons + everyday
+
+	fun on(date: LocalDate): BettsLook = seasons.firstOrNull { it.on && it.dates != null && date in it.dates } ?: everyday
+
+	companion object {
+		const val EVERYDAY = "everyday"
+
+		/**
+		 * Reads every look.
+		 *
+		 * @throws IllegalArgumentException when any of the files is missing or has a mistake in it
+		 */
+		fun read(files: BettsFiles): BettsCatalog = try {
+			val list = files.json("seasons.json").getValue("seasons").jsonArray.map { it.jsonObject }
+			BettsCatalog(
+				settings = readSettings(files.json("tv/settings.json")),
+				everyday = readLook(files, EVERYDAY, "tv/everyday/", null),
+				seasons = list.mapNotNull { season ->
+					val id = season.getValue("id").jsonPrimitive.content
+					require(id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) { "Season id $id" }
+					val folder = "seasons/$id/tv/"
+					// A holiday that only the web theme has is left out
+					if (files.open("${folder}look.json")?.use { true } == true) readLook(files, id, folder, season) else null
+				},
+			)
+		} catch (err: NoSuchElementException) {
+			throw IllegalArgumentException("Something is missing", err)
+		} catch (err: IndexOutOfBoundsException) {
+			throw IllegalArgumentException("A list is too short", err)
 		}
 	}
 }
 
-private val CSS_SETTING = Regex("""--tv-(accent|on-accent|lamp|bg|bg-glow|surface|blank)\s*:\s*([^;}]+)[;}]""")
-private val CSS_COMMENT = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
-private val HEX_COLOR = Regex("""#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})""")
-
-/** The theme's color settings. When one is set twice the last wins, as in a browser. */
-fun cssSettings(css: String): Map<String, String> = CSS_SETTING.findAll(css.replace(CSS_COMMENT, ""))
-	.associate { it.groupValues[1] to it.groupValues[2].trim() }
-	.filterValues { HEX_COLOR.matches(it) }
-
-fun paletteFromCss(css: String): BettsPalette {
-	val settings = cssSettings(css)
-	fun color(name: String, fallback: Color) = settings[name]?.let(::hexColor) ?: fallback
-	val base = BettsPalette.THEATRE
-
-	return BettsPalette(
-		accent = color("accent", base.accent),
-		onAccent = color("on-accent", base.onAccent),
-		lamp = color("lamp", base.lamp),
-		background = color("bg", base.background),
-		glow = color("bg-glow", base.glow),
-		surface = color("surface", base.surface),
-		blank = color("blank", base.blank),
-	)
+private fun BettsFiles.json(path: String): JsonObject {
+	val stream = requireNotNull(open(path)) { "$path is missing" }
+	return Json.parseToJsonElement(stream.use { it.readBytes().decodeToString() }).jsonObject
 }
 
 @Suppress("MagicNumber")
-private fun hexColor(value: String): Color {
-	val digits = value.removePrefix("#")
-	val full = if (digits.length == 3) digits.map { "$it$it" }.joinToString("") else digits
-	return Color(0xFF000000 or full.toLong(16))
+private fun readSettings(json: JsonObject): BettsSettings {
+	val banner = json["banner"]?.jsonObject
+	val standard = BettsSettings()
+	return BettsSettings(
+		name = json.text("name") ?: standard.name,
+		bannerTitles = (banner.whole("titles") ?: standard.bannerTitles).coerceIn(1, 20),
+		bannerSeconds = (banner.whole("seconds") ?: standard.bannerSeconds).coerceIn(3, 120),
+		bannerRefreshMinutes = (banner.whole("refreshMinutes") ?: standard.bannerRefreshMinutes).coerceIn(1, 1440),
+	)
 }
+
+private fun readLook(files: BettsFiles, id: String, folder: String, season: JsonObject?): BettsLook {
+	val json = files.json("${folder}look.json")
+	val colors = json["colors"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content }
+	val label = json["label"]?.jsonObject
+	val slide = json["slide"]?.jsonObject
+	fun pieces(name: String) = json[name]?.jsonArray.orEmpty().mapNotNull { BettsPiece.read(it.jsonObject) }
+
+	return BettsLook(
+		id = id,
+		folder = folder,
+		version = files.version,
+		dates = season?.let { BettsDates(readDay(it.getValue("from")), readDay(it.getValue("to"))) },
+		on = season?.get("on")?.jsonPrimitive?.booleanOrNull ?: true,
+		greeting = season.text("greeting"),
+		countdown = json["countdown"]?.jsonPrimitive?.booleanOrNull ?: false,
+		colors = BettsPalette.PLAIN.with(colors),
+		logo = json.text("logo"),
+		label = BettsLabel(
+			ticket = label.text("shape") == "ticket",
+			colors = label?.get("colors")?.jsonArray?.map { it.color() }?.takeIf { it.isNotEmpty() } ?: listOf(Color(0x33FFFFFF)),
+			text = label?.get("text")?.color() ?: Color.White,
+		),
+		slide = slide?.let { BettsSlide(it.text("label"), it.getValue("title").jsonPrimitive.content, it.text("button") ?: "See what's new") },
+		page = pieces("page"),
+		top = pieces("top"),
+		home = pieces("home"),
+		signIn = pieces("signin"),
+	).also { look ->
+		// A missing picture is a mistake too
+		val pictures = listOfNotNull(look.logo) + (look.page + look.top + look.home + look.signIn).flatMap { it.pictures }
+		pictures.forEach { name ->
+			require(PICTURE_NAME.matches(name)) { "Picture name $name" }
+			requireNotNull(files.open(folder + name)) { "$folder$name is missing" }.close()
+		}
+	}
+}
+
+@Suppress("MagicNumber")
+private fun readDay(value: JsonElement): Int {
+	val (month, day) = value.jsonArray.map { it.jsonPrimitive.int }
+	require(month in 1..12 && day in 1..31) { "Date $month/$day" }
+	return month * 100 + day
+}
+
+private val PICTURE_NAME = Regex("""[\w-]+\.(webp|png|jpg)""")
+
+// ---------- The pieces a scene is made of ----------
+
+typealias Stops = List<Pair<Float, Color>>
+
+/** A number that stays put, or fades between two values. */
+data class Span(val from: Float, val to: Float) {
+	fun at(share: Float) = from + (to - from) * share
+}
+
+data class Area(val x: Float, val y: Float, val width: Float, val height: Float)
+
+sealed interface BettsPiece {
+	val pictures: List<String> get() = emptyList()
+
+	/** False for something that can be drawn once and left alone. */
+	val moves: Boolean get() = true
+
+	data class Gradient(val stops: Stops) : BettsPiece {
+		override val moves get() = false
+	}
+
+	data class Glow(val x: Float, val y: Float, val size: Float, val stops: Stops, val opacity: Span, val every: Float) : BettsPiece {
+		override val moves get() = opacity.from != opacity.to
+	}
+
+	data class Picture(val src: String, val box: Area, val opacity: Span, val every: Float, val sway: Float, val fadeIn: Float) : BettsPiece {
+		override val pictures get() = listOf(src)
+		override val moves get() = opacity.from != opacity.to || sway != 0f || fadeIn > 0f
+	}
+
+	data class Blink(val src: List<String>, val box: Area, val every: Float) : BettsPiece {
+		override val pictures get() = src
+	}
+
+	data class Fall(
+		val count: Int,
+		val size: Span,
+		val speed: Span,
+		val sway: Float,
+		val opacity: Span,
+		val color: Color,
+		val src: String?,
+		val spin: Boolean,
+	) : BettsPiece {
+		override val pictures get() = listOfNotNull(src)
+	}
+
+	data class Flight(val at: Float, val seconds: Float, val x: Span, val y: List<Float>, val scale: Float, val tilt: Span)
+
+	data class Fly(val src: String, val frames: Int, val every: Float, val flights: List<Flight>) : BettsPiece {
+		override val pictures get() = listOf(src)
+	}
+
+	data class Curtains(val src: String, val closed: Float, val open: Float, val wait: Float, val seconds: Float) : BettsPiece {
+		override val pictures get() = listOf(src)
+	}
+
+	data class Fireworks(val ground: Float, val colors: List<Color>, val year: Boolean) : BettsPiece
+
+	data class Ball(val x: Float, val y: Float, val to: Float, val size: Float, val colors: List<Color>) : BettsPiece
+
+	data class Countdown(val from: Int, val color: Color) : BettsPiece
+
+	@Suppress("MagicNumber")
+	companion object {
+		private val WHOLE = Area(0f, 0f, 1920f, 1080f)
+
+		/** Null for a piece this version of the app doesn't know, so older apps can use newer looks. */
+		@Suppress("CyclomaticComplexMethod")
+		fun read(json: JsonObject): BettsPiece? {
+			fun number(name: String, standard: Float) = json[name]?.jsonPrimitive?.float ?: standard
+			fun span(name: String, standard: Float) = json[name]?.span() ?: Span(standard, standard)
+			fun src() = json.getValue("src").jsonPrimitive.content
+			fun colors() = json["colors"]?.jsonArray?.map { it.color() }?.takeIf { it.isNotEmpty() } ?: listOf(Color.White)
+			fun stops() = json.getValue("stops").jsonArray.map { stop ->
+				val (at, color) = stop.jsonArray
+				at.jsonPrimitive.float.coerceIn(0f, 1f) to color.color()
+			}.also { require(it.size >= 2) { "A gradient needs two stops" } }
+			fun box() = json["box"]?.jsonArray?.map { it.jsonPrimitive.float }?.let { (x, y, w, h) -> Area(x, y, w, h) } ?: WHOLE
+			fun at() = json.getValue("at").jsonArray.let { (x, y) -> x.jsonPrimitive.float to y.jsonPrimitive.float }
+			fun every(standard: Float) = number("every", standard).coerceAtLeast(0.5f)
+
+			return when (json.text("type")) {
+				"gradient" -> Gradient(stops())
+				"glow" -> at().let { (x, y) -> Glow(x, y, number("size", 300f).coerceAtLeast(1f), stops(), span("opacity", 1f), every(8f)) }
+				"image" -> Picture(src(), box(), span("opacity", 1f), every(8f), number("sway", 0f), number("fadeIn", 0f))
+				"blink" -> Blink(json.getValue("src").jsonArray.map { it.jsonPrimitive.content }, box(), every(4f))
+				"fall" -> Fall(
+					count = (json.whole("count") ?: 40).coerceIn(1, 150),
+					size = span("size", 6f),
+					speed = span("speed", 60f),
+					sway = number("sway", 12f),
+					opacity = span("opacity", 0.8f),
+					color = json["color"]?.color() ?: Color.White,
+					src = json.text("src"),
+					spin = json["spin"]?.jsonPrimitive?.booleanOrNull ?: false,
+				)
+
+				"fly" -> Fly(
+					src = src(),
+					frames = (json.whole("frames") ?: 1).coerceIn(1, 32),
+					every = every(120f),
+					flights = json.getValue("flights").jsonArray.map { it.jsonObject }.map { flight ->
+						Flight(
+							at = flight.getValue("at").jsonPrimitive.float,
+							seconds = flight.getValue("seconds").jsonPrimitive.float.coerceAtLeast(0.5f),
+							x = flight.getValue("x").span(),
+							y = flight.getValue("y").jsonArray.map { it.jsonPrimitive.float }.also { require(it.size == 3) { "A flight needs three heights" } },
+							scale = flight["scale"]?.jsonPrimitive?.float ?: 1f,
+							tilt = flight["tilt"]?.span() ?: Span(0f, 0f),
+						)
+					},
+				)
+
+				"curtains" -> Curtains(src(), number("closed", 980f), number("open", 333f), number("wait", 0.5f), number("seconds", 3.6f).coerceAtLeast(0.1f))
+				"fireworks" -> Fireworks(number("ground", 1000f), colors(), json["year"]?.jsonPrimitive?.booleanOrNull ?: false)
+				"ball" -> at().let { (x, y) -> Ball(x, y, number("to", y), number("size", 18f), colors()) }
+				"countdown" -> Countdown(json.whole("from") ?: 10, json["color"]?.color() ?: Color.White)
+				else -> null
+			}
+		}
+	}
+}
+
+// ---------- Reading values ----------
+
+private fun JsonObject?.text(name: String) = (this?.get(name) as? JsonPrimitive)?.contentOrNull
+private fun JsonObject?.whole(name: String) = (this?.get(name) as? JsonPrimitive)?.intOrNull
+
+private fun JsonElement.span(): Span = when (this) {
+	is JsonArray -> Span(this[0].jsonPrimitive.float, this[1].jsonPrimitive.float)
+	else -> jsonPrimitive.float.let { Span(it, it) }
+}
+
+private fun JsonElement.color() = requireNotNull(parseColor(jsonPrimitive.content)) { "Color $this" }
+
+private val HEX_COLOR = Regex("""#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})""")
+
+/** #rgb, #rrggbb or, for a see-through color, #aarrggbb. */
+@Suppress("MagicNumber")
+fun parseColor(value: String): Color? {
+	if (!HEX_COLOR.matches(value)) return null
+	val digits = value.drop(1).let { if (it.length == 3) it.map { digit -> "$digit$digit" }.joinToString("") else it }
+	return Color((if (digits.length == 6) "FF$digits" else digits).toLong(16))
+}
+
+private val CSS_SETTING = Regex("""--tv-(accent|on-accent|lamp|bg|bg-glow|surface|blank)\s*:\s*(#[0-9a-fA-F]+)\s*[;}]""")
+private val CSS_COMMENT = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+
+/** The theme's color settings in the server's Custom CSS. When one is set twice the last wins, as in a browser. */
+@Suppress("MagicNumber")
+fun cssColors(css: String): Map<String, String> = CSS_SETTING.findAll(css.replace(CSS_COMMENT, ""))
+	.associate { it.groupValues[1] to it.groupValues[2] }
+	// CSS puts transparency last, so only solid colors mean the same in both places
+	.filterValues { it.length == 4 || it.length == 7 }

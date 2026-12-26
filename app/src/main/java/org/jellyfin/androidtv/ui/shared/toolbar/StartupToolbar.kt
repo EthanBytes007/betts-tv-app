@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.betts.BettsSeason
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.navigation.ProvideRouter
@@ -34,7 +34,7 @@ fun StartupToolbar(
 		end = {
 			ToolbarButtons {
 				// Steps through the seasonal looks, then back to today's
-				IconButton(onClick = { BettsSeason.showNextPreview() }) {
+				IconButton(onClick = { BettsLooks.showNextPreview() }) {
 					Icon(
 						imageVector = ImageVector.vectorResource(R.drawable.ic_star),
 						contentDescription = stringResource(R.string.betts_preview_season),

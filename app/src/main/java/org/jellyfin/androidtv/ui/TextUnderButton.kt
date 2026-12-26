@@ -1,6 +1,6 @@
 package org.jellyfin.androidtv.ui
 
-import org.jellyfin.androidtv.betts.BettsLook
+import org.jellyfin.androidtv.betts.BettsLooks
 import androidx.core.view.updatePadding
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.isGone
@@ -60,7 +60,7 @@ class TextUnderButton @JvmOverloads constructor(
 	}
 
 	private fun paint() {
-		val look = BettsLook.palette
+		val look = BettsLooks.colors
 		val selected = isFocused
 		val filled = wide || selected
 

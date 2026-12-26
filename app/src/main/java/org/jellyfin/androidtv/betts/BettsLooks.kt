@@ -1,0 +1,215 @@
+package org.jellyfin.androidtv.betts
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.edit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.jellyfin.androidtv.BuildConfig
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.extensions.brandingApi
+import timber.log.Timber
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.time.LocalDate
+
+/**
+ * Keeps the looks up to date. They come from the betts-tv-theme repository on GitHub. The last good
+ * copy is kept on the TV, and the app comes with one for its very first start.
+ */
+object BettsLooks {
+	private const val STORE = "betts_look"
+	private const val KEY_COLORS = "colors"
+	private const val KEY_VERSION = "version"
+
+	private lateinit var root: File
+	private lateinit var bundled: BettsFiles
+	private lateinit var files: BettsFiles
+	private val refreshing = Mutex()
+
+	private var catalog by mutableStateOf<BettsCatalog?>(null)
+
+	/** Colors set in the server's Custom CSS. They win over the everyday look's own. */
+	private var serverColors by mutableStateOf(emptyMap<String, String>())
+
+	/** Set from the sign-in screen to look at another look. Null follows the calendar. */
+	val preview = MutableStateFlow<String?>(null)
+
+	val settings get() = catalog?.settings ?: BettsSettings()
+	val colors get() = if (catalog == null) BettsPalette.PLAIN else now().colors
+
+	fun now(): BettsLook = look(preview.value, LocalDate.now())
+
+	fun look(previewId: String?, date: LocalDate): BettsLook {
+		val catalog = requireNotNull(catalog) { "The looks haven't been read yet" }
+		val look = catalog.all.firstOrNull { it.id == previewId } ?: catalog.on(date)
+		return if (look.dates == null) look.copy(colors = look.colors.with(serverColors)) else look
+	}
+
+	fun showNextPreview() {
+		val all = catalog?.all ?: return
+		val current = all.indexOfFirst { it.id == preview.value }
+		preview.value = all.getOrNull(current + 1)?.id
+	}
+
+	/** Reads the newest copy that is on the TV. Call before anything is drawn. */
+	fun restore(context: Context) {
+		root = File(context.filesDir, "looks")
+		bundled = AssetFiles(context)
+		val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+		serverColors = cssColors(store.getString(KEY_COLORS, null).orEmpty())
+
+		val version = store.getString(KEY_VERSION, null)
+		val saved = version?.let { FolderFiles(File(root, it), it) }
+		val savedCatalog = saved?.let {
+			try {
+				BettsCatalog.read(it)
+			} catch (err: IllegalArgumentException) {
+				Timber.w(err, "The saved look can't be read, using the one that came with the app")
+				null
+			}
+		}
+		files = if (saved != null && savedCatalog != null) saved else bundled
+		catalog = savedCatalog ?: BettsCatalog.read(bundled)
+
+		// Older copies aren't needed any more
+		root.listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
+	}
+
+	fun picture(look: BettsLook, name: String): ImageBitmap? = try {
+		val source = if (look.version == files.version) files else bundled
+		source.open(look.folder + name)?.use(BitmapFactory::decodeStream)?.asImageBitmap()
+	} catch (err: IOException) {
+		Timber.w(err, "Unable to read picture $name")
+		null
+	}
+
+	/** Looks for changes on the server and on GitHub. Anything that goes wrong leaves the current look alone. */
+	suspend fun refresh(context: Context, api: ApiClient) = withContext(Dispatchers.IO) {
+		refreshing.withLock {
+			val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+			try {
+				val colors = cssColors(api.brandingApi.getBrandingOptions().content.customCss.orEmpty())
+				// Kept as the short list of settings instead of the whole theme
+				store.edit { putString(KEY_COLORS, colors.entries.joinToString("\n") { (name, value) -> "--tv-$name: $value;" }) }
+				serverColors = colors
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to read the theme colors from the server")
+			}
+
+			try {
+				val new = BettsGitHub.fetch(root, listOf(files, bundled), files.version)
+				if (new != null) {
+					val read = BettsCatalog.read(new)
+					files = new
+					catalog = read
+					store.edit { putString(KEY_VERSION, new.version) }
+					Timber.i("Now using look ${new.version}")
+				}
+			} catch (err: IOException) {
+				Timber.w(err, "Unable to get the looks from GitHub")
+			} catch (err: IllegalArgumentException) {
+				Timber.w(err, "The look on GitHub has a mistake in it, keeping the current one")
+			}
+		}
+	}
+}
+
+private class AssetFiles(private val context: Context) : BettsFiles {
+	override val version = "bundled"
+	override fun open(path: String) = try {
+		context.assets.open("look/$path")
+	} catch (_: IOException) {
+		null
+	}
+}
+
+class FolderFiles(private val folder: File, override val version: String) : BettsFiles {
+	override fun open(path: String) = File(folder, path).takeIf { it.isFile }?.inputStream()
+}
+
+/** Downloads the look files that changed. GitHub's own checksums tell which ones, and prove they arrived intact. */
+object BettsGitHub {
+	private const val TIMEOUT_MS = 10_000
+	private const val MAX_FILE_BYTES = 3_000_000L
+	private const val MAX_TOTAL_BYTES = 40_000_000L
+	private val LOOK_FILE = Regex("""seasons\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg)""")
+
+	/** A complete new copy, or null when [current] is already the newest. */
+	fun fetch(root: File, known: List<BettsFiles>, current: String): BettsFiles? {
+		val list = Json.parseToJsonElement(get(BuildConfig.LOOK_LIST_URL, MAX_FILE_BYTES).decodeToString()).jsonObject
+		val version = list["sha"]?.jsonPrimitive?.content.orEmpty()
+		require(version.isNotEmpty() && version.all { it.isLetterOrDigit() }) { "Version $version" }
+		if (version == current) return null
+
+		val wanted = list["tree"]?.jsonArray.orEmpty().map { it.jsonObject }
+			.filter { it["type"]?.jsonPrimitive?.content == "blob" && LOOK_FILE.matches(it["path"]?.jsonPrimitive?.content.orEmpty()) }
+		require(wanted.sumOf { it["size"]?.jsonPrimitive?.long ?: 0L } < MAX_TOTAL_BYTES) { "The looks are too large" }
+
+		// Put together to one side, so a dropped connection never leaves half a look
+		val staging = File(root, "new")
+		staging.deleteRecursively()
+		for (entry in wanted) {
+			val path = entry.getValue("path").jsonPrimitive.content
+			val checksum = entry.getValue("sha").jsonPrimitive.content
+			val data = known.firstNotNullOfOrNull { files ->
+				files.open(path)?.use { it.readBytes() }?.takeIf { gitChecksum(it) == checksum }
+			} ?: get(BuildConfig.LOOK_FILES_URL + path, MAX_FILE_BYTES).also {
+				if (gitChecksum(it) != checksum) throw IOException("$path isn't up to date on GitHub's side yet")
+			}
+			File(staging, path).apply { parentFile?.mkdirs() }.writeBytes(data)
+		}
+
+		// Checked before it takes the place of anything
+		BettsCatalog.read(FolderFiles(staging, version))
+		val target = File(root, version)
+		target.deleteRecursively()
+		if (!staging.renameTo(target)) throw IOException("Unable to save the new look")
+		return FolderFiles(target, version)
+	}
+
+	fun get(address: String, limit: Long): ByteArray {
+		val connection = URL(address).openConnection() as HttpURLConnection
+		connection.connectTimeout = TIMEOUT_MS
+		connection.readTimeout = TIMEOUT_MS
+		connection.setRequestProperty("User-Agent", "betts-tv-app")
+		try {
+			if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("$address answered ${connection.responseCode}")
+			return connection.inputStream.use { stream ->
+				val data = java.io.ByteArrayOutputStream()
+				val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+				while (true) {
+					val read = stream.read(buffer)
+					if (read < 0) break
+					data.write(buffer, 0, read)
+					if (data.size() > limit) throw IOException("$address is too large")
+				}
+				data.toByteArray()
+			}
+		} finally {
+			connection.disconnect()
+		}
+	}
+
+	fun gitChecksum(data: ByteArray): String = MessageDigest.getInstance("SHA-1")
+		.apply { update("blob ${data.size}\u0000".toByteArray()) }
+		.digest(data)
+		.joinToString("") { "%02x".format(it) }
+}

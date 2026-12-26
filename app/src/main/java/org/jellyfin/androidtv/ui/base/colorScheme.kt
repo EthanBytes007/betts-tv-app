@@ -3,11 +3,11 @@ package org.jellyfin.androidtv.ui.base
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.ui.graphics.Color
-import org.jellyfin.androidtv.betts.BettsLook
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.betts.BettsPalette
 import org.jellyfin.design.Tokens
 
-fun colorScheme(look: BettsPalette = BettsLook.palette): ColorScheme = ColorScheme(
+fun colorScheme(look: BettsPalette = BettsLooks.colors): ColorScheme = ColorScheme(
 	background = look.background,
 	onBackground = Tokens.Color.colorBluegrey25,
 	button = Color(0x29FFFFFF),

@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.ui.home
 
+import org.jellyfin.androidtv.betts.rememberBettsLook
+import org.jellyfin.androidtv.betts.BettsUpdatePrompt
+import org.jellyfin.androidtv.betts.BettsLooks
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.LayoutInflater
@@ -46,8 +49,6 @@ import org.jellyfin.androidtv.betts.BettsBannerPicture
 import org.jellyfin.androidtv.betts.BettsBannerState
 import org.jellyfin.androidtv.betts.BettsHomeDecor
 import org.jellyfin.androidtv.betts.BettsNewTitles
-import org.jellyfin.androidtv.betts.BettsSeason
-import org.jellyfin.androidtv.betts.rememberBettsSeason
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -81,8 +82,8 @@ class HomeFragment : Fragment() {
 		val bannerFocusRequester = remember { FocusRequester() }
 		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 
-		val season = rememberBettsSeason()
-		LaunchedEffect(season) { banner.newYear = season == BettsSeason.NEW_YEAR }
+		val look = rememberBettsLook()
+		LaunchedEffect(look.slide != null) { banner.extraSlide = look.slide != null }
 
 		val hasBanner = banner.count > 0
 		val showBanner = hasBanner && bannerOpen
@@ -98,6 +99,8 @@ class HomeFragment : Fragment() {
 			rowsSupportFragment?.selectedPosition = 0
 			bannerOpen = true
 		}
+
+		BettsUpdatePrompt()
 
 		Box(Modifier.fillMaxSize()) {
 			if (hasBanner) BettsBannerPicture(banner, Modifier.graphicsLayer { alpha = bannerShare })
@@ -191,7 +194,7 @@ class HomeFragment : Fragment() {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				while (true) {
 					val age = SystemClock.elapsedRealtime() - bannerLoadedAt
-					if (bannerLoadedAt == 0L || age >= BANNER_REFRESH_MS) {
+					if (bannerLoadedAt == 0L || age >= BettsLooks.settings.bannerRefreshMinutes * MINUTE_MS) {
 						newTitles.load()?.let { titles ->
 							banner.update(titles)
 							bannerLoadedAt = SystemClock.elapsedRealtime()
@@ -206,6 +209,6 @@ class HomeFragment : Fragment() {
 	private companion object {
 		const val BANNER_MOVE_MS = 350
 		const val BANNER_CHECK_MS = 30_000L
-		const val BANNER_REFRESH_MS = 600_000L
+		const val MINUTE_MS = 60_000L
 	}
 }

@@ -20,6 +20,12 @@ android {
 		applicationId = bettsApplicationId
 		versionName = project.getVersionName()
 		versionCode = getVersionCode(versionName!!)
+
+		// Where the look and new versions come from. The tests point these at their own server.
+		fun address(name: String, standard: String) = buildConfigField("String", name, "\"${getProperty(name.lowercase().replace('_', '.')) ?: standard}\"")
+		address("LOOK_LIST_URL", "https://api.github.com/repos/EthanBytes007/betts-tv-theme/git/trees/main?recursive=1")
+		address("LOOK_FILES_URL", "https://raw.githubusercontent.com/EthanBytes007/betts-tv-theme/main/")
+		address("UPDATE_URL", "https://github.com/EthanBytes007/betts-tv-app/releases/latest/download/version.json")
 	}
 
 	buildFeatures {

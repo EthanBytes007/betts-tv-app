@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.di
 
+import org.jellyfin.androidtv.betts.BettsUpdater
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
@@ -144,6 +145,7 @@ val appModule = module {
 
 	single<UserRepository> { UserRepositoryImpl() }
 	single { BettsNewTitles(get(), get(), get()) }
+	single { BettsUpdater(androidContext()) }
 	single<UserViewsRepository> { UserViewsRepositoryImpl(get()) }
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }

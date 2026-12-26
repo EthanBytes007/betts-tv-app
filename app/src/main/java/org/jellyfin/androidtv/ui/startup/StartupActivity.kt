@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.startup
 
-import org.jellyfin.androidtv.betts.BettsLook
 import android.Manifest
 import android.app.SearchManager
 import android.content.Intent
@@ -88,7 +87,6 @@ class StartupActivity : FragmentActivity() {
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		BettsLook.restore(this)
 		applyTheme()
 
 		super.onCreate(savedInstanceState)

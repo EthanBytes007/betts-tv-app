@@ -1,5 +1,14 @@
 package org.jellyfin.androidtv.ui.settings.screen.about
 
+import org.koin.compose.koinInject
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import org.jellyfin.androidtv.betts.BettsUpdater
+import org.jellyfin.androidtv.betts.BettsLooks
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -36,14 +45,33 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 		}
 
 		item {
-			val heading = "Jellyfin app version"
-			val caption = "jellyfin-androidtv ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
+			val heading = "${BettsLooks.settings.name} version"
+			val caption = "${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
 				headingContent = { Text(heading) },
 				captionContent = { Text(caption) },
 				onClick = copyAction(ClipData.newPlainText(heading, caption)),
 				modifier = Modifier.focusKey("version")
+			)
+		}
+
+		if (!launchedFromLogin) item {
+			val updater = koinInject<BettsUpdater>()
+			val scope = rememberCoroutineScope()
+			var result by remember { mutableStateOf<String?>(null) }
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_update), contentDescription = null) },
+				headingContent = { Text("Check for updates") },
+				captionContent = result?.let { { Text(it) } },
+				onClick = {
+					result = "Checking…"
+					scope.launch {
+						val update = updater.check(ask = true)
+						result = if (update == null) "You have the newest version" else "Version ${update.version} is ready. Go to the home screen to install it."
+					}
+				},
+				modifier = Modifier.focusKey("check_for_updates")
 			)
 		}
 

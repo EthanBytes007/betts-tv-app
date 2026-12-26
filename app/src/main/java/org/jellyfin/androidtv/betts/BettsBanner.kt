@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.betts
 
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.GenericShape
@@ -58,7 +59,6 @@ import kotlin.time.Duration.Companion.seconds
 /** How tall the banner is below the toolbar. The top of the first row shows underneath. */
 val BettsBannerHeight = 285.dp
 
-private val SLIDE_TIME = 9.seconds
 private val SOFT_WHITE = Color(0xDBFFFFFF)
 
 /** Which title is showing. Shared by the full-screen picture and the text on top of it. */
@@ -68,13 +68,13 @@ class BettsBannerState {
 	var index by mutableIntStateOf(0)
 		private set
 
-	/** At New Year the first slide is the countdown, so slide numbers are one ahead of [titles]. */
-	var newYear by mutableStateOf(false)
+	/** Some looks add a slide in front, so slide numbers are one ahead of [titles]. */
+	var extraSlide by mutableStateOf(false)
 
-	val count get() = titles.size + (if (newYear) 1 else 0)
+	val count get() = titles.size + (if (extraSlide) 1 else 0)
 
-	/** The title on show, or null while it's the New Year slide. */
-	val current get() = titles.getOrNull(if (newYear) index - 1 else index)
+	/** The title on show, or null while it's the look's extra slide. */
+	val current get() = titles.getOrNull(if (extraSlide) index - 1 else index)
 
 	/** Keeps the same title on show when the list is refreshed. */
 	fun update(new: List<BettsTitle>) {
@@ -82,7 +82,7 @@ class BettsBannerState {
 		val showing = current?.id
 		titles = new
 		val position = new.indexOfFirst { it.id == showing }
-		index = if (position < 0) 0 else position + (if (newYear) 1 else 0)
+		index = if (position < 0) 0 else position + (if (extraSlide) 1 else 0)
 	}
 
 	fun move(by: Int) {
@@ -94,7 +94,8 @@ class BettsBannerState {
 @Suppress("MagicNumber")
 @Composable
 fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
-	val night = BettsLook.palette.background
+	val look = rememberBettsLook()
+	val night = look.colors.background
 	Box(modifier.fillMaxSize()) {
 		Crossfade(
 			targetState = state.current?.backdropUrl,
@@ -102,7 +103,8 @@ fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
 			label = "BettsBannerPicture",
 		) { url ->
 			if (url == null) {
-				NewYearScene()
+				// The extra slide shows the whole sign-in scene
+				BettsStage(look, look.signIn)
 			} else {
 				AsyncImage(
 					model = url,
@@ -145,12 +147,13 @@ fun BettsBanner(
 	modifier: Modifier = Modifier,
 ) {
 	val title = state.current
+	val look = rememberBettsLook()
 	var detailsFocused by remember { mutableStateOf(false) }
 
 	LaunchedEffect(state.index, state.count, active, detailsFocused) {
 		// Wait while someone is on "More info", so it doesn't open a different title
 		if (!active || detailsFocused || state.count < 2) return@LaunchedEffect
-		delay(SLIDE_TIME)
+		delay(BettsLooks.settings.bannerSeconds.seconds)
 		state.move(1)
 	}
 
@@ -167,7 +170,7 @@ fun BettsBanner(
 			.padding(bottom = 18.dp)
 	) {
 		Column(Modifier.align(Alignment.BottomStart)) {
-			if (title == null) NewYearWords() else TitleWords(title)
+			if (title == null) SlideWords(look) else TitleWords(title)
 
 			Spacer(Modifier.height(14.dp))
 
@@ -198,7 +201,7 @@ fun BettsBanner(
 					}
 					Text(
 						text = when {
-							title == null -> "See what's new"
+							title == null -> look.slide?.button.orEmpty()
 							!title.playable -> "See episodes"
 							title.started -> "Resume"
 							else -> "Play"
@@ -303,32 +306,36 @@ private fun TitleWords(title: BettsTitle) {
 
 @Suppress("MagicNumber")
 @Composable
-private fun NewYearWords() {
+private fun SlideWords(look: BettsLook) {
+	val slide = look.slide ?: return
 	val now by rememberNow()
-	Tag("New Year's at Betts.TV")
-	Spacer(Modifier.height(10.dp))
-	Text("Happy New Year", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-	Spacer(Modifier.height(6.dp))
-	Text(newYearCountdown(now), color = Color(0xFFFFD77A), fontSize = 22.sp, fontWeight = FontWeight.W600)
+	if (slide.label != null) {
+		Tag(slide.label)
+		Spacer(Modifier.height(10.dp))
+	}
+	Text(slide.title, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+	val line = if (look.countdown) newYearCountdown(now) else look.greeting
+	if (line != null) {
+		Spacer(Modifier.height(6.dp))
+		Text(line, color = look.colors.lamp, fontSize = 22.sp, fontWeight = FontWeight.W600)
+	}
 }
 
-/** A brass admission ticket at the theatre, a plain pill during the holidays. */
+/** The small label above a title: a pill, or an admission ticket if the look asks for one. */
 @Suppress("MagicNumber")
 @Composable
 private fun Tag(text: String) {
-	val ticket = rememberBettsSeason() == BettsSeason.THEATRE
+	val label = rememberBettsLook().label
+	val shape = if (label.ticket) TicketShape else CircleShape
 
 	Text(
 		text = text,
-		color = if (ticket) Color(0xFF2A0D0C) else Color.White,
+		color = label.text,
 		fontSize = 12.sp,
-		fontWeight = if (ticket) FontWeight.Bold else FontWeight.W600,
+		fontWeight = if (label.ticket) FontWeight.Bold else FontWeight.W600,
 		modifier = Modifier
-			.then(
-				if (ticket) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFD98F), Color(0xFFE6A648))), TicketShape)
-				else Modifier.background(Color(0x33FFFFFF), CircleShape)
-			)
-			.padding(horizontal = if (ticket) 16.dp else 12.dp, vertical = if (ticket) 5.dp else 4.dp),
+			.background(if (label.colors.size > 1) Brush.verticalGradient(label.colors) else SolidColor(label.colors.first()), shape)
+			.padding(horizontal = if (label.ticket) 16.dp else 12.dp, vertical = if (label.ticket) 5.dp else 4.dp),
 	)
 }
 

@@ -23,7 +23,7 @@ import kotlin.random.Random
  * The number of sparks is capped so small streaming boxes keep up.
  */
 @Suppress("MagicNumber")
-class BettsFireworks(private val waterline: Float) {
+class BettsFireworks(private val waterline: Float, private val colors: List<Color>) {
 	private class Rocket(
 		val startX: Float,
 		val targetX: Float,
@@ -56,6 +56,8 @@ class BettsFireworks(private val waterline: Float) {
 		var age = 0f
 	}
 
+	/** The first color is also used for falling trails and for the year. */
+	private val trail = colors.first()
 	private val rockets = mutableListOf<Rocket>()
 	private val sparks = mutableListOf<Spark>()
 	private var untilNext = 0.4f
@@ -77,8 +79,8 @@ class BettsFireworks(private val waterline: Float) {
 			if (untilYear <= 0f) {
 				untilYear = 46f
 				val digits = year.toString()
-				rockets += rocket(345f, 260f, GOLD, text = digits.take(2))
-				rockets += rocket(1575f, 260f, GOLD, text = digits.drop(2))
+				rockets += rocket(345f, 260f, trail, text = digits.take(2))
+				rockets += rocket(1575f, 260f, trail, text = digits.drop(2))
 			}
 		}
 
@@ -161,7 +163,7 @@ class BettsFireworks(private val waterline: Float) {
 		} * 1920f
 		val y = (if (middle) between(0.05f, 0.1f) else between(0.12f, 0.42f)) * 1080f
 		val kind = Random.nextInt(5)
-		rockets += rocket(x, y, COLORS.random(), willow = kind >= 3, ring = kind == 2)
+		rockets += rocket(x, y, colors.random(), willow = kind >= 3, ring = kind == 2)
 	}
 
 	private fun rocket(
@@ -189,7 +191,7 @@ class BettsFireworks(private val waterline: Float) {
 				y = rocket.targetY,
 				vx = cos(angle) * speed,
 				vy = sin(angle) * speed,
-				color = if (rocket.willow) GOLD else rocket.color,
+				color = if (rocket.willow) trail else rocket.color,
 				life = if (rocket.willow) between(2.2f, 3.4f) else between(1.2f, 2.1f),
 				gravity = if (rocket.willow) 74f else 55f,
 				tail = if (rocket.willow) 0.24f else 0.13f,
@@ -214,7 +216,7 @@ class BettsFireworks(private val waterline: Float) {
 				y = rocket.targetY,
 				vx = 0f,
 				vy = 0f,
-				color = if (Random.nextFloat() < 0.75f) GOLD else Color.White,
+				color = if (Random.nextFloat() < 0.75f) trail else Color.White,
 				life = between(4.6f, 5.6f),
 				gravity = 0f,
 				tail = 0f,
@@ -230,8 +232,6 @@ class BettsFireworks(private val waterline: Float) {
 	private companion object {
 		const val SPARKS_PER_SHELL = 44
 		const val MAX_SPARKS = 260
-		val GOLD = Color(0xFFFFD77A)
 		val ROCKET = Color(0xFFFFE2AA)
-		val COLORS = listOf(GOLD, Color(0xFFFFF3CF), Color(0xFFFF7AA8), Color(0xFF8FB8FF), Color(0xFFB98CFF), Color(0xFF7FF0D8), Color(0xFFFF9D5C))
 	}
 }

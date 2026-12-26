@@ -63,7 +63,7 @@ class BettsNewTitles(
 				// One slide per show
 				.distinctBy { it.seriesId ?: it.id }
 				.mapNotNull(::toTitle)
-				.take(COUNT)
+				.take(BettsLooks.settings.bannerTitles)
 		} catch (err: ApiClientException) {
 			Timber.w(err, "Unable to load new titles for the banner")
 			null
@@ -79,7 +79,7 @@ class BettsNewTitles(
 				enableImageTypes = setOf(ImageType.PRIMARY, ImageType.BACKDROP, ImageType.LOGO),
 				imageTypeLimit = 1,
 				groupItems = true,
-				limit = COUNT * 2,
+				limit = BettsLooks.settings.bannerTitles * 2,
 			)
 		).content
 	} catch (err: ApiClientException) {
@@ -107,7 +107,6 @@ class BettsNewTitles(
 	}
 
 	private companion object {
-		const val COUNT = 8
 		val SHOWN_LIBRARIES = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS)
 	}
 }
