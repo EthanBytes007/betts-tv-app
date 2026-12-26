@@ -11,7 +11,7 @@ adb root; sleep 4; adb wait-for-device
 adb shell settings put global auto_time 0; adb shell settings put secure show_ime_with_hard_keyboard 0
 adb install -g out/betts-tv.apk
 adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity; sleep 12; shot start
-key $OK; adb shell input text "10.0.2.2:8096"; key $ENTER; sleep 10; shot server
+key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12; shot server
 key $RIGHT; sleep 1; shot profiles; key $OK; sleep 4; shot signin
 adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
 key $RIGHT $RIGHT; sleep 2; shot next-title
