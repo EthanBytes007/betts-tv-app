@@ -17,9 +17,13 @@ key $DOWN $DOWN; sleep 3; shot lower-rows
 key $UP $UP $UP; sleep 3; shot back-to-banner
 key $UP; sleep 1; shot toolbar
 key $DOWN; sleep 1; key $LEFT; sleep 2; shot banner-again
-key $OK; sleep 9; shot after-ok
-key $BACK $BACK; sleep 4; shot returned
-key $UP $LEFT $LEFT $OK; sleep 6; shot switch-user
-key $UP $LEFT $LEFT $LEFT $OK; sleep 4; shot new-year-signin
-key $DOWN $OK; sleep 14; shot new-year-home
+key $OK; sleep 9; shot playing
+key $BACK; sleep 5; shot returned
+key $RIGHT $OK; sleep 5; shot details
+key $BACK; sleep 3; key $DOWN $DOWN; sleep 2; key $BACK; sleep 2; shot back-opens-banner
+key $UP $LEFT $OK; sleep 7; shot switch-user
+key $UP; sleep 1; shot signin-toolbar
+key $LEFT $LEFT $OK; sleep 4; shot new-year-signin
+key $DOWN $OK; sleep 15; shot new-year-home
+key $OK; sleep 3; shot new-year-next
 adb shell pidof tv.betts.app && echo "STILL RUNNING"
