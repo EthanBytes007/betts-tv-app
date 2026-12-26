@@ -1,11 +1,17 @@
 name: Betts.TV
 
-# Every push builds a test APK. Pushing a tag such as v1.0.0 also publishes it as a release.
+# Every push builds a test APK. To publish a version, use "Run workflow" on GitHub and fill in the
+# version, or push a tag such as v1.0.1.
 on:
   push:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, such as 1.0.1. Leave empty for a test build.
+      notes:
+        description: What's new, in a few words. People see this on their TV.
 
 permissions:
   contents: write
@@ -22,9 +28,17 @@ jobs:
           java-version-file: .tools-versions
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Version
+        env:
+          ASKED: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "JELLYFIN_VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
-          else echo "JELLYFIN_VERSION=0.1.0-dev.1" >> "$GITHUB_ENV"; fi
+          version=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; elif [ -n "$ASKED" ]; then version="${ASKED#v}"; fi
+          if [ -n "$version" ]; then
+            [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Write the version like 1.0.1"; exit 1; }
+            [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ] || [[ "$GITHUB_REF" == refs/tags/* ]] || { echo "::error::Version $version already exists. Use a higher one."; exit 1; }
+            echo "RELEASE=v$version" >> "$GITHUB_ENV"
+          fi
+          echo "JELLYFIN_VERSION=${version:-0.1.0-dev.1}" >> "$GITHUB_ENV"
       - name: Signing key
         env:
           KEY: ${{ secrets.KEYSTORE_BASE64 }}
@@ -36,7 +50,7 @@ jobs:
             [ -n "$alias" ] || { echo "::error::The signing key or its password isn't right."; exit 1; }
             echo "KEYSTORE_FILE=$RUNNER_TEMP/betts.p12" >> "$GITHUB_ENV"
             echo "SIGNING_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          elif [ -n "$RELEASE" ]; then
             echo "::error::Add the signing secrets before publishing a release (see README)."; exit 1
           else
             echo "::warning::No signing key yet, so this is a test build."
@@ -54,20 +68,24 @@ jobs:
           path: out/betts-tv.apk
           if-no-files-found: error
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE != ''
         env:
+          ASKED_NOTES: ${{ inputs.notes }}
           GH_TOKEN: ${{ github.token }}
         run: |
           # The app reads version.json to find out that there is a newer version
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           export CODE=$("$tools/aapt2" dump badging out/betts-tv.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
-          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          export NOTES=$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME")
+          export NOTES="$ASKED_NOTES"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            git fetch -q --force origin "$GITHUB_REF:$GITHUB_REF"
+            NOTES=$(git tag -l --format='%(contents:subject)' "$RELEASE")
+          fi
           python3 - <<'PY'
           import hashlib, json, os
           apk = open("out/betts-tv.apk", "rb").read()
-          json.dump({"versionCode": int(os.environ["CODE"]), "version": os.environ["GITHUB_REF_NAME"].lstrip("v"), "notes": os.environ["NOTES"],
+          json.dump({"versionCode": int(os.environ["CODE"]), "version": os.environ["RELEASE"].lstrip("v"), "notes": os.environ["NOTES"],
                      "apk": "betts-tv.apk", "size": len(apk), "sha256": hashlib.sha256(apk).hexdigest()}, open("out/version.json", "w"), indent=2)
           PY
           cat out/version.json
-          gh release create "$GITHUB_REF_NAME" out/betts-tv.apk out/version.json --title "Betts.TV $GITHUB_REF_NAME" --notes "$NOTES" --latest
+          gh release create "$RELEASE" out/betts-tv.apk out/version.json --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --latest

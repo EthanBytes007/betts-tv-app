@@ -12,12 +12,7 @@ On the TV, open **Downloader** and enter `github.com/EthanBytes007/betts-tv-app/
 
 ## Publish a version
 
-Push a tag with a short note, which people see on their TV:
-
-```
-git tag -a v1.0.1 -m "Faster home screen"
-git push origin v1.0.1
-```
+Open [**Actions > Betts.TV**](https://github.com/EthanBytes007/betts-tv-app/actions/workflows/betts-tv.yaml), choose **Run workflow**, and fill in the version (such as `1.0.1`) and what's new. The version has to be higher than the last one.
 
 GitHub tests it, builds it and publishes it. Each TV offers it the next time the app is opened, or from **Settings > About > Check for updates**.
 
