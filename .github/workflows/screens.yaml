@@ -37,6 +37,7 @@ jobs:
           echo no | "$B/avdmanager" create avd -n tv -k "system-images;android-34;android-tv;x86" -d tv_1080p
           "$B/sdkmanager" --list 2>/dev/null | grep -E "android-tv|google-tv" | awk '{print $1}' | sort -u | tail -20
           ls -l /dev/kvm; "$ANDROID_HOME/emulator/emulator" -accel-check; "$ANDROID_HOME/emulator/emulator" -version | head -1; df -h / | tail -1
+          mkdir -p ~/.android; [ -f ~/.android/adbkey ] || adb keygen ~/.android/adbkey; adb start-server
           nohup "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
           for i in $(seq 50); do
             boot=$(timeout 5 adb shell getprop sys.boot_completed 2>&1 | tr -d '\r'); [ "$boot" = 1 ] && break
