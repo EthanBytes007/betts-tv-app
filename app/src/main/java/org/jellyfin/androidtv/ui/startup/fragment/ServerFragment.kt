@@ -8,8 +8,10 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.add
 import androidx.fragment.app.commit
@@ -112,6 +114,7 @@ class ServerFragment : Fragment() {
 			.flowWithLifecycle(viewLifecycleOwner.lifecycle, Lifecycle.State.STARTED)
 			.onEach { users ->
 				userAdapter.items = users
+				centerUsers()
 
 				binding.users.isFocusable = users.any()
 				binding.noUsersWarning.isVisible = users.isEmpty()
@@ -136,6 +139,20 @@ class ServerFragment : Fragment() {
 		super.onDestroyView()
 
 		_binding = null
+	}
+
+	/** Centers the profiles while they all fit on screen. With more than that, the list scrolls as usual. */
+	private fun centerUsers() {
+		val list = _binding?.users ?: return
+		list.doOnNextLayout {
+			list.post {
+				val first = list.getChildAt(0) ?: return@post
+				val last = list.getChildAt(list.childCount - 1)
+				val space = if (list.childCount == list.adapter?.itemCount) (list.width - (last.right - first.left)) / 2 else 0
+				list.updatePadding(left = space.coerceAtLeast(0), right = space.coerceAtLeast(0))
+			}
+		}
+		list.requestLayout()
 	}
 
 	private fun onServerChange(server: Server) {

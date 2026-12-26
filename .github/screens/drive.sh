@@ -9,8 +9,8 @@ adb shell settings put global auto_time 0; adb shell settings put secure show_im
 adb install -g out/betts-tv.apk
 adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity; sleep 12; shot start
 key $OK; adb shell input text "10.0.2.2:8096"; key $ENTER; sleep 10; shot server
-key $OK; sleep 4; shot signin
-adb shell input text "tester"; key $ENTER; adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
+key $RIGHT; sleep 1; shot profiles; key $OK; sleep 4; shot signin
+adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
 key $RIGHT $RIGHT; sleep 2; shot next-title
 key $DOWN; sleep 3; shot rows
 key $DOWN $DOWN; sleep 3; shot lower-rows
@@ -23,7 +23,7 @@ key $RIGHT $OK; sleep 5; shot details
 key $BACK; sleep 3; key $DOWN $DOWN; sleep 2; key $BACK; sleep 2; shot back-opens-banner
 key $UP $LEFT $OK; sleep 7; shot switch-user
 key $UP; sleep 1; shot signin-toolbar
-key $LEFT $LEFT $OK; sleep 4; shot new-year-signin
+key $OK; sleep 4; shot new-year-signin
 key $DOWN $OK; sleep 15; shot new-year-home
 key $OK; sleep 3; shot new-year-next
 adb shell pidof tv.betts.app && echo "STILL RUNNING"

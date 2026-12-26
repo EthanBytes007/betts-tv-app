@@ -38,4 +38,6 @@ for _ in range(60):
     n = call("GET", "/Items/Counts", token=k)
     if n["MovieCount"] == 3 and n["EpisodeCount"] == 3: break
     time.sleep(3)
-time.sleep(15); print("ready", n)
+call("POST", "/Users/New", {"Name": "guest", "Password": "guest1234"}, k)
+for user in call("GET", "/Users", token=k): user["Policy"]["IsHidden"] = False; call("POST", f"/Users/{user['Id']}/Policy", user["Policy"], k)
+time.sleep(40); print("ready", n)
