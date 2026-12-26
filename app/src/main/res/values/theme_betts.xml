@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The same colors as the Betts.TV web theme -->
+    <color name="betts_brass">#F0B95A</color>
+    <color name="betts_cream">#FFF8EC</color>
+    <color name="betts_ink">#160A0B</color>
+    <color name="betts_night">#0A0607</color>
+    <color name="betts_velvet">#35101A</color>
+    <color name="betts_surface">#1F1315</color>
+    <color name="betts_button">#B34D383B</color>
+    <color name="betts_tile">#3A1A21</color>
+    <color name="betts_tile_dark">#2A1217</color>
+
+    <style name="Theme.Jellyfin.Betts" parent="Theme.Jellyfin">
+        <item name="android:colorPrimary">@color/betts_surface</item>
+        <item name="android:colorPrimaryDark">@color/betts_night</item>
+        <item name="android:colorAccent">@color/betts_brass</item>
+        <item name="defaultBackground">@drawable/betts_background</item>
+        <item name="cardImageBackground">@color/betts_tile_dark</item>
+        <item name="defaultSearchColor">@color/betts_brass</item>
+        <item name="android:colorButtonNormal">@color/betts_button</item>
+        <item name="buttonDefaultNormalBackground">@color/betts_button</item>
+        <item name="buttonDefaultHighlightBackground">@color/betts_cream</item>
+        <item name="inputDefaultHighlightBackground">@color/betts_cream</item>
+        <item name="popupMenuBackground">@color/betts_surface</item>
+        <item name="progressPrimary">@color/betts_brass</item>
+        <item name="progressSecondary">@color/betts_cream</item>
+
+        <item name="controlIconBackground">@color/betts_button</item>
+        <item name="controlIconForegroundActive">@color/betts_brass</item>
+        <item name="qrForeground">@color/betts_ink</item>
+
+        <item name="cardRounding">8dp</item>
+        <item name="buttonRounding">10dp</item>
+        <item name="inputRounding">8dp</item>
+        <item name="popupMenuRounding">10dp</item>
+
+        <item name="tile_port_person_bg">@color/betts_tile</item>
+        <item name="tile_port_video_bg">@color/betts_tile</item>
+        <item name="tile_land_folder_bg">@color/betts_tile</item>
+        <item name="tile_chapter_bg">@color/betts_tile</item>
+        <item name="tile_land_tv_bg">@color/betts_tile</item>
+        <item name="tile_port_tv_bg">@color/betts_tile</item>
+        <item name="tile_actors_bg">@color/betts_tile</item>
+        <item name="tile_land_photo_bg">@color/betts_tile</item>
+        <item name="tile_port_folder_bg">@color/betts_tile</item>
+        <item name="tile_land_series_timer_bg">@color/betts_tile</item>
+        <item name="tile_audio_bg">@color/betts_tile_dark</item>
+        <item name="tile_artists_bg">@color/betts_tile</item>
+        <item name="tile_genres_bg">@color/betts_tile_dark</item>
+        <item name="tile_search_bg">@color/betts_tile</item>
+        <item name="tile_suggestions_bg">@color/betts_tile</item>
+        <item name="tile_port_grid_bg">@color/betts_tile_dark</item>
+        <item name="tile_letters_bg">@color/betts_tile</item>
+        <item name="tile_port_guide_bg">@color/betts_tile</item>
+        <item name="tile_port_series_timer_bg">@color/betts_tile_dark</item>
+        <item name="tile_port_time_bg">@color/betts_tile</item>
+    </style>
+</resources>

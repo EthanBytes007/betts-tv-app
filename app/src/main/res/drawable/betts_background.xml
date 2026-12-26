@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A soft velvet glow at the top of every page. The size lets the app turn this into an image. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <size
+        android:width="480dp"
+        android:height="270dp" />
+    <gradient
+        android:centerX="0.5"
+        android:centerY="0"
+        android:endColor="@color/betts_night"
+        android:gradientRadius="300dp"
+        android:startColor="@color/betts_velvet"
+        android:type="radial" />
+</shape>

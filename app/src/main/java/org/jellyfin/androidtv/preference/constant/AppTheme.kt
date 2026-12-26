@@ -7,7 +7,12 @@ enum class AppTheme(
 	override val nameRes: Int,
 ) : PreferenceEnum {
 	/**
-	 * The default dark theme
+	 * Theatre red and brass, the default for Betts.TV
+	 */
+	BETTS(R.string.pref_theme_betts),
+
+	/**
+	 * The standard Jellyfin dark theme
 	 */
 	DARK(R.string.pref_theme_dark),
 
