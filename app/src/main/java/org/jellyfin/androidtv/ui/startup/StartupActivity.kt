@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import androidx.work.await
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -109,10 +110,12 @@ class StartupActivity : FragmentActivity() {
 		applyTheme()
 	}
 
-	private fun onPermissionsGranted() = sessionRepository.state
+	// Watches the session as well as the state. A quick sign-in goes from ready to switching and back
+	// before a busy screen looks again, so the state alone can seem unchanged and the sign-in is missed.
+	private fun onPermissionsGranted() = combine(sessionRepository.state, sessionRepository.currentSession, ::Pair)
 		.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
-		.filter { it == SessionRepositoryState.READY }
-		.map { sessionRepository.currentSession.value }
+		.filter { (state, _) -> state == SessionRepositoryState.READY }
+		.map { (_, session) -> session }
 		.distinctUntilChanged()
 		.onEach { session ->
 			if (session != null) {
