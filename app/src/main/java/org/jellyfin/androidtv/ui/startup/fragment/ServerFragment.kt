@@ -37,6 +37,7 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.betts.BettsGreeting
 import org.jellyfin.androidtv.betts.BettsLogo
+import org.jellyfin.androidtv.betts.signInErrorMessage
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.databinding.FragmentServerBinding
 import org.jellyfin.androidtv.ui.ServerButtonView
@@ -91,7 +92,7 @@ class ServerFragment : Fragment() {
 					})
 					// Errors
 					ServerUnavailableState,
-					is ApiClientErrorLoginState -> Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()
+					is ApiClientErrorLoginState -> Toast.makeText(context, signInErrorMessage(state, server), Toast.LENGTH_LONG).show()
 
 					is ServerVersionNotSupported -> Toast.makeText(
 						context,
