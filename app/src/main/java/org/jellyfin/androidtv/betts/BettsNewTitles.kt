@@ -57,12 +57,12 @@ class BettsNewTitles(
 				.filter { it.collectionType == null || it.collectionType in SHOWN_LIBRARIES }
 				.filterNot { it.id in hidden }
 
-			coroutineScope { libraries.map { async { latestIn(it.id) } }.awaitAll() }
+			coroutineScope { libraries.map { async { latestIn(it.id).map { item -> item to it.name.orEmpty() } } }.awaitAll() }
 				.flatten()
-				.sortedByDescending { it.dateLastMediaAdded ?: it.dateCreated ?: LocalDateTime.MIN }
+				.sortedByDescending { (item) -> item.dateLastMediaAdded ?: item.dateCreated ?: LocalDateTime.MIN }
 				// One slide per show
-				.distinctBy { it.seriesId ?: it.id }
-				.mapNotNull(::toTitle)
+				.distinctBy { (item) -> item.seriesId ?: item.id }
+				.mapNotNull { (item, library) -> toTitle(item, library) }
 				.take(BettsLooks.settings.bannerTitles)
 		} catch (err: ApiClientException) {
 			Timber.w(err, "Unable to load new titles for the banner")
@@ -89,14 +89,14 @@ class BettsNewTitles(
 	}
 
 	@Suppress("MagicNumber")
-	private fun toTitle(item: BaseItemDto): BettsTitle? {
+	private fun toTitle(item: BaseItemDto, library: String): BettsTitle? {
 		val backdrop = item.itemBackdropImages.firstOrNull() ?: item.parentBackdropImages.firstOrNull() ?: return null
 		val logo = item.itemImages[ImageType.LOGO] ?: item.parentImages[ImageType.LOGO]
 
 		return BettsTitle(
 			id = item.id,
 			name = item.seriesName ?: item.name.orEmpty(),
-			tag = bettsTag(item),
+			tag = BettsLooks.settings.labels.labelFor(item, library),
 			meta = bettsMeta(item),
 			overview = item.overview?.takeIf { it.isNotBlank() },
 			backdropUrl = backdrop.getUrl(api, maxWidth = 1920),
@@ -108,16 +108,6 @@ class BettsNewTitles(
 
 	private companion object {
 		val SHOWN_LIBRARIES = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS)
-	}
-}
-
-fun bettsTag(item: BaseItemDto): String {
-	val episodes = item.childCount ?: 0
-	return when {
-		item.type == BaseItemKind.MOVIE -> "New movie"
-		item.type == BaseItemKind.EPISODE -> "New episode"
-		episodes > 1 -> "$episodes new episodes"
-		else -> "Recently added"
 	}
 }
 

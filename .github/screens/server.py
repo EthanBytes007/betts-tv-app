@@ -1,5 +1,5 @@
 """Starts Jellyfin in Docker with a few made-up titles and one user (tester / test1234)."""
-import json, os, subprocess, time, urllib.request as u
+import json, os, subprocess, time, urllib.parse, urllib.request as u
 M = os.path.abspath("media"); URL = "http://127.0.0.1:8096"
 AUTH = 'MediaBrowser Client="setup", Device="ci", DeviceId="ci", Version="1"'
 run = lambda *a: subprocess.run(a, check=True)
@@ -32,8 +32,8 @@ call("GET", "/Startup/User"); call("POST", "/Startup/User", {"Name": "tester", "
 call("POST", "/Startup/RemoteAccess", {"EnableRemoteAccess": True, "EnableAutomaticPortMapping": False}); call("POST", "/Startup/Complete")
 who = call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": "test1234"}); k = who["AccessToken"]
 c = call("GET", "/System/Configuration", token=k); c["QuickConnectAvailable"] = False; c["ServerName"] = "Test Server"; call("POST", "/System/Configuration", c, k)
-for n, kind in (("Movies", "movies"), ("Shows", "tvshows")):
-    call("POST", f"/Library/VirtualFolders?name={n}&collectionType={kind}&refreshLibrary=true", {"LibraryOptions": {"EnableInternetProviders": False, "TypeOptions": [], "PathInfos": [{"Path": f"/media/{n.lower()}"}]}}, k)
+for n, folder, kind in (("Documentaries", "movies", "movies"), ("Kids Shows", "shows", "tvshows")):
+    call("POST", f"/Library/VirtualFolders?name={urllib.parse.quote(n)}&collectionType={kind}&refreshLibrary=true", {"LibraryOptions": {"EnableInternetProviders": False, "TypeOptions": [], "PathInfos": [{"Path": f"/media/{folder}"}]}}, k)
 for _ in range(60):
     n = call("GET", "/Items/Counts", token=k)
     if n["MovieCount"] == 3 and n["EpisodeCount"] == 3: break

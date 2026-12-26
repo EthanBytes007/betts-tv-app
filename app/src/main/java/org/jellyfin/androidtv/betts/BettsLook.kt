@@ -109,6 +109,7 @@ data class BettsSettings(
 	val bannerTitles: Int = 8,
 	val bannerSeconds: Int = 9,
 	val bannerRefreshMinutes: Int = 10,
+	val labels: BettsLabels = BettsLabels(),
 )
 
 data class BettsCatalog(
@@ -131,7 +132,7 @@ data class BettsCatalog(
 		fun read(files: BettsFiles): BettsCatalog = try {
 			val list = files.json("seasons.json").getValue("seasons").jsonArray.map { it.jsonObject }
 			BettsCatalog(
-				settings = readSettings(files.json("tv/settings.json")),
+				settings = readSettings(files.json("settings.json")),
 				everyday = readLook(files, EVERYDAY, "tv/everyday/", null),
 				seasons = list.mapNotNull { season ->
 					val id = season.getValue("id").jsonPrimitive.content
@@ -163,6 +164,7 @@ private fun readSettings(json: JsonObject): BettsSettings {
 		bannerTitles = (banner.whole("titles") ?: standard.bannerTitles).coerceIn(1, 20),
 		bannerSeconds = (banner.whole("seconds") ?: standard.bannerSeconds).coerceIn(3, 120),
 		bannerRefreshMinutes = (banner.whole("refreshMinutes") ?: standard.bannerRefreshMinutes).coerceIn(1, 1440),
+		labels = BettsLabels.read(json["label"]?.jsonObject),
 	)
 }
 

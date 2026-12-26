@@ -18,7 +18,7 @@ private class MemoryFiles(private val files: Map<String, String>) : BettsFiles {
 class BettsLookTests : FunSpec({
 	val halloween = mapOf(
 		"seasons.json" to """{"seasons":[{"id":"halloween","on":true,"from":[10,1],"to":[10,31],"greeting":"Boo"},{"id":"web-only","on":true,"from":[7,4],"to":[7,4]}]}""",
-		"tv/settings.json" to """{"name":"Betts.TV","banner":{"titles":5,"seconds":12}}""",
+		"settings.json" to """{"name":"Betts.TV","banner":{"titles":5,"seconds":12}}""",
 		"tv/everyday/look.json" to """{"colors":{"accent":"#fff8ec"}}""",
 		"seasons/halloween/tv/look.json" to """{"colors":{"bg":"#120a1c"},"logo":"logo.webp","signin":[
 			{"type":"gradient","stops":[[0,"#000"],[1,"#331144"]]},

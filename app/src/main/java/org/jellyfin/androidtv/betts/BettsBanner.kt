@@ -250,7 +250,7 @@ fun BettsBanner(
 @Composable
 private fun TitleWords(title: BettsTitle) {
 	Tag(title.tag)
-	Spacer(Modifier.height(10.dp))
+	Spacer(Modifier.height(8.dp))
 
 	// The name stands in until the logo has loaded, and stays if there isn't one
 	var logoReady by remember(title.id) { mutableStateOf(false) }
@@ -326,16 +326,19 @@ private fun SlideWords(look: BettsLook) {
 @Composable
 private fun Tag(text: String) {
 	val label = rememberBettsLook().label
+	val size = BettsLooks.settings.labels.size
 	val shape = if (label.ticket) TicketShape else CircleShape
 
 	Text(
 		text = text,
 		color = label.text,
-		fontSize = 12.sp,
+		fontSize = (12 * size).sp,
+		maxLines = 1,
+		overflow = TextOverflow.Ellipsis,
 		fontWeight = if (label.ticket) FontWeight.Bold else FontWeight.W600,
 		modifier = Modifier
 			.background(if (label.colors.size > 1) Brush.verticalGradient(label.colors) else SolidColor(label.colors.first()), shape)
-			.padding(horizontal = if (label.ticket) 16.dp else 12.dp, vertical = if (label.ticket) 5.dp else 4.dp),
+			.padding(horizontal = (if (label.ticket) 13 else 10).dp * size, vertical = (if (label.ticket) 3 else 2).dp * size),
 	)
 }
 

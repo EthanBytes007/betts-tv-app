@@ -150,7 +150,7 @@ object BettsGitHub {
 	private const val TIMEOUT_MS = 10_000
 	private const val MAX_FILE_BYTES = 3_000_000L
 	private const val MAX_TOTAL_BYTES = 40_000_000L
-	private val LOOK_FILE = Regex("""seasons\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg)""")
+	private val LOOK_FILE = Regex("""seasons\.json|settings\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg)""")
 
 	/** A complete new copy, or null when [current] is already the newest. */
 	fun fetch(root: File, known: List<BettsFiles>, current: String): BettsFiles? {
