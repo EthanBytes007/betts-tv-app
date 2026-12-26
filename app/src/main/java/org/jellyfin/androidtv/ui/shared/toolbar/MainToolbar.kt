@@ -3,6 +3,8 @@ package org.jellyfin.androidtv.ui.shared.toolbar
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,6 +24,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsLogo
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.ui.NowPlayingComposable
@@ -117,6 +120,10 @@ private fun MainToolbar(
 							.aspectRatio(1f)
 							.clip(IconButtonDefaults.Shape)
 					)
+				}
+
+				if (activeButton == MainToolbarActiveButton.Home) {
+					BettsLogo(Modifier.padding(start = 8.dp, end = 4.dp).height(28.dp))
 				}
 
 				NowPlayingComposable(

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Uses the app the way a person with a remote would, taking a picture after each step.
+n=0
+shot() { n=$((n+1)); adb exec-out screencap -p > s.png; convert s.png -resize 960x -quality 62 s.jpg; echo "SHOT $n $1"; base64 -w 3000 s.jpg | sed 's/^/IMG /'; echo "FOCUS $(adb shell dumpsys window | grep -m1 mCurrentFocus)"; }
+key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 1.2; done; }
+UP=19 DOWN=20 LEFT=21 RIGHT=22 OK=23 BACK=4 ENTER=66
+adb root; sleep 4; adb wait-for-device
+adb shell settings put global auto_time 0; adb shell settings put secure show_ime_with_hard_keyboard 0
+adb shell date 122620002026.00 >/dev/null
+adb install -g out/betts-tv.apk
+adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity; sleep 12; shot start
+key $OK; adb shell input text "10.0.2.2:8096"; key $ENTER; sleep 10; shot server
+key $OK; sleep 4; shot signin
+adb shell input text "test1234"; key $ENTER; sleep 14; shot home-banner
+key $RIGHT $RIGHT; sleep 2; shot next-title
+key $DOWN; sleep 3; shot rows
+key $DOWN $DOWN; sleep 3; shot lower-rows
+key $UP $UP $UP; sleep 3; shot back-to-banner
+key $UP; sleep 1; shot toolbar
+key $DOWN; sleep 1; key $LEFT; sleep 2; shot banner-again
+key $OK; sleep 9; shot after-ok
+key $BACK $BACK; sleep 4; shot returned
+adb shell am force-stop tv.betts.app; adb shell date 123123582026.00 >/dev/null
+adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity; sleep 16; shot new-year
+adb shell pidof tv.betts.app && echo "STILL RUNNING"

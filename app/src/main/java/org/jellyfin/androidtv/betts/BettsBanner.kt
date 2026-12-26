@@ -1,0 +1,337 @@
+package org.jellyfin.androidtv.betts
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.button.Button
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
+
+/** How tall the banner is below the toolbar. The top of the first row shows underneath. */
+val BettsBannerHeight = 285.dp
+
+private val SLIDE_TIME = 9.seconds
+private val NIGHT = Color(0xFF0A0607)
+private val SOFT_WHITE = Color(0xDBFFFFFF)
+
+/** Which title is showing. Shared by the full-screen picture and the text on top of it. */
+class BettsBannerState {
+	var titles by mutableStateOf(emptyList<BettsTitle>())
+		private set
+	var index by mutableIntStateOf(0)
+		private set
+
+	/** At New Year the first slide is the countdown, so slide numbers are one ahead of [titles]. */
+	var newYear by mutableStateOf(false)
+
+	val count get() = titles.size + (if (newYear) 1 else 0)
+
+	/** The title on show, or null while it's the New Year slide. */
+	val current get() = titles.getOrNull(if (newYear) index - 1 else index)
+
+	/** Keeps the same title on show when the list is refreshed. */
+	fun update(new: List<BettsTitle>) {
+		if (new == titles) return
+		val showing = current?.id
+		titles = new
+		val position = new.indexOfFirst { it.id == showing }
+		index = if (position < 0) 0 else position + (if (newYear) 1 else 0)
+	}
+
+	fun move(by: Int) {
+		if (count > 0) index = (index + by).mod(count)
+	}
+}
+
+/** The full-screen picture behind the banner. */
+@Suppress("MagicNumber")
+@Composable
+fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
+	Box(modifier.fillMaxSize()) {
+		Crossfade(
+			targetState = state.current?.backdropUrl,
+			animationSpec = tween(durationMillis = 900),
+			label = "BettsBannerPicture",
+		) { url ->
+			if (url == null) {
+				NewYearScene()
+			} else {
+				AsyncImage(
+					model = url,
+					contentDescription = null,
+					contentScale = ContentScale.Crop,
+					alignment = BiasAlignment(0f, -0.56f),
+					modifier = Modifier.fillMaxSize(),
+				)
+			}
+		}
+
+		// Dark at the left for the text, at the top for the toolbar and at the bottom for the rows
+		Box(
+			Modifier
+				.fillMaxSize()
+				.background(Brush.horizontalGradient(0f to Color(0xD9000000), 0.4f to Color(0x80000000), 0.72f to Color.Transparent))
+				.background(
+					Brush.verticalGradient(
+						0f to Color(0x99000000),
+						0.24f to Color.Transparent,
+						0.5f to Color.Transparent,
+						0.74f to NIGHT.copy(alpha = 0.88f),
+						1f to NIGHT,
+					)
+				)
+		)
+	}
+}
+
+/** The words and buttons. Left and right step through the titles. */
+@Suppress("MagicNumber")
+@Composable
+fun BettsBanner(
+	state: BettsBannerState,
+	focusRequester: FocusRequester,
+	active: Boolean,
+	onPlay: (BettsTitle) -> Unit,
+	onDetails: (UUID) -> Unit,
+	onDown: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val title = state.current
+	var detailsFocused by remember { mutableStateOf(false) }
+
+	LaunchedEffect(state.index, state.count, active, detailsFocused) {
+		// Wait while someone is on "More info", so it doesn't open a different title
+		if (!active || detailsFocused || state.count < 2) return@LaunchedEffect
+		delay(SLIDE_TIME)
+		state.move(1)
+	}
+
+	fun step(by: Int) {
+		focusRequester.requestFocus()
+		state.move(by)
+	}
+
+	Box(
+		modifier
+			.fillMaxWidth()
+			.height(BettsBannerHeight)
+			.padding(horizontal = 48.dp)
+			.padding(bottom = 18.dp)
+	) {
+		Column(Modifier.align(Alignment.BottomStart)) {
+			if (title == null) NewYearWords() else TitleWords(title)
+
+			Spacer(Modifier.height(14.dp))
+
+			Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+				Button(
+					onClick = {
+						when {
+							title == null -> state.move(1)
+							title.playable -> onPlay(title)
+							else -> onDetails(title.id)
+						}
+					},
+					modifier = Modifier
+						.focusRequester(focusRequester)
+						.onDirection(
+							left = { step(-1) },
+							right = if (title?.playable == true) null else ({ step(1) }),
+							down = onDown,
+						),
+				) {
+					if (title?.playable == true) {
+						Icon(
+							imageVector = ImageVector.vectorResource(R.drawable.ic_play),
+							contentDescription = null,
+							modifier = Modifier.size(18.dp),
+						)
+						Spacer(Modifier.width(8.dp))
+					}
+					Text(
+						text = when {
+							title == null -> "See what's new"
+							!title.playable -> "See episodes"
+							title.started -> "Resume"
+							else -> "Play"
+						},
+						fontWeight = FontWeight.W600,
+					)
+				}
+
+				if (title?.playable == true) {
+					Button(
+						onClick = { onDetails(title.id) },
+						modifier = Modifier
+							.onFocusChanged { detailsFocused = it.hasFocus }
+							.onDirection(right = { step(1) }, down = onDown),
+					) {
+						Text("More info", fontWeight = FontWeight.W600)
+					}
+				} else {
+					detailsFocused = false
+				}
+			}
+		}
+
+		if (state.count > 1) {
+			Row(
+				horizontalArrangement = Arrangement.spacedBy(6.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier
+					.align(Alignment.BottomEnd)
+					.padding(bottom = 14.dp),
+			) {
+				repeat(state.count) { dot ->
+					val on = dot == state.index
+					Box(
+						Modifier
+							.size(width = if (on) 20.dp else 7.dp, height = 7.dp)
+							.background(if (on) Color.White else Color(0x73FFFFFF), CircleShape)
+					)
+				}
+			}
+		}
+	}
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun TitleWords(title: BettsTitle) {
+	Tag(title.tag)
+	Spacer(Modifier.height(10.dp))
+
+	// The name stands in until the logo has loaded, and stays if there isn't one
+	var logoReady by remember(title.id) { mutableStateOf(false) }
+	Box(Modifier.height(66.dp), contentAlignment = Alignment.BottomStart) {
+		if (!logoReady) {
+			Text(
+				text = title.name,
+				color = Color.White,
+				fontSize = 34.sp,
+				fontWeight = FontWeight.Bold,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.widthIn(max = 560.dp),
+			)
+		}
+		if (title.logoUrl != null) {
+			AsyncImage(
+				model = title.logoUrl,
+				contentDescription = title.name,
+				contentScale = ContentScale.Fit,
+				alignment = Alignment.BottomStart,
+				onSuccess = { logoReady = true },
+				modifier = Modifier.size(width = 300.dp, height = 66.dp),
+			)
+		}
+	}
+
+	if (title.meta.isNotEmpty()) {
+		Spacer(Modifier.height(8.dp))
+		Text(
+			text = title.meta,
+			color = SOFT_WHITE,
+			fontSize = 14.sp,
+			fontWeight = FontWeight.W600,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.widthIn(max = 480.dp),
+		)
+	}
+	if (title.overview != null) {
+		Spacer(Modifier.height(6.dp))
+		Text(
+			text = title.overview,
+			color = SOFT_WHITE,
+			fontSize = 13.sp,
+			lineHeight = 18.sp,
+			maxLines = 2,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.widthIn(max = 480.dp),
+		)
+	}
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun NewYearWords() {
+	val now by rememberNow()
+	Tag("New Year's at Betts.TV")
+	Spacer(Modifier.height(10.dp))
+	Text("Happy New Year", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+	Spacer(Modifier.height(6.dp))
+	Text(newYearCountdown(now), color = Color(0xFFFFD77A), fontSize = 22.sp, fontWeight = FontWeight.W600)
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun Tag(text: String) = Text(
+	text = text,
+	color = Color.White,
+	fontSize = 12.sp,
+	fontWeight = FontWeight.W600,
+	modifier = Modifier
+		.background(Color(0x40FFFFFF), CircleShape)
+		.padding(horizontal = 12.dp, vertical = 4.dp),
+)
+
+private fun Modifier.onDirection(
+	left: (() -> Unit)? = null,
+	right: (() -> Unit)? = null,
+	down: (() -> Unit)? = null,
+) = onPreviewKeyEvent { event ->
+	val action = when (event.key) {
+		Key.DirectionLeft -> left
+		Key.DirectionRight -> right
+		Key.DirectionDown -> down
+		else -> null
+	}
+	if (action != null && event.type == KeyEventType.KeyDown) action()
+	action != null
+}

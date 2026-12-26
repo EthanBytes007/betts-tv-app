@@ -1,79 +1,174 @@
 package org.jellyfin.androidtv.ui.home
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.betts.BettsBanner
+import org.jellyfin.androidtv.betts.BettsBannerHeight
+import org.jellyfin.androidtv.betts.BettsBannerPicture
+import org.jellyfin.androidtv.betts.BettsBannerState
+import org.jellyfin.androidtv.betts.BettsHomeDecor
+import org.jellyfin.androidtv.betts.BettsNewTitles
+import org.jellyfin.androidtv.betts.BettsSeason
+import org.jellyfin.androidtv.betts.rememberBettsSeason
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.androidtv.util.PlaybackHelper
 import org.koin.android.ext.android.inject
+import kotlin.math.roundToInt
 
 class HomeFragment : Fragment() {
 	private val sessionRepository by inject<SessionRepository>()
 	private val serverRepository by inject<ServerRepository>()
 	private val notificationRepository by inject<NotificationsRepository>()
 
+	private val newTitles by inject<BettsNewTitles>()
+	private val navigationRepository by inject<NavigationRepository>()
+	private val playbackHelper by inject<PlaybackHelper>()
+
+	// Kept here so the screen looks the same after coming back from a movie
+	private val banner = BettsBannerState()
+	private var bannerOpen by mutableStateOf(true)
+	private var bannerLoadedAt = 0L
+
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
 		savedInstanceState: Bundle?
 	) = content {
+		val scope = rememberCoroutineScope()
 		val rowsFocusRequester = remember { FocusRequester() }
-		LaunchedEffect(rowsFocusRequester) { rowsFocusRequester.requestFocus() }
+		val bannerFocusRequester = remember { FocusRequester() }
+		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 
-		Column {
-			MainToolbar(MainToolbarActiveButton.Home)
+		val season = rememberBettsSeason()
+		LaunchedEffect(season) { banner.newYear = season == BettsSeason.NEW_YEAR }
 
-			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
-			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
-			// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
-			var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
-			AndroidFragment<HomeRowsFragment>(
-				modifier = Modifier
-					.focusGroup()
-					.focusRequester(rowsFocusRequester)
-					.focusProperties {
-						onExit = {
-							val isFirstRowSelected = rowsSupportFragment?.selectedPosition?.let { it <= 0 } ?: false
-							if (requestedFocusDirection != FocusDirection.Up || !isFirstRowSelected) {
-								cancelFocusChange()
-							} else {
-								rowsSupportFragment?.selectedPosition = 0
-								rowsSupportFragment?.verticalGridView?.clearFocus()
+		val hasBanner = banner.count > 0
+		val showBanner = hasBanner && bannerOpen
+		val bannerShare by animateFloatAsState(if (showBanner) 1f else 0f, tween(BANNER_MOVE_MS), label = "BannerShare")
+
+		LaunchedEffect(showBanner) {
+			if (showBanner) bannerFocusRequester.requestFocus()
+			else rowsFocusRequester.requestFocus()
+		}
+
+		// Back returns to the banner first, then leaves the app as usual
+		BackHandler(enabled = hasBanner && !bannerOpen) {
+			rowsSupportFragment?.selectedPosition = 0
+			bannerOpen = true
+		}
+
+		Box(Modifier.fillMaxSize()) {
+			if (hasBanner) BettsBannerPicture(banner, Modifier.graphicsLayer { alpha = bannerShare })
+			BettsHomeDecor(bannerShare = { bannerShare }, running = showBanner)
+
+			Column {
+				Box(
+					modifier = Modifier
+						.focusProperties {
+							onExit = {
+								if (requestedFocusDirection == FocusDirection.Down && showBanner) bannerFocusRequester.requestFocus()
 							}
 						}
-					}
-					.fillMaxSize(),
-				maxLifecycle = Lifecycle.State.RESUMED,
-				onUpdate = { fragment ->
-					rowsSupportFragment = fragment
+						.focusGroup()
+				) {
+					MainToolbar(MainToolbarActiveButton.Home)
 				}
-			)
+
+				Box(Modifier.fillMaxSize()) {
+					if (showBanner) {
+						BettsBanner(
+							state = banner,
+							focusRequester = bannerFocusRequester,
+							active = bannerOpen,
+							onPlay = { title ->
+								val context = requireContext()
+								if (title.started) playbackHelper.retrieveAndPlay(title.id, false, context)
+								else playbackHelper.retrieveAndPlay(listOf(title.id), false, 0L, null, context)
+							},
+							onDetails = { id -> navigationRepository.navigate(Destinations.itemDetails(id)) },
+							onDown = { bannerOpen = false },
+							modifier = Modifier.graphicsLayer { alpha = bannerShare },
+						)
+					}
+
+					// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to
+					// workaround this issue we add custom behavior that only allows focus exit when the current selected row is the
+					// first one. Additionally when we do switch the focus, we reset the leanback state so it won't cause weird
+					// behavior when focus is regained
+					AndroidFragment<HomeRowsFragment>(
+						modifier = Modifier
+							// Moved instead of resized, so the rows aren't laid out again on every frame
+							.offset { IntOffset(0, (BettsBannerHeight.toPx() * bannerShare).roundToInt()) }
+							.focusGroup()
+							.focusRequester(rowsFocusRequester)
+							.focusProperties {
+								onExit = {
+									val isFirstRowSelected = rowsSupportFragment?.selectedPosition?.let { it <= 0 } ?: false
+									if (requestedFocusDirection != FocusDirection.Up || !isFirstRowSelected) {
+										if (!showBanner) cancelFocusChange()
+									} else if (hasBanner) {
+										// Up from the first row opens the banner, which then takes the focus
+										cancelFocusChange()
+										scope.launch {
+											rowsSupportFragment?.selectedPosition = 0
+											bannerOpen = true
+										}
+									} else {
+										rowsSupportFragment?.selectedPosition = 0
+										rowsSupportFragment?.verticalGridView?.clearFocus()
+									}
+								}
+							}
+							.fillMaxSize(),
+						maxLifecycle = Lifecycle.State.RESUMED,
+						onUpdate = { fragment ->
+							rowsSupportFragment = fragment
+						}
+					)
+				}
+			}
 		}
 	}
 
@@ -90,5 +185,27 @@ class HomeFragment : Fragment() {
 				notificationRepository.updateServerNotifications(server)
 			}
 			.launchIn(viewLifecycleOwner.lifecycleScope)
+
+		// Look for new titles when the home screen appears and every few minutes while it's open
+		viewLifecycleOwner.lifecycleScope.launch {
+			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+				while (true) {
+					val age = SystemClock.elapsedRealtime() - bannerLoadedAt
+					if (bannerLoadedAt == 0L || age >= BANNER_REFRESH_MS) {
+						newTitles.load()?.let { titles ->
+							banner.update(titles)
+							bannerLoadedAt = SystemClock.elapsedRealtime()
+						}
+					}
+					delay(BANNER_CHECK_MS)
+				}
+			}
+		}
+	}
+
+	private companion object {
+		const val BANNER_MOVE_MS = 350
+		const val BANNER_CHECK_MS = 30_000L
+		const val BANNER_REFRESH_MS = 600_000L
 	}
 }

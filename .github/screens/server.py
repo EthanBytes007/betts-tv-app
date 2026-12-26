@@ -1,0 +1,41 @@
+"""Starts Jellyfin in Docker with a few made-up titles and one user (tester / test1234)."""
+import json, os, subprocess, time, urllib.request as u
+M = os.path.abspath("media"); URL = "http://127.0.0.1:8096"
+AUTH = 'MediaBrowser Client="setup", Device="ci", DeviceId="ci", Version="1"'
+run = lambda *a: subprocess.run(a, check=True)
+
+def art(folder, title, a, b, logo=True):
+    run("convert", "-size", "1920x1080", f"gradient:{a}-{b}", "-fill", "rgba(255,255,255,.25)", "-draw", "circle 1400,380 1400,120",
+        "-fill", "rgba(0,0,0,.35)", "-draw", "polygon 700,1080 1250,420 1800,1080", "-draw", "polygon 1200,1080 1600,560 1920,1080", f"{folder}/backdrop.jpg")
+    run("convert", "-size", "600x900", f"gradient:{a}-{b}", "-gravity", "center", "-fill", "white", "-pointsize", "64", "-annotate", "0", title.replace(" ", "\n"), f"{folder}/poster.jpg")
+    if logo: run("convert", "-background", "none", "-fill", "white", "-size", "800x200", "-gravity", "west", f"label:{title}", f"{folder}/logo.png")
+
+def clip(path): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=60", "-f", "lavfi", "-i", "sine=d=60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", path)
+
+plot = "A made-up story for testing. Two friends follow a strange light over the hills and find more than they expected, with only one night to get home."
+for i, (t, a, b) in enumerate([("Paper Moons", "#274b8f", "#e08a5b"), ("The Long Harbor", "#0f5257", "#f2c14e"), ("Copper Sky", "#5a1a3c", "#f08a4b")]):
+    d = f"{M}/movies/{t} (202{i+4})"; os.makedirs(d); clip(f"{d}/{t} (202{i+4}).mp4"); art(d, t, a, b, logo=i != 1)
+    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa></movie>")
+d = f"{M}/shows/Night Ferry (2025)"; os.makedirs(d + "/Season 01"); art(d, "Night Ferry", "#1b2a6b", "#7bd3c0")
+open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{plot}</plot><year>2025</year></tvshow>")
+for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
+
+run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:10.11.5")
+def call(method, path, body=None, token=None):
+    r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": AUTH + (f', Token="{token}"' if token else "")})
+    with u.urlopen(r, timeout=60) as f: t = f.read(); return json.loads(t) if t else None
+for _ in range(90):
+    try: call("GET", "/Startup/User"); break
+    except Exception: time.sleep(2)
+call("POST", "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
+call("GET", "/Startup/User"); call("POST", "/Startup/User", {"Name": "tester", "Password": "test1234"})
+call("POST", "/Startup/RemoteAccess", {"EnableRemoteAccess": True, "EnableAutomaticPortMapping": False}); call("POST", "/Startup/Complete")
+who = call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": "test1234"}); k = who["AccessToken"]
+c = call("GET", "/System/Configuration", token=k); c["QuickConnectAvailable"] = False; c["ServerName"] = "Test Server"; call("POST", "/System/Configuration", c, k)
+for n, kind in (("Movies", "movies"), ("Shows", "tvshows")):
+    call("POST", f"/Library/VirtualFolders?name={n}&collectionType={kind}&refreshLibrary=true", {"LibraryOptions": {"EnableInternetProviders": False, "TypeOptions": [], "PathInfos": [{"Path": f"/media/{n.lower()}"}]}}, k)
+for _ in range(60):
+    n = call("GET", "/Items/Counts", token=k)
+    if n["MovieCount"] == 3 and n["EpisodeCount"] == 3: break
+    time.sleep(3)
+time.sleep(15); print("ready", n)

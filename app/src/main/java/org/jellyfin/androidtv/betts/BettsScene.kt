@@ -118,7 +118,7 @@ fun BettsGreeting() {
 }
 
 @Composable
-private fun rememberNow(): State<LocalDateTime> = produceState(LocalDateTime.now()) {
+internal fun rememberNow(): State<LocalDateTime> = produceState(LocalDateTime.now()) {
 	while (true) {
 		// Wake up just after each second so the countdown never skips one
 		@Suppress("MagicNumber")
@@ -132,11 +132,11 @@ private fun rememberNow(): State<LocalDateTime> = produceState(LocalDateTime.now
  * recomposing. When animations are turned off on the device it stays at [still].
  */
 @Composable
-private fun rememberSceneClock(still: Float, onFrame: (dt: Float) -> Unit = {}): FloatState {
+private fun rememberSceneClock(still: Float, running: Boolean = true, onFrame: (dt: Float) -> Unit = {}): FloatState {
 	val moving = remember { ValueAnimator.areAnimatorsEnabled() }
 	val clock = remember { mutableFloatStateOf(if (moving) 0f else still) }
-	LaunchedEffect(moving) {
-		if (!moving) return@LaunchedEffect
+	LaunchedEffect(moving, running) {
+		if (!moving || !running) return@LaunchedEffect
 		var last = withFrameNanos { it }
 		while (true) {
 			withFrameNanos { now ->
@@ -245,6 +245,39 @@ private class Flake(random: Random) {
 }
 
 @Suppress("MagicNumber")
+private fun DrawScope.drawSnow(snow: List<Flake>, time: Float, strength: Float = 1f) = snow.forEach { flake ->
+	val y = (flake.y + time * flake.speed) % (STAGE_HEIGHT + 20f) - 10f
+	val x = flake.x + sin(time * 0.6f + flake.sway) * (8f + flake.depth * 16f)
+	drawCircle(Color.White, flake.radius, Offset(x, y), alpha = (0.35f + flake.depth * 0.5f) * strength)
+}
+
+/**
+ * Seasonal touches for the home screen. Fairy lights stay up all through December. Snow falls while
+ * the banner is showing and clears when someone is browsing, so scrolling stays smooth.
+ */
+@Suppress("MagicNumber")
+@Composable
+fun BettsHomeDecor(bannerShare: () -> Float, running: Boolean) {
+	if (rememberBettsSeason() != BettsSeason.CHRISTMAS) return
+
+	val clock = rememberSceneClock(still = 1f, running = running)
+	val wire = art(R.drawable.betts_christmas_wire)
+	val lightsA = art(R.drawable.betts_christmas_lights_a)
+	val lightsB = art(R.drawable.betts_christmas_lights_b)
+	val snow = remember { Random(12).let { random -> List(36) { Flake(random) } } }
+
+	Stage {
+		val time = clock.floatValue
+		val share = bannerShare()
+		if (share > 0f) drawSnow(snow, time, strength = share * 0.7f)
+		val blink = cos(time * PI.toFloat() / 2f)
+		place(wire, height = 54f)
+		place(lightsA, height = 54f, alpha = 0.35f + 0.65f * sqrt(blink.coerceAtLeast(0f)))
+		place(lightsB, height = 54f, alpha = 0.35f + 0.65f * sqrt((-blink).coerceAtLeast(0f)))
+	}
+}
+
+@Suppress("MagicNumber")
 @Composable
 private fun ChristmasScene() {
 	val clock = rememberSceneClock(still = 1f)
@@ -285,11 +318,7 @@ private fun ChristmasScene() {
 			drawSleigh(sleigh, flight, (loop - flight.start) / flight.seconds, frame = (time / 0.14f).toInt() % 4)
 		}
 
-		snow.forEach { flake ->
-			val y = (flake.y + time * flake.speed) % (STAGE_HEIGHT + 20f) - 10f
-			val x = flake.x + sin(time * 0.6f + flake.sway) * (8f + flake.depth * 16f)
-			drawCircle(Color.White, flake.radius, Offset(x, y), alpha = 0.35f + flake.depth * 0.5f)
-		}
+		drawSnow(snow, time)
 
 		// Fairy lights along the top, two sets taking turns
 		val blink = cos(time * PI.toFloat() / 2f)
@@ -334,7 +363,7 @@ private const val BALL_LOW = 384f
 
 @Suppress("MagicNumber")
 @Composable
-private fun NewYearScene() {
+internal fun NewYearScene() {
 	val fireworks = remember { BettsFireworks(WATERLINE) }
 	val clock = rememberSceneClock(still = 1f) { dt ->
 		val now = LocalDateTime.now()

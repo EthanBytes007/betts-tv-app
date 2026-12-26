@@ -1,0 +1,40 @@
+name: Screen test
+
+# Runs a finished build on a virtual Android TV against a throwaway Jellyfin server with made-up
+# movies, then prints small screenshots in the log. Started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Number of the Betts.TV run to test
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: gh run download "${{ inputs.run_id }}" -n betts-tv -D out
+      - name: Throwaway server
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
+          python3 .github/screens/server.py
+      - name: Virtual TV
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sleep 2
+          B="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$B/sdkmanager" --install "system-images;android-34;android-tv;x86" emulator platform-tools >/dev/null
+          echo no | "$B/avdmanager" create avd -n tv -k "system-images;android-34;android-tv;x86" -d tv_1080p
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          bash .github/screens/drive.sh
+      - if: always()
+        run: adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|FATAL|tv.betts.app" | tail -40; tail -5 emu.log
