@@ -28,7 +28,15 @@ key $DOWN; sleep 2; shot details-cast
 key $BACK; sleep 3; key $DOWN $DOWN; sleep 2; key $BACK; sleep 2; shot back-opens-banner
 key $UP $LEFT $OK; sleep 7; key $UP; sleep 1; key $OK; sleep 4; shot new-year-signin
 key $OK $OK; sleep 6; shot theatre-signin
-key $DOWN $OK; sleep 15; shot theatre-home
+signin() { # from the star button: choose the first profile and see that the home screen opens
+  adb logcat -c; adb shell input keyevent $DOWN; sleep 2; adb shell input keyevent $OK; sleep 9
+  if adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity; then echo "SIGNIN $1 ok"; else
+    echo "SIGNIN $1 FAILED"; shot "signin-$1-failed"; adb logcat -d --pid="$(adb shell pidof tv.betts.app)" | grep -viE "GC freed|HWUI|Choreographer" | cut -c1-200 | tail -30 | sed 's/^/CRASH /'; fi; }
+for try in 1 2 3 4; do
+  signin $try
+  [ $try = 4 ] || { key $UP; sleep 1; key $LEFT $OK; sleep 7; key $UP; sleep 2; }
+done
+sleep 4; shot theatre-home
 key $DOWN; sleep 3; shot theatre-rows
 key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode; key $RIGHT $RIGHT; sleep 1; shot theatre-episode-buttons
 adb shell pidof tv.betts.app && echo "STILL RUNNING"
