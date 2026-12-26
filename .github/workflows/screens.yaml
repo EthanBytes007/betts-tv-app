@@ -16,7 +16,7 @@ permissions:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 18
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -34,8 +34,14 @@ jobs:
           B="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$B/sdkmanager" --install "system-images;android-34;android-tv;x86" emulator platform-tools >/dev/null
           echo no | "$B/avdmanager" create avd -n tv -k "system-images;android-34;android-tv;x86" -d tv_1080p
+          "$B/sdkmanager" --list 2>/dev/null | grep -E "android-tv|google-tv" | awk '{print $1}' | sort -u | tail -20
+          ls -l /dev/kvm; "$ANDROID_HOME/emulator/emulator" -accel-check; "$ANDROID_HOME/emulator/emulator" -version | head -1; df -h / | tail -1
           nohup "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          bash .github/screens/drive.sh
+          for i in $(seq 50); do
+            boot=$(timeout 5 adb shell getprop sys.boot_completed 2>&1 | tr -d '\r'); [ "$boot" = 1 ] && break
+            [ $((i % 6)) = 0 ] && echo "waiting $i: $boot"; pgrep -f qemu-system >/dev/null || [ $i -lt 5 ] || { echo "emulator stopped"; break; }; sleep 5
+          done
+          if [ "$boot" != 1 ]; then echo "NO BOOT"; tail -40 emu.log; timeout 5 adb devices; exit 1; fi
+          timeout 420 bash .github/screens/drive.sh
       - if: always()
-        run: adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|FATAL|tv.betts.app" | tail -40; tail -5 emu.log
+        run: timeout 20 adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|FATAL|tv.betts.app" | tail -40; true
