@@ -53,7 +53,7 @@ class BettsIntroArt(
 				value.drop(1).toInt(16) or (0xFF shl 24)
 			}
 			val sounds = file["sounds"]?.jsonObject
-			fun sound(name: String) = sounds?.get(name)?.jsonPrimitive?.content?.also { require(Regex("""[\w-]+\.ogg""").matches(it)) { "Sound $it" } }
+			fun sound(name: String) = sounds?.get(name)?.jsonPrimitive?.content?.also { require(Regex("""[\w-]+\.wav""").matches(it)) { "Sound $it" } }
 			BettsIntroArt(
 				b = file.text("b"), counter = shape("counter"), play = shape("play"),
 				letters = file.text("letters"), lettersAt = file.getValue("lettersAt").jsonPrimitive.float,

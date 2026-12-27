@@ -12,11 +12,11 @@ class BettsIntroTests : FunSpec({
 		val art = BettsIntroArt.read(file)
 		art shouldNotBe null
 		art?.accent shouldBe 0xFFFF8A00.toInt()
-		art?.startSound shouldBe "intro.ogg"
+		art?.startSound shouldBe "intro.wav"
 	}
 	test("A mistake means no animation") {
 		BettsIntroArt.read(file.replace("#ff8a00", "orange")) shouldBe null
-		BettsIntroArt.read(file.replace("intro.ogg", "../secret")) shouldBe null
+		BettsIntroArt.read(file.replace("intro.wav", "../secret")) shouldBe null
 		BettsIntroArt.read("{}") shouldBe null
 		BettsIntroArt.read("nonsense") shouldBe null
 	}
