@@ -23,7 +23,7 @@ picker settings; shot picker
 key $DOWN $OK; sleep 4; shot picked-everyday; key $BACK $BACK; sleep 3; shot everyday-home
 key $DOWN $DOWN; sleep 3; key $OK; sleep 6; shot everyday-library; key $BACK; sleep 4
 again; shot everyday-after-restart
-picker; shot picker-remembers; key $DOWN $DOWN $DOWN $UP $UP $UP; key $DOWN $OK; sleep 4; shot other-one
+picker; shot picker-remembers; key $DOWN $OK; sleep 4; shot picked-newyear; key $BACK $BACK; sleep 4; shot newyear-home; key $DOWN $DOWN; sleep 3; key $OK; sleep 6; shot newyear-library; key $BACK; sleep 4; again; shot newyear-after-restart; picker
 key $UP $UP $UP $UP $OK; sleep 4; shot automatic; key $BACK $BACK; sleep 3; shot automatic-home; again; shot automatic-after-restart
 key $UP $LEFT $OK; sleep 9; shot who; key $RIGHT $OK; sleep 4; adb shell input text "guest1234"; sleep 1; key $ENTER; sleep 16; key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; shot guest-settings
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
