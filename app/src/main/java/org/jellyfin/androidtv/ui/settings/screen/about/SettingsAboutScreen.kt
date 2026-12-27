@@ -7,7 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.betts.BettsBetaButton
 import org.jellyfin.androidtv.betts.BettsUpdater
+import androidx.compose.runtime.collectAsState
 import org.jellyfin.androidtv.betts.BettsLooks
 import android.content.ClipData
 import android.os.Build
@@ -30,6 +33,7 @@ import org.jellyfin.androidtv.ui.settings.util.copyAction
 @Composable
 fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 	val router = LocalRouter.current
+	val currentUser by koinInject<UserRepository>().currentUser.collectAsState()
 
 	SettingsColumn {
 		if (launchedFromLogin) item {
@@ -77,6 +81,8 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				modifier = Modifier.focusKey("check_for_updates")
 			)
 		}
+
+		if (!launchedFromLogin && currentUser?.policy?.isAdministrator == true) item { BettsBetaButton() }
 
 		item {
 			val heading = stringResource(R.string.pref_device_model)

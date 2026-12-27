@@ -73,6 +73,7 @@ object BettsLooks {
 	private val pictures = object : LruCache<String, ImageBitmap>(PICTURE_BYTES) {
 		override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
 	}
+	@Volatile
 	private var checkedAt = 0L
 
 	/** The look picked by hand, or null to follow the calendar. */
@@ -182,6 +183,11 @@ object BettsLooks {
 	fun sharedPicture(look: BettsLook, name: String): ImageBitmap? =
 		picture(look, name) ?: catalog?.all?.firstOrNull { it.dates == null }?.let { picture(it, name) }
 
+	/** Beta updates come with their own looks, so the next [refresh] shouldn't wait. */
+	fun channelChanged() {
+		checkedAt = 0L
+	}
+
 	/** Looks for changes on the server and on GitHub. Anything that goes wrong leaves the current look alone. */
 	suspend fun refresh(api: ApiClient) = withContext(Dispatchers.IO) {
 		refreshing.withLock {
@@ -200,7 +206,7 @@ object BettsLooks {
 			}
 
 			try {
-				val new = BettsGitHub.fetch(root, listOf(files, bundled), files.version)
+				val new = BettsGitHub.fetch(root, listOf(files, bundled), files.version, BettsChannel.branch)
 				if (new != null) {
 					val read = BettsCatalog.read(new)
 					files = new
@@ -240,8 +246,9 @@ object BettsGitHub {
 	private val LOOK_FILE = Regex("""seasons\.json|settings\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg)""")
 
 	/** A complete new copy, or null when [current] is already the newest. */
-	fun fetch(root: File, known: List<BettsFiles>, current: String): BettsFiles? {
-		val list = Json.parseToJsonElement(get(BuildConfig.LOOK_LIST_URL, MAX_FILE_BYTES).decodeToString()).jsonObject
+	fun fetch(root: File, known: List<BettsFiles>, current: String, branch: String): BettsFiles? {
+		val address = BuildConfig.LOOK_FILES_URL.replace("{branch}", branch)
+		val list = Json.parseToJsonElement(get(BuildConfig.LOOK_LIST_URL.replace("{branch}", branch), MAX_FILE_BYTES).decodeToString()).jsonObject
 		val version = list["sha"]?.jsonPrimitive?.content.orEmpty()
 		require(version.isNotEmpty() && version.all { it.isLetterOrDigit() }) { "Version $version" }
 		if (version == current) return null
@@ -258,7 +265,7 @@ object BettsGitHub {
 			val checksum = entry.getValue("sha").jsonPrimitive.content
 			val data = known.firstNotNullOfOrNull { files ->
 				files.open(path)?.use { it.readBytes() }?.takeIf { gitChecksum(it) == checksum }
-			} ?: get(BuildConfig.LOOK_FILES_URL + path, MAX_FILE_BYTES).also {
+			} ?: get(address + path, MAX_FILE_BYTES).also {
 				if (gitChecksum(it) != checksum) throw IOException("$path isn't up to date on GitHub's side yet")
 			}
 			File(staging, path).apply { parentFile?.mkdirs() }.writeBytes(data)

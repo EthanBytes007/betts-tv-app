@@ -1,0 +1,45 @@
+name: Beta test
+
+# Turns beta updates on and off on a virtual TV, using a stand-in for GitHub. Builds its own four
+# versions of the app, signed with a throwaway key. Started by hand.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      LOOK_LIST_URL: http://10.0.2.2:9000/{branch}/list.json
+      LOOK_FILES_URL: http://10.0.2.2:9000/{branch}/files/
+      UPDATE_URL: http://10.0.2.2:9000/release/version.json
+      BETA_URL: http://10.0.2.2:9000/beta.json
+      RELEASES_URL: http://10.0.2.2:9000/download/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .tools-versions
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Four versions
+        run: |
+          build() { JELLYFIN_VERSION=$2 BETTS_VERSION_CODE=$3 ./gradlew -q assembleRelease; cp app/build/outputs/apk/release/*v"$2"-*.apk "$1.apk" || cp "$(ls -t app/build/outputs/apk/release/*.apk | head -1)" "$1.apk"; }
+          build old 1.1.2 2000010; build beta 1.2.0-beta.1 2000012; build back 1.1.2 2000013; build next 1.2.0 2000014
+          ./gradlew --stop; ls -l *.apk; for f in old beta back next; do "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging $f.apk | grep ^package:; done
+      - name: Throwaway server and stand-in for GitHub
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
+          python3 .github/screens/server.py
+          FAKE=fake/main python3 .github/screens/github.py start
+          FAKE=fake/beta python3 .github/screens/github.py start; FAKE=fake/beta python3 .github/screens/github.py holiday
+          echo '{}' > fake/beta.json; python3 .github/screens/github.py versions normal old.apk 1.1.2 2000010
+          nohup python3 -m http.server 9000 -d fake > http.log 2>&1 &
+      - name: Virtual TV
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash .github/screens/boot.sh
+          timeout 900 bash .github/screens/beta.sh
+          grep -c 200 http.log; grep -vE '" 200' http.log | tail -5

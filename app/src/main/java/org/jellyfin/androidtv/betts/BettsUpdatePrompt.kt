@@ -48,7 +48,12 @@ fun BettsUpdatePrompt() {
 	DialogBase(visible = state !is BettsUpdater.State.Idle, onDismissRequest = updater::later) {
 		when (val current = state) {
 			BettsUpdater.State.Idle -> Unit
-			is BettsUpdater.State.Available -> Message(
+			is BettsUpdater.State.Available -> if (BettsVersion.read(current.update.version) < BettsChannel.installed) Message(
+				title = "Go back to ${BettsLooks.settings.name} ${current.update.version}?",
+				text = "This takes the TV off the beta. You stay signed in and keep your settings.\n\nThe app closes to change versions, then you can open it again.",
+				action = "Go back" to { updater.install(current.update) },
+				other = "Later" to updater::later,
+			) else Message(
 				title = "${BettsLooks.settings.name} ${current.update.version} is ready",
 				text = listOfNotNull(current.update.notes, "The app closes to update, then you can open it again.").joinToString("\n\n"),
 				action = "Update now" to { updater.install(current.update) },

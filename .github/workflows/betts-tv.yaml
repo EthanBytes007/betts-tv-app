@@ -1,20 +1,29 @@
 name: Betts.TV
 
-# Every push builds a test APK. To publish a version, use "Run workflow" on GitHub and fill in the
-# version, or push a tag such as v1.0.1.
+# Every push builds a test APK. To publish, use "Run workflow" on GitHub and fill in the version:
+#   1.2.0 on the main branch goes to everyone
+#   1.2.0-beta.1 on the beta branch goes to TVs with beta updates turned on, and nobody else
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [main, beta]
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish, such as 1.0.1. Leave empty for a test build.
+        description: Version to publish, such as 1.2.0 or 1.2.0-beta.1. Leave empty for a test build.
       notes:
         description: What's new, in a few words. People see this on their TV.
 
+# Two at once could publish in the wrong order
+concurrency:
+  group: ${{ inputs.version && 'publish' || github.run_id }}
+
 permissions:
   contents: write
+
+# Stops when any part of a line fails, not only the last
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
@@ -31,14 +40,13 @@ jobs:
         env:
           ASKED: ${{ inputs.version }}
         run: |
-          version=""
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; elif [ -n "$ASKED" ]; then version="${ASKED#v}"; fi
-          if [ -n "$version" ]; then
-            [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Write the version like 1.0.1"; exit 1; }
-            [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ] || [[ "$GITHUB_REF" == refs/tags/* ]] || { echo "::error::Version $version already exists. Use a higher one."; exit 1; }
-            echo "RELEASE=v$version" >> "$GITHUB_ENV"
+          python3 .github/release_test.py
+          if [ -n "$ASKED" ]; then
+            [ -z "$(git ls-remote --tags origin "refs/tags/v${ASKED#v}")" ] || { echo "::error::Version $ASKED already exists. Use a higher one."; exit 1; }
+            python3 .github/release.py check "$ASKED" "$GITHUB_REF_NAME" | tee -a "$GITHUB_ENV"
+          else
+            echo "JELLYFIN_VERSION=0.1.0-dev.1" >> "$GITHUB_ENV"
           fi
-          echo "JELLYFIN_VERSION=${version:-0.1.0-dev.1}" >> "$GITHUB_ENV"
       - name: Signing key
         env:
           KEY: ${{ secrets.KEYSTORE_BASE64 }}
@@ -62,33 +70,52 @@ jobs:
         run: |
           ./gradlew testDebugUnitTest assembleRelease
           mkdir -p out && cp app/build/outputs/apk/release/*.apk out/betts-tv.apk
+      - name: The normal version to go back to
+        # Android only installs upwards, so a TV leaves the beta with the same normal version under a higher number
+        if: env.BETA != ''
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          git fetch -q --depth 1 origin "refs/tags/v$NORMAL:refs/tags/v$NORMAL"
+          git worktree add -q "$RUNNER_TEMP/normal" "v$NORMAL"
+          cd "$RUNNER_TEMP/normal"
+          grep -q betts.version.code app/build.gradle.kts || { echo "::error::Betas need 1.1.2 or later to go back to"; exit 1; }
+          JELLYFIN_VERSION="$NORMAL" BETTS_VERSION_CODE=$((BETTS_VERSION_CODE + 1)) ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/betts-tv-normal.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: betts-tv
           path: out/betts-tv.apk
           if-no-files-found: error
-      - name: Publish release
+      - name: Check what was built
         if: env.RELEASE != ''
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          same() { # file, version, number
+            "$tools/aapt2" dump badging "$1" | grep "^package:" | tee /dev/stderr | grep -q "versionCode='$3' versionName='$2'"
+            "$tools/apksigner" verify --print-certs "$1" | grep "certificate SHA-256" | sort -u >> certs; }
+          same out/betts-tv.apk "$JELLYFIN_VERSION" "$BETTS_VERSION_CODE"
+          [ -z "$BETA" ] || same out/betts-tv-normal.apk "$NORMAL" $((BETTS_VERSION_CODE + 1))
+          [ "$(sed 's/.*: //' certs | sort -u | wc -l)" = 1 ] || { echo "::error::The two apps have different signatures"; exit 1; }
+      - name: Publish for everyone
+        if: env.RELEASE != '' && env.BETA == ''
         env:
-          ASKED_NOTES: ${{ inputs.notes }}
+          NOTES: ${{ inputs.notes }}
           GH_TOKEN: ${{ github.token }}
         run: |
           # The app reads version.json to find out that there is a newer version
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          export CODE=$("$tools/aapt2" dump badging out/betts-tv.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
-          export NOTES="$ASKED_NOTES"
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            git fetch -q --force origin "$GITHUB_REF:$GITHUB_REF"
-            NOTES=$(git tag -l --format='%(contents:subject)' "$RELEASE")
-          fi
-          python3 - <<'PY'
-          import hashlib, json, os
-          apk = open("out/betts-tv.apk", "rb").read()
-          json.dump({"versionCode": int(os.environ["CODE"]), "version": os.environ["RELEASE"].lstrip("v"), "notes": os.environ["NOTES"],
-                     "apk": "betts-tv.apk", "size": len(apk), "sha256": hashlib.sha256(apk).hexdigest()}, open("out/version.json", "w"), indent=2)
-          PY
-          cat out/version.json
+          python3 .github/release.py info out/betts-tv.apk "$JELLYFIN_VERSION" "$BETTS_VERSION_CODE" "$NOTES" | tee out/version.json
           gh release create "$RELEASE" out/betts-tv.apk out/version.json --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --latest
-      - name: Update the download link
-        if: env.RELEASE != ''
-        run: .github/publish-download.sh out/betts-tv.apk "${RELEASE#v}"
+          .github/publish-files.sh apk "Betts.TV $JELLYFIN_VERSION, for a direct download" out/betts-tv.apk
+      - name: Publish the beta
+        if: env.BETA != ''
+        env:
+          NOTES: ${{ inputs.notes }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/release.py info out/betts-tv.apk "$JELLYFIN_VERSION" "$BETTS_VERSION_CODE" "$NOTES" "$RELEASE" > beta-part.json
+          python3 .github/release.py info out/betts-tv-normal.apk "$NORMAL" $((BETTS_VERSION_CODE + 1)) "" "$RELEASE" > normal-part.json
+          jq -n --slurpfile beta beta-part.json --slurpfile normal normal-part.json '{beta: $beta[0], normal: $normal[0]}' | tee out/beta.json
+          gh release create "$RELEASE" out/betts-tv.apk out/betts-tv-normal.apk --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --prerelease --latest=false
+          .github/publish-files.sh channels "What TVs on beta updates get" out/beta.json

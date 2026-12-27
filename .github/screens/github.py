@@ -1,6 +1,6 @@
 """Stands in for GitHub: python github.py <step>. Serves the app's own look plus changes made after the app was built."""
 import hashlib, json, os, shutil, subprocess, sys
-W = "fake"; F = W + "/files"
+W = os.environ.get("FAKE", "fake"); F = W + "/files"
 def publish():
     tree = []
     for d, _, fs in os.walk(F):
@@ -27,3 +27,11 @@ elif step == "broken":
 elif step == "release":
     apk = open(sys.argv[2], "rb").read(); os.makedirs(W + "/release"); open(W + "/release/betts-tv.apk", "wb").write(apk)
     json.dump({"versionCode": int(sys.argv[3]), "version": "1.0.1", "notes": "Test notes: a faster home screen.", "apk": "betts-tv.apk", "size": len(apk), "sha256": hashlib.sha256(apk).hexdigest()}, open(W + "/release/version.json", "w"))
+elif step == "versions":  # what .github/release.py says about real releases, without publishing: normal|beta <apk> <version> <code> ...
+    info = lambda *a: json.loads(subprocess.run([sys.executable, ".github/release.py", "info", *a], check=True, capture_output=True, text=True).stdout)
+    os.makedirs("fake/release", exist_ok=True); os.makedirs("fake/download/v-beta", exist_ok=True)
+    if sys.argv[2] == "normal":
+        shutil.copy(sys.argv[3], "fake/release/betts-tv.apk"); json.dump(info("fake/release/betts-tv.apk", sys.argv[4], sys.argv[5], "Test notes for everyone."), open("fake/release/version.json", "w"))
+    else:
+        shutil.copy(sys.argv[3], "fake/download/v-beta/betts-tv.apk"); shutil.copy(sys.argv[6], "fake/download/v-beta/betts-tv-normal.apk")
+        json.dump({"beta": info("fake/download/v-beta/betts-tv.apk", sys.argv[4], sys.argv[5], "Test notes for the beta.", "v-beta"), "normal": info("fake/download/v-beta/betts-tv-normal.apk", sys.argv[7], sys.argv[8], "", "v-beta")}, open("fake/beta.json", "w"))

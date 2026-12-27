@@ -19,13 +19,16 @@ android {
 		// Release version
 		applicationId = bettsApplicationId
 		versionName = project.getVersionName()
-		versionCode = getVersionCode(versionName!!)
+		// Releases count up by themselves, so a TV can also go back from a beta (see README)
+		versionCode = getProperty("betts.version.code")?.toInt() ?: getVersionCode(versionName!!)
 
 		// Where the look and new versions come from. The tests point these at their own server.
 		fun address(name: String, standard: String) = buildConfigField("String", name, "\"${getProperty(name.lowercase().replace('_', '.')) ?: standard}\"")
-		address("LOOK_LIST_URL", "https://api.github.com/repos/EthanBytes007/betts-tv-theme/git/trees/main?recursive=1")
-		address("LOOK_FILES_URL", "https://raw.githubusercontent.com/EthanBytes007/betts-tv-theme/main/")
+		address("LOOK_LIST_URL", "https://api.github.com/repos/EthanBytes007/betts-tv-theme/git/trees/{branch}?recursive=1")
+		address("LOOK_FILES_URL", "https://raw.githubusercontent.com/EthanBytes007/betts-tv-theme/{branch}/")
 		address("UPDATE_URL", "https://github.com/EthanBytes007/betts-tv-app/releases/latest/download/version.json")
+		address("BETA_URL", "https://raw.githubusercontent.com/EthanBytes007/betts-tv-app/channels/beta.json")
+		address("RELEASES_URL", "https://github.com/EthanBytes007/betts-tv-app/releases/download/")
 	}
 
 	buildFeatures {

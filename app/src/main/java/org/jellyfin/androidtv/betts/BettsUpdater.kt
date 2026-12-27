@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -41,14 +42,37 @@ data class BettsUpdate(val versionCode: Int, val version: String, val notes: Str
 
 /** Reads version.json from a release. The app file always sits next to it, never at an address the file names. */
 fun readUpdate(json: String, address: String): BettsUpdate? = try {
-	val release = Json.parseToJsonElement(json).jsonObject
+	readUpdate(Json.parseToJsonElement(json).jsonObject, address.substringBeforeLast('/') + "/")
+} catch (_: IllegalArgumentException) {
+	null
+}
+
+/** The newest beta, and the normal version made to be installed over it. Null when the file has a mistake in it. */
+class BettsBeta(val beta: BettsUpdate?, val wayBack: BettsUpdate?)
+
+/** Reads beta.json. It names releases, and [releases] is where those are. */
+fun readBeta(json: String, releases: String): BettsBeta? = try {
+	val file = Json.parseToJsonElement(json).jsonObject
+	fun read(name: String) = file[name]?.jsonObject?.let { entry ->
+		val tag = entry.getValue("tag").jsonPrimitive.content
+		require(Regex("""v[\w.-]+""").matches(tag)) { "Release $tag" }
+		readUpdate(entry, "$releases$tag/")
+	}
+	BettsBeta(read("beta"), read("normal"))
+} catch (_: IllegalArgumentException) {
+	null
+} catch (_: NoSuchElementException) {
+	null
+}
+
+private fun readUpdate(release: JsonObject, folder: String): BettsUpdate? = try {
 	val apk = release.getValue("apk").jsonPrimitive.content
 	require(Regex("""[\w.-]+\.apk""").matches(apk)) { "App file $apk" }
 	BettsUpdate(
 		versionCode = release.getValue("versionCode").jsonPrimitive.int,
 		version = release.getValue("version").jsonPrimitive.content,
 		notes = release["notes"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
-		apkUrl = address.substringBeforeLast('/') + "/" + apk,
+		apkUrl = folder + apk,
 		sha256 = release.getValue("sha256").jsonPrimitive.content.lowercase(),
 		size = release.getValue("size").jsonPrimitive.long,
 	)
@@ -89,29 +113,42 @@ class BettsUpdater(private val context: Context) {
 	val state = _state.asStateFlow()
 	private val store = context.getSharedPreferences("betts_update", Context.MODE_PRIVATE)
 
-	/** Looks for a newer version. After "Later" it stays quiet for a day, unless [ask] is set. */
+	/** Looks for the version this TV should have. After "Later" it stays quiet for a day, unless [ask] is set. */
 	suspend fun check(ask: Boolean = false): Answer = withContext(Dispatchers.IO) {
-		_state.value.update?.let { return@withContext Answer.Newer(it) }
+		val before = _state.value
+		if (before is State.Downloading || before is State.Installing) return@withContext Answer.Newer(requireNotNull(before.update))
 		// What an earlier update left behind
 		folder.deleteRecursively()
 
-		val update = try {
-			val address = BuildConfig.UPDATE_URL
-			readUpdate(BettsGitHub.get(address, MAX_INFO_BYTES).decodeToString(), address)
-		} catch (err: IOException) {
-			Timber.i("No update information: ${err.message}")
-			null
+		val installed = BettsChannel.installed
+		val wantsBeta = BettsChannel.beta
+		val normal = get(BuildConfig.UPDATE_URL)?.let { readUpdate(it, BuildConfig.UPDATE_URL) }
+		val needsBeta = wantsBeta || installed.isBeta
+		val early = if (needsBeta) get(BuildConfig.BETA_URL)?.let { readBeta(it, BuildConfig.RELEASES_URL) } else null
+
+		val update = chooseUpdate(installed, BuildConfig.VERSION_CODE, wantsBeta, normal, early?.beta, early?.wayBack)
+		if (update == null) {
+			if (normal == null || needsBeta && early == null) return@withContext Answer.NoAnswer
+			// An offer from before beta updates were turned on or off
+			_state.compareAndSet(before, State.Idle)
+			return@withContext Answer.Newest
 		}
-		if (update == null) return@withContext Answer.NoAnswer
-		if (update.versionCode <= BuildConfig.VERSION_CODE) return@withContext Answer.Newest
 
 		// A test build only updates when someone asks
 		if (!ask && "-dev" in BuildConfig.VERSION_NAME) return@withContext Answer.Newer(update)
 
 		val quiet = store.getInt(KEY_LATER_VERSION, 0) == update.versionCode &&
 			System.currentTimeMillis() - store.getLong(KEY_LATER_TIME, 0L) in 0 until QUIET_MS
-		if (ask || !quiet) _state.compareAndSet(State.Idle, State.Available(update))
+		// A newer version takes the place of an offer that is still waiting
+		if (if (before is State.Idle) ask || !quiet else before.update != update) _state.compareAndSet(before, State.Available(update))
 		Answer.Newer(update)
+	}
+
+	private fun get(address: String): String? = try {
+		BettsGitHub.get(address, MAX_INFO_BYTES).decodeToString()
+	} catch (err: IOException) {
+		Timber.i("No update information: ${err.message}")
+		null
 	}
 
 	fun later() {
