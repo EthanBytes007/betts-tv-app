@@ -2,38 +2,46 @@ package org.jellyfin.androidtv.betts
 
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import androidx.leanback.widget.BaseGridView
 
 /** How long the top row holds on after someone moved up to it. */
 private const val HOLD_MS = 600L
 
 /**
- * Up always goes to the row above, so the selection can't slip away to a button at the top of the
- * screen while the page scrolls. Holding Up, or pressing it quickly, stops at the top row. From
- * there, one more press goes to the buttons above.
+ * Keeps the selection on the page while someone moves around it, so it can't slip away to a button
+ * at the top of the screen. Up always goes to the row above. Holding it, or pressing it quickly,
+ * stops at the top row, and from there one more press goes to the buttons above.
  */
-fun BaseGridView.stepUpRowByRow(columns: Int = 1) {
+fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 	var movedAt = 0L
 	setOnKeyInterceptListener { event ->
-		if (event.keyCode != KeyEvent.KEYCODE_DPAD_UP || event.action != KeyEvent.ACTION_DOWN || selectedPosition < 0) {
-			return@setOnKeyInterceptListener false
-		}
+		if (event.action != KeyEvent.ACTION_DOWN || selectedPosition < 0) return@setOnKeyInterceptListener false
 
-		val above = selectedPosition - columns
-		val now = SystemClock.uptimeMillis()
-		when {
-			above >= 0 -> {
-				movedAt = now
-				setSelectedPositionSmooth(above)
-				true
+		when (event.keyCode) {
+			KeyEvent.KEYCODE_DPAD_UP -> {
+				val above = selectedPosition - columns
+				val now = SystemClock.uptimeMillis()
+				val stay = above >= 0 || event.repeatCount > 0 || now - movedAt < HOLD_MS
+				if (above >= 0) setSelectedPositionSmooth(above)
+				if (stay) movedAt = now
+				stay
 			}
 
-			event.repeatCount > 0 || now - movedAt < HOLD_MS -> {
-				movedAt = now
-				true
-			}
-
+			KeyEvent.KEYCODE_DPAD_DOWN -> moveInside(View.FOCUS_DOWN)
+			KeyEvent.KEYCODE_DPAD_LEFT -> moveInside(View.FOCUS_LEFT)
+			KeyEvent.KEYCODE_DPAD_RIGHT -> moveInside(View.FOCUS_RIGHT)
 			else -> false
 		}
 	}
+}
+
+/** Moves the selection as usual, unless it would leave this list. */
+private fun BaseGridView.moveInside(direction: Int): Boolean {
+	val focused = findFocus()?.takeIf { it != this } ?: return false
+	val next = focused.focusSearch(direction)
+	if (next != null && next != focused && generateSequence(next.parent) { it.parent }.any { it === this }) {
+		next.requestFocus(direction)
+	}
+	return true
 }

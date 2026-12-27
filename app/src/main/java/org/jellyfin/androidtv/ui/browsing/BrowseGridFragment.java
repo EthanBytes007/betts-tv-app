@@ -264,7 +264,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mGridView.setHorizontalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingHorizontal) : mGridItemSpacingHorizontal);
         mGridView.setVerticalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingVertical) : mGridItemSpacingVertical);
         mGridView.setFocusable(true);
-        if (vertical) BettsFocusKt.stepUpRowByRow(mGridView, ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns());
+        if (vertical) BettsFocusKt.keepSelectionInside(mGridView, ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns());
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
         binding.rowsFragment.removeAllViews();
         binding.rowsFragment.addView(mGridViewHolder.view);

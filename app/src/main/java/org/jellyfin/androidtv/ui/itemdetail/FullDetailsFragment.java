@@ -478,7 +478,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             ps.addClassPresenter(ListRow.class, mListRowPresenter);
             mRowsAdapter = new MutableObjectAdapter<Row>(ps);
             mRowsFragment.setAdapter(mRowsAdapter);
-            if (mRowsFragment.getVerticalGridView() != null) BettsFocusKt.stepUpRowByRow(mRowsFragment.getVerticalGridView(), 1);
+            if (mRowsFragment.getVerticalGridView() != null) BettsFocusKt.keepSelectionInside(mRowsFragment.getVerticalGridView(), 1);
             mRowsAdapter.add(detailsOverviewRow);
 
             updateInfo(detailsOverviewRow.getItem());
