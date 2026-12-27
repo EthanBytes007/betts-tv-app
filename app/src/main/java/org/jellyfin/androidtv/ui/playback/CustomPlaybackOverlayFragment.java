@@ -96,6 +96,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     //Live guide items
     private static final int PAGE_SIZE = 75;
     private static final int GUIDE_HOURS = 9;
+    private static final int SUBTITLE_LIFT = 130; // dp
 
     BaseItemDto mSelectedProgram;
     RelativeLayout mSelectedProgramView;
@@ -712,6 +713,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         binding.topPanel.startAnimation(slideDown);
         binding.shade.animate().alpha(1f);
+        moveSubtitles(-Utils.convertDpToPixel(requireContext(), SUBTITLE_LIFT));
         mIsVisible = true;
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
@@ -723,7 +725,14 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         mIsVisible = false;
         binding.topPanel.startAnimation(fadeOut);
         binding.shade.animate().alpha(0f);
+        moveSubtitles(0);
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
+    }
+
+    /** Lifts the subtitles above the controls while those are on screen. */
+    private void moveSubtitles(int distance) {
+        View subtitles = binding.exoPlayerView.getSubtitleView();
+        if (subtitles != null) subtitles.animate().translationY(distance);
     }
 
     private void showChapterPanel() {

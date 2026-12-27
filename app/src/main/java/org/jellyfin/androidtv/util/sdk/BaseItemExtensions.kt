@@ -141,6 +141,8 @@ fun BaseItemDto.getSubName(context: Context): String? = when (type) {
 	}
 
 	BaseItemKind.AUDIO -> name
+	// The year, as on the website
+	BaseItemKind.MOVIE, BaseItemKind.SERIES -> productionYear?.toString()
 	else -> officialRating
 }
 

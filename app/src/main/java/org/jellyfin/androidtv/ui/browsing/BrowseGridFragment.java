@@ -12,6 +12,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.PopupWindow;
 
@@ -701,12 +702,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
 
     private void addTools() {
         //Add tools
-        int size = Utils.convertDpToPixel(requireContext(), 26);
+        int size = Utils.convertDpToPixel(requireContext(), 41);
 
         mSortButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
         mSortButton.setImageResource(R.drawable.ic_sort);
-        mSortButton.setMaxHeight(size);
-        mSortButton.setAdjustViewBounds(true);
+        mSortButton.setScaleType(ImageView.ScaleType.CENTER);
         mSortButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -732,14 +732,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         });
         mSortButton.setContentDescription(getString(R.string.lbl_sort_by));
 
-        binding.toolBar.addView(mSortButton);
+        binding.toolBar.addView(mSortButton, size, size);
 
         if (mRowDef.getQueryType() == QueryType.Items) {
             mUnwatchedButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
             mUnwatchedButton.setImageResource(R.drawable.ic_unwatch);
             mUnwatchedButton.setActivated(mAdapter.getFilters().isUnwatchedOnly());
-            mUnwatchedButton.setMaxHeight(size);
-            mUnwatchedButton.setAdjustViewBounds(true);
+            mUnwatchedButton.setScaleType(ImageView.ScaleType.CENTER);
             mUnwatchedButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -754,14 +753,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 }
             });
             mUnwatchedButton.setContentDescription(getString(R.string.lbl_unwatched));
-            binding.toolBar.addView(mUnwatchedButton);
+            binding.toolBar.addView(mUnwatchedButton, size, size);
         }
 
         mFavoriteButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
         mFavoriteButton.setImageResource(R.drawable.ic_heart);
         mFavoriteButton.setActivated(mAdapter.getFilters().isFavoriteOnly());
-        mFavoriteButton.setMaxHeight(size);
-        mFavoriteButton.setAdjustViewBounds(true);
+        mFavoriteButton.setScaleType(ImageView.ScaleType.CENTER);
         mFavoriteButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -776,13 +774,12 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             }
         });
         mFavoriteButton.setContentDescription(getString(R.string.lbl_favorite));
-        binding.toolBar.addView(mFavoriteButton);
+        binding.toolBar.addView(mFavoriteButton, size, size);
 
         JumplistPopup jumplistPopup = new JumplistPopup();
         mLetterButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
         mLetterButton.setImageResource(R.drawable.ic_jump_letter);
-        mLetterButton.setMaxHeight(size);
-        mLetterButton.setAdjustViewBounds(true);
+        mLetterButton.setScaleType(ImageView.ScaleType.CENTER);
         mLetterButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -791,14 +788,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             }
         });
         mLetterButton.setContentDescription(getString(R.string.lbl_by_letter));
-        binding.toolBar.addView(mLetterButton);
+        binding.toolBar.addView(mLetterButton, size, size);
 
         if (mFolder.getDisplayPreferencesId() != null) {
             MutableStateFlow<Boolean> settingsVisible = BrowseGridFragmentHelperKt.createSettingsVisibility(BrowseGridFragment.this);
             mSettingsButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
             mSettingsButton.setImageResource(R.drawable.ic_settings);
-            mSettingsButton.setMaxHeight(size);
-            mSettingsButton.setAdjustViewBounds(true);
+            mSettingsButton.setScaleType(ImageView.ScaleType.CENTER);
             mSettingsButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -806,7 +802,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 }
             });
             mSettingsButton.setContentDescription(getString(R.string.lbl_settings));
-            binding.toolBar.addView(mSettingsButton);
+            binding.toolBar.addView(mSettingsButton, size, size);
             BrowseGridFragmentHelperKt.addSettings(BrowseGridFragment.this, binding.settings, mFolder.getId(), mFolder.getDisplayPreferencesId(), settingsVisible);
         }
     }

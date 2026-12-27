@@ -85,7 +85,7 @@
 
             <TextView
                 android:id="@id/current_time"
-                style="?attr/playbackControlsTimeStyle"
+                style="@style/PlayerTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"
@@ -94,7 +94,7 @@
 
             <TextView
                 android:id="@id/separate_time"
-                style="?attr/playbackControlsTimeStyle"
+                style="@style/PlayerTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"
@@ -104,7 +104,7 @@
 
             <TextView
                 android:id="@id/total_time"
-                style="?attr/playbackControlsTimeStyle"
+                style="@style/PlayerTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"
@@ -113,7 +113,7 @@
 
             <TextView
                 android:id="@+id/ends_at"
-                style="?attr/playbackControlsTimeStyle"
+                style="@style/PlayerTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"

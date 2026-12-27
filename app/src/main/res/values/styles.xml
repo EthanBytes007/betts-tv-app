@@ -82,6 +82,11 @@
         <item name="android:paddingEnd">8dp</item>
     </style>
 
+    <style name="PlayerTime" parent="Widget.Leanback.PlaybackControlsTimeStyle">
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
     <style name="PopupMenu" parent="android:Widget.Material.PopupMenu">
         <item name="android:popupBackground">@drawable/popup_menu_back</item>
         <item name="android:textColor">@color/indigo_dye</item>

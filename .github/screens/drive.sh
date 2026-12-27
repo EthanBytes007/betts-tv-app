@@ -5,7 +5,7 @@ shot() { n=$((n+1)); adb exec-out screencap -p > s.png; convert s.png -resize 96
   if adb logcat -d | grep -qE "ACRA caught|FATAL EXCEPTION"; then
     echo "APP CRASHED before $1"; adb logcat -d | grep -m1 -A40 -E "ACRA caught|FATAL EXCEPTION" | cut -c1-220 | sed 's/^/CRASH /'; exit 1
   fi
-  if ! adb shell dumpsys window | grep mCurrentFocus | grep -q tv.betts.app; then
+  if ! adb shell dumpsys window | grep mFocusedApp | grep -q tv.betts.app; then
     echo "APP CLOSED at $1"; adb logcat -d | grep -A30 -E "ACRA caught|FATAL EXCEPTION" | cut -c1-220 | sed 's/^/CRASH /' | head -60; exit 1
   fi; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 1.2; done; }
@@ -22,7 +22,7 @@ key $DOWN; sleep 3; shot rows
 key $OK; sleep 1; shot library-opening; sleep 7; shot library
 key $RIGHT $RIGHT $DOWN; sleep 2; shot library-second-row
 key $UP $UP; sleep 1; shot library-toolbar
-key $LEFT $LEFT $LEFT $LEFT $LEFT $LEFT $OK; sleep 2; shot library-menu
+key $OK; sleep 2; shot library-menu
 key $BACK $BACK; sleep 5; shot rows-again
 key $DOWN $DOWN; sleep 3; shot lower-rows
 key $UP $UP $UP; sleep 3; shot back-to-banner
@@ -32,8 +32,7 @@ key $OK; sleep 9; shot playing
 key $DOWN; sleep 2; shot player-controls
 key $DOWN; sleep 1; shot player-play-button
 key $RIGHT $RIGHT $RIGHT; sleep 1; shot player-right-buttons; key $OK; sleep 2; shot player-menu
-key $BACK; sleep 1; key $UP $RIGHT; sleep 2; shot player-seeking; key $BACK; sleep 1
-if adb shell dumpsys window | grep -q tv.betts.app; then key $BACK; sleep 1; fi
+key $BACK; sleep 1; key $UP $RIGHT $RIGHT; sleep 2; shot player-seeking; key $BACK $BACK; sleep 1
 key $BACK; sleep 5; shot returned
 key $RIGHT $OK; sleep 5; shot details
 key $RIGHT; sleep 1; shot details-round-button
