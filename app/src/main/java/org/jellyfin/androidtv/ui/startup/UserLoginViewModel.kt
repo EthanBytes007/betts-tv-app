@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.startup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.ConnectedQuickConnectState
@@ -45,6 +47,7 @@ class UserLoginViewModel(
 	val loginState = _loginState.asStateFlow()
 
 	var forcedUsername: String? = null
+	private var loginJob: Job? = null
 
 	private val _server = MutableStateFlow<Server?>(null)
 	val server = _server.asStateFlow()
@@ -57,9 +60,12 @@ class UserLoginViewModel(
 		authenticationRepository.authenticate(server, AutomaticAuthenticateMethod(user))
 
 	fun login(username: String, password: String) {
+		// Signing in a second time would make the server cancel the first one, while the app goes on using it
+		if (loginJob?.isActive == true || _loginState.value == AuthenticatedState) return
+
 		val server = server.value ?: return
 		_loginState.value = AuthenticatingState
-		authenticationRepository.authenticate(server, CredentialAuthenticateMethod(username, password)).onEach {
+		loginJob = authenticationRepository.authenticate(server, CredentialAuthenticateMethod(username, password)).onEach {
 			_loginState.value = it
 		}.launchIn(viewModelScope)
 	}

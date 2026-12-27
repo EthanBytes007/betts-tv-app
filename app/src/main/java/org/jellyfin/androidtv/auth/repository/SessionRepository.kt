@@ -88,8 +88,10 @@ class SessionRepositoryImpl(
 	}
 
 	override suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean {
-		// No change in user - don't switch
-		if (currentSession.value?.userId == userId) {
+		val session = createUserSession(serverId, userId)
+
+		// No change in user - don't switch, unless there was a new sign-in, because the server cancels the old one
+		if (currentSession.value?.userId == userId && (session == null || currentSession.value == session)) {
 			Timber.d("Current session user is the same as the requested user")
 			return false
 		}
@@ -97,7 +99,6 @@ class SessionRepositoryImpl(
 		_state.value = SessionRepositoryState.SWITCHING_SESSION
 		Timber.i("Switching current session to user $userId")
 
-		val session = createUserSession(serverId, userId)
 		if (session == null) {
 			Timber.w("Could not switch to non-existing session for user $userId")
 			_state.value = SessionRepositoryState.READY
@@ -123,7 +124,7 @@ class SessionRepositoryImpl(
 
 		if (session != null) {
 			// No change in session - don't switch
-			if (currentSession.value?.userId == session.userId) return true
+			if (currentSession.value == session) return true
 
 			// Update last active user
 			authenticationPreferences[AuthenticationPreferences.lastServerId] = session.serverId.toString()
