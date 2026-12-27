@@ -83,6 +83,9 @@ class BettsUpdater(private val context: Context) {
 		}
 		if (update == null || update.versionCode <= BuildConfig.VERSION_CODE) return@withContext null
 
+		// A test build only updates when someone asks
+		if (!ask && "-dev" in BuildConfig.VERSION_NAME) return@withContext update
+
 		val quiet = store.getInt(KEY_LATER_VERSION, 0) == update.versionCode &&
 			System.currentTimeMillis() - store.getLong(KEY_LATER_TIME, 0L) in 0 until QUIET_MS
 		if (ask || !quiet) _state.value = State.Available(update)
