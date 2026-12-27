@@ -150,6 +150,7 @@ class BettsIntroView(
 		}
 		while (!stopped && !sound.isReady && SystemClock.uptimeMillis() - waiting < SOUND_MS) Thread.sleep(8)
 
+		Timber.i("Startup animation begins, sound ready ${sound.isReady} after ${SystemClock.uptimeMillis() - waiting} ms")
 		val start = System.nanoTime()
 		var leaving = 0L
 		var landed = false
@@ -186,13 +187,13 @@ class BettsIntroView(
 	companion object {
 		/** Starts the animation over [activity]. [onReady] is the moment to build what is underneath. */
 		fun show(activity: ComponentActivity, home: Boolean, onReady: () -> Unit): BettsIntroView? {
-			val art = BettsLooks.introArt() ?: return null
+			val (art, sound) = BettsIntro.prepare(activity) ?: return null
 			BettsIntro.begin(home)
-			return BettsIntroView(activity, art, BettsIntroSound(activity.applicationContext, art, BettsLooks::introFile), onReady).also { it.attach() }
+			return BettsIntroView(activity, art, sound, onReady).also { it.attach() }
 		}
 
 		private const val NO_SURFACE_MS = 3_000L
-		private const val SOUND_MS = 600L
+		private const val SOUND_MS = 2_000L
 		private const val JOIN_MS = 300L
 		private const val NANOS = 1e9f
 		private const val FLIGHT_S = 0.78f

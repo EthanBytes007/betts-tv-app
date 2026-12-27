@@ -115,6 +115,7 @@ class StartupActivity : FragmentActivity() {
 		val direct = intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID)
 		if (savedInstanceState != null || hideSplash || direct) BettsIntro.skip()
 		if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
+			BettsIntro.prepare(this)
 			cover = View(this).apply {
 				setBackgroundColor(Color.BLACK)
 				addContentView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

@@ -155,15 +155,27 @@ object BettsIntro {
 	@Volatile
 	private var holdUntil = 0L
 
+	private var prepared: Pair<BettsIntroArt, BettsIntroSound>? = null
+
 	fun isPending(enabled: Boolean) = pending && enabled && BettsLooks.introArt() != null
+
+	/** Loads the sounds. Android needs a moment for that, so this is the first thing to do. */
+	fun prepare(context: Context): Pair<BettsIntroArt, BettsIntroSound>? {
+		prepared?.let { return it }
+		val art = BettsLooks.introArt() ?: return null
+		return Pair(art, BettsIntroSound(context.applicationContext, art, BettsLooks::introFile)).also { prepared = it }
+	}
 
 	/** Something else was asked for, such as a search by voice. */
 	fun skip() {
 		pending = false
+		prepared?.second?.release()
+		prepared = null
 	}
 
 	fun begin(home: Boolean) {
 		pending = false
+		prepared = null
 		running = true
 		logoInFlight = home
 		homeReady = !home
