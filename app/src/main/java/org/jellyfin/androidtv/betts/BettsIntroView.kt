@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.betts
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -15,6 +16,8 @@ import android.graphics.LinearGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -55,6 +58,7 @@ class BettsIntroView(
 	private var skipped = false
 	private var worker: Thread? = null
 	private var done = false
+	private var told = false
 
 	init {
 		setZOrderOnTop(true)
@@ -67,7 +71,7 @@ class BettsIntroView(
 		activity.addContentView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		activity.lifecycle.addObserver(this)
 		// In case the TV never gives it a surface
-		postDelayed({ if (worker == null) finish() }, NO_SURFACE_MS)
+		Handler(Looper.getMainLooper()).postDelayed({ if (worker == null) finish() }, NO_SURFACE_MS)
 	}
 
 	/** Any button ends it early. */
@@ -78,6 +82,11 @@ class BettsIntroView(
 	}
 
 	override fun onPause(owner: LifecycleOwner) = finish()
+
+	override fun onDetachedFromWindow() {
+		super.onDetachedFromWindow()
+		finish()
+	}
 
 	override fun surfaceCreated(holder: SurfaceHolder) = Unit
 
@@ -93,8 +102,6 @@ class BettsIntroView(
 			}
 			post { finish() }
 		}
-		// Only now, so building the screen can't hold up the first frame
-		post(onReady)
 	}
 
 	override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -109,14 +116,38 @@ class BettsIntroView(
 		worker?.join(JOIN_MS)
 		activity.lifecycle.removeObserver(this)
 		(parent as? ViewGroup)?.removeView(this)
-		if (worker == null) onReady()
+		ready()
 		sound.release()
 		BettsIntro.finished()
 	}
 
+	/** The first frame is up, so nothing underneath shows any more and building it can't hold this up. */
+	private fun ready() {
+		if (told) return
+		told = true
+		onReady()
+	}
+
+	private fun show(holder: SurfaceHolder, content: (Canvas) -> Unit): Boolean {
+		val canvas = holder.surface.takeIf { it.isValid }?.lockHardwareCanvas() ?: return false
+		try {
+			content(canvas)
+		} finally {
+			holder.surface.unlockCanvasAndPost(canvas)
+		}
+		return true
+	}
+
 	private fun play(holder: SurfaceHolder, width: Float, height: Float) {
-		val drawing = BettsIntroDrawing(art, width, height)
+		show(holder) { it.drawColor(art.background) }
+		post(::ready)
 		val waiting = SystemClock.uptimeMillis()
+		val drawing = BettsIntroDrawing(art, width, height)
+		// Everything once out of sight, so the TV has prepared it by the time it's needed
+		for (moment in WARM_UP) show(holder) {
+			drawing.draw(it, moment, 0f, 0f, null, false)
+			it.drawColor(art.background)
+		}
 		while (!stopped && !sound.isReady && SystemClock.uptimeMillis() - waiting < SOUND_MS) Thread.sleep(8)
 
 		val start = System.nanoTime()
@@ -144,14 +175,9 @@ class BettsIntroView(
 				BettsIntro.landed()
 			}
 
-			val canvas = holder.surface.takeIf { it.isValid }?.lockHardwareCanvas() ?: break
-			try {
-				// Skipping early leaves the logo half drawn, so then it only fades
-				drawing.draw(canvas, t, flight, fade, if (skipped && t < BettsIntroDrawing.COMPLETE) null else BettsIntro.target, skipped)
-			} finally {
-				holder.surface.unlockCanvasAndPost(canvas)
-			}
-			if (fade >= 1f) break
+			// Skipping early leaves the logo half drawn, so then it only fades
+			val target = if (skipped && t < BettsIntroDrawing.COMPLETE) null else BettsIntro.target
+			if (!show(holder) { drawing.draw(it, t, flight, fade, target, skipped) } || fade >= 1f) break
 		}
 		val seconds = (System.nanoTime() - start) / NANOS
 		Timber.i("Startup animation: $frames frames in $seconds s, slowest $slowest s, skipped $skipped")
@@ -172,6 +198,7 @@ class BettsIntroView(
 		private const val FLIGHT_S = 0.78f
 		private const val SKIP_S = 0.25f
 		private const val LAND_S = 0.18f
+		private val WARM_UP = listOf(1.5f, 2.0f, 2.8f)
 	}
 }
 
@@ -204,12 +231,48 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 	private val front = Path()
 	private val back = Path()
 
-	private val halo = RadialGradient(BX, BY, 330f, intArrayOf(alpha(art.glow, .95f), alpha(art.accent, .38f), alpha(art.accent, 0f)), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
+	private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
+	private val screen = RectF(0f, 0f, width, height)
+	private val haloBox = RectF(BX - 330f, BY - 330f, BX + 330f, BY + 330f)
+
+	/** Soft light is drawn once, small, and stretched: much less work than a new gradient for each frame. */
+	private fun soft(w: Int, h: Int, shader: Shader) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+		Canvas(it).drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint(Paint.DITHER_FLAG).apply { this.shader = shader })
+	}
+
+	/** The outline with a little room around it. */
+	private val grown = Path(outline).apply {
+		val edge = Path()
+		cutLine.getFillPath(outline, edge)
+		op(edge, Path.Op.UNION)
+	}
+
+	/** Once the ring is all there, the pieces around it don't change any more. */
+	private val wholeB: Path
+	private val wholeE: Path
+	private val wholeBack: Path
+
+	init {
+		fun without(from: Path, shape: Path) = Path(from).apply {
+			val room = Path(shape)
+			val edge = Path()
+			cutLine.getFillPath(shape, edge)
+			room.op(edge, Path.Op.UNION)
+			op(room, Path.Op.DIFFERENCE)
+		}
+		arc(front, 84f, 205f, .62f, 1f)
+		arc(back, -75f, 26f, .5f, 1f)
+		wholeB = without(b, front)
+		wholeE = without(Path().apply { addPath(letters, art.lettersAt, 0f) }.apply { fillType = Path.FillType.EVEN_ODD }, back)
+		wholeBack = Path(back).apply { op(grown, Path.Op.DIFFERENCE) }
+	}
+
+	private val halo = soft(256, 256, RadialGradient(128f, 128f, 128f, intArrayOf(alpha(art.glow, .95f), alpha(art.accent, .38f), alpha(art.accent, 0f)), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP))
 	private val head = RadialGradient(0f, 0f, 62f, intArrayOf(alpha(art.accent, 1f), alpha(art.accent, .55f), alpha(art.accent, 0f)), floatArrayOf(0f, .38f, 1f), Shader.TileMode.CLAMP)
 	private val glint = LinearGradient(0f, 0f, 170f, 50f, intArrayOf(alpha(art.glow, 0f), alpha(art.glow, .85f), alpha(art.glow, 0f)), null, Shader.TileMode.CLAMP)
-	private val warmth = RadialGradient(
+	private val warmth = soft(480, 270, RadialGradient(
 		0f, 0f, 1f, intArrayOf(art.warmth, BettsIntro.mix(art.background, art.warmth, .22f), art.background), floatArrayOf(0f, .6f, 1f), Shader.TileMode.CLAMP,
-	).apply { setLocalMatrix(Matrix().apply { setScale(width * .62f, height * .70f); postTranslate(width / 2, height / 2) }) }
+	).apply { setLocalMatrix(Matrix().apply { setScale(480 * .62f, 270 * .70f); postTranslate(240f, 135f) }) })
 
 	private class Spark(val angle: Float, val speed: Float, val size: Float, val at: Float, val drop: Float)
 
@@ -231,10 +294,8 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		val cover = 1f - if (quick) away else ease(((flight * .78f - .08f) / .70f).coerceIn(0f, 1f))
 		if (cover > 0f) {
 			canvas.drawColor(alpha(art.background, cover))
-			fill.shader = warmth
-			fill.alpha = (255 * cover * part(t, .18f, .8f)).toInt()
-			canvas.drawRect(0f, 0f, width, height, fill)
-			fill.shader = null
+			picture.alpha = (255 * cover * part(t, .18f, .8f)).toInt()
+			canvas.drawBitmap(warmth, null, screen, picture)
 		}
 
 		val visible = (if (target == null) 1f - away else 1f) * (1f - fade)
@@ -278,10 +339,8 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		if (haloStrength > .004f) canvas.withSave {
 			val size = 1f + .79f * hit
 			scale(size, size, BX, BY)
-			fill.shader = halo
-			fill.alpha = (255 * haloStrength.coerceAtMost(1f)).toInt()
-			drawCircle(BX, BY, 330f, fill)
-			fill.shader = null
+			picture.alpha = (255 * haloStrength.coerceAtMost(1f)).toInt()
+			drawBitmap(halo, null, haloBox, picture)
 		}
 
 		// The ring goes around the B once, and is behind it for half of the way
@@ -291,7 +350,13 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		val shimmer = ((if (t > 1.12f) .5f else 0f) * (1f - part(t, 1.9f, 2.6f)) + hit * .6f).coerceIn(0f, 1f) * (1f - away)
 
 		// The rest of the name, coming out from behind the B
-		if (t > 1.80f) {
+		val pass = part(t, 2.5f, 3.15f)
+		if (t > 2.72f && (pass <= 0f || pass >= 1f)) {
+			fill.color = art.lettersColor
+			canvas.drawPath(wholeE, fill)
+			fill.color = art.accent
+			canvas.drawCircle(art.dot[0] + art.lettersAt, art.dot[1], art.dot[2], fill)
+		} else if (t > 1.80f) {
 			val slide = art.lettersAt - (1f - part(t, 1.80f, 2.52f)).pow(4) * 1090f
 			canvas.saveLayer(238f, 20f, 2400f, 300f, null)
 			canvas.clipRect(238f, 20f, 2400f, 300f)
@@ -305,7 +370,6 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 					drawCircle(art.dot[0], art.dot[1], art.dot[2] * overshoot(pop), fill)
 				}
 			}
-			val pass = part(t, 2.5f, 3.15f)
 			if (pass > 0f && pass < 1f) canvas.withSave {
 				translate(mix(60f, 1400f, ease(pass)), 0f)
 				shine.shader = glint
@@ -316,7 +380,10 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		}
 
 		// The B: its outline first, then filled in
-		if (t > .58f) {
+		if (t > 1.9f) {
+			fill.color = art.lettersColor
+			canvas.drawPath(wholeB, fill)
+		} else if (t > .58f) {
 			val solid = part(t, .98f, 1.3f).let { 1f - (1f - it).pow(3) }
 			canvas.saveLayer(20f, 20f, 260f, 300f, null)
 			fill.color = alpha(art.lettersColor, solid)
@@ -350,14 +417,18 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		// The half of the ring behind the B
 		val behind = angle > 205f
 		val sparkle = if (t in 1.12f..1.95f) 1f - part(t, 1.82f, 1.95f) else 0f
-		canvas.saveLayer(120f, -60f, 460f, 320f, null)
-		glow(canvas, back, 0f, shimmer)
-		fill.color = art.accent
-		canvas.drawPath(back, fill)
-		if (behind) head(canvas, angle, sparkle)
-		canvas.drawPath(outline, cutFill)
-		canvas.drawPath(outline, cutLine)
-		canvas.restore()
+		if (!back.isEmpty) {
+			if (shimmer > .01f || sparkle > 0f) canvas.withSave {
+				clipOutPath(grown)
+				glow(this, back, 0f, shimmer)
+				if (behind) head(this, angle, sparkle)
+			}
+			fill.color = art.accent
+			canvas.drawPath(if (t > 1.9f) wholeBack else Path(back).apply { op(grown, Path.Op.DIFFERENCE) }, fill)
+		} else if (behind && sparkle > 0f) canvas.withSave {
+			clipOutPath(grown)
+			head(this, angle, sparkle)
+		}
 
 		// And the half in front
 		glow(canvas, front, 0f, shimmer)

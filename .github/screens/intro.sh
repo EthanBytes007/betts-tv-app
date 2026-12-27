@@ -11,7 +11,7 @@ adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev
 film first 12; shot after-first
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18; shot signed-in
-film home 14; shot after-home; film skipped 9 4; shot after-skip
+film home 14; film again 14; shot after-home; film skipped 9 4; shot after-skip
 adb shell input keyevent 3; sleep 3; adb logcat -c; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 8; shot came-back; echo "STEP coming back plays it $(adb logcat -d | grep -c "Startup animation") times"
 key $UP $RIGHT $RIGHT $OK; sleep 2; key $DOWN $OK; sleep 2; key $DOWN; shot setting; key $OK; sleep 1; film off 9; shot after-off
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

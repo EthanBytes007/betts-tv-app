@@ -96,11 +96,10 @@ class MainActivity : FragmentActivity() {
 			}
 		}
 
-		if (savedInstanceState == null && BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
+		val showIntro = savedInstanceState == null && BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])
+		if (showIntro) {
 			showContent = false
 			window.setBackgroundDrawable(Color.BLACK.toDrawable())
-			intro = BettsIntroView.show(this, home = true) { showContent = true }
-			if (intro == null) showContent = true
 		}
 
 		setContent {
@@ -116,6 +115,12 @@ class MainActivity : FragmentActivity() {
 					MainActivitySettings()
 				}
 			}
+		}
+
+		// After the content, which would take its place otherwise
+		if (showIntro) {
+			intro = BettsIntroView.show(this, home = true) { showContent = true }
+			if (intro == null) showContent = true
 		}
 	}
 
