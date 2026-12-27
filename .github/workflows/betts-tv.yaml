@@ -89,3 +89,6 @@ jobs:
           PY
           cat out/version.json
           gh release create "$RELEASE" out/betts-tv.apk out/version.json --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --latest
+      - name: Update the download link
+        if: env.RELEASE != ''
+        run: .github/publish-download.sh out/betts-tv.apk "${RELEASE#v}"

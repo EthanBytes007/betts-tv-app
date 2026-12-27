@@ -8,13 +8,13 @@ The star at the top of the sign-in screen steps through the looks.
 
 ## Install
 
-On the TV, open **Downloader** and enter `github.com/EthanBytes007/betts-tv-app/releases/latest/download/betts-tv.apk`.
+On the TV, open **Downloader** and enter `raw.githubusercontent.com/EthanBytes007/betts-tv-app/apk/betts-tv.apk`. It is always the newest version.
 
 ## Publish a version
 
 Open [**Actions > Betts.TV**](https://github.com/EthanBytes007/betts-tv-app/actions/workflows/betts-tv.yaml), choose **Run workflow**, and fill in the version (such as `1.0.1`) and what's new. The version has to be higher than the last one.
 
-GitHub tests it, builds it and publishes it. Each TV offers it the next time the app is opened, or from **Settings > About > Check for updates**.
+GitHub tests it, builds it, publishes it and updates the download link above. Each TV offers it the next time the app is opened, or from **Settings > About > Check for updates**.
 
 Android only accepts an update signed with the same key as the installed app. The key is in two repository secrets, `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. [`tools/make-signing-key.ps1`](tools/make-signing-key.ps1) makes one on Windows. **Keep a backup of the key and its password.** Without them, every TV has to uninstall the app to get a new version.
 
