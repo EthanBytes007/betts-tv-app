@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.settings
 
+import org.jellyfin.androidtv.betts.BettsLookScreen
 import org.jellyfin.androidtv.preference.constant.BitstreamAudioFormat
 import org.jellyfin.androidtv.preference.constant.HdrFormat
 import org.jellyfin.androidtv.ui.navigation.RouteComposable
@@ -70,6 +71,7 @@ object Routes {
 	const val AUTHENTICATION_SERVER_USER = "/authentication/server/{serverId}/user/{userId}"
 	const val AUTHENTICATION_SORT_BY = "/authentication/sort-by"
 	const val AUTHENTICATION_AUTO_SIGN_IN = "/authentication/auto-sign-in"
+	const val LOOK = "/look"
 	const val CUSTOMIZATION = "/customization"
 	const val CUSTOMIZATION_THEME = "/customization/theme"
 	const val CUSTOMIZATION_CLOCK = "/customization/clock"
@@ -125,6 +127,9 @@ object Routes {
 val routes = mapOf<String, RouteComposable>(
 	Routes.MAIN to {
 		SettingsMainScreen()
+	},
+	Routes.LOOK to {
+		BettsLookScreen()
 	},
 	Routes.AUTHENTICATION to {
 		SettingsAuthenticationScreen(false)

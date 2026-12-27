@@ -1,5 +1,5 @@
 #!/bin/bash
-# An administrator picks a theme by hand. Someone else doesn't get the button.
+# An administrator picks a theme in the settings. Someone else does not find it there.
 n=0
 shot() { n=$((n+1)); adb exec-out screencap -p > s.png; convert s.png -resize 960x -quality 62 s.jpg; echo "SHOT $n $1"; base64 -w 3000 s.jpg | sed 's/^/IMG /'; echo "FOCUS $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
   if adb logcat -d | grep -qE "ACRA caught|FATAL EXCEPTION"; then
@@ -18,12 +18,12 @@ key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sle
 key $RIGHT; sleep 1; shot profiles; key $OK; sleep 4; shot signin
 adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
 A=tv.betts.app; again() { adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; }
-picker() { key $UP; sleep 1; key $RIGHT $RIGHT; sleep 1; [ -n "$1" ] && shot "$1"; key $OK; sleep 3; }
-picker button; shot picker
-key $DOWN $OK; sleep 4; shot picked-everyday; key $BACK; sleep 3; shot everyday-home
+picker() { key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; [ -n "$1" ] && shot "$1"; key $DOWN $DOWN; sleep 1; key $OK; sleep 3; }
+picker settings; shot picker
+key $DOWN $OK; sleep 4; shot picked-everyday; key $BACK $BACK; sleep 3; shot everyday-home
 key $DOWN $DOWN; sleep 3; key $OK; sleep 6; shot everyday-library; key $BACK; sleep 4
 again; shot everyday-after-restart
 picker; shot picker-remembers; key $DOWN $DOWN $DOWN $UP $UP $UP; key $DOWN $OK; sleep 4; shot other-one
-key $UP $UP $UP $UP $OK; sleep 4; shot automatic; key $BACK; sleep 3; shot automatic-home; again; shot automatic-after-restart
-key $UP $LEFT $OK; sleep 9; shot who; key $RIGHT $OK; sleep 4; adb shell input text "guest1234"; sleep 1; key $ENTER; sleep 16; key $UP $RIGHT $RIGHT; sleep 2; shot guest-home
+key $UP $UP $UP $UP $OK; sleep 4; shot automatic; key $BACK $BACK; sleep 3; shot automatic-home; again; shot automatic-after-restart
+key $UP $LEFT $OK; sleep 9; shot who; key $RIGHT $OK; sleep 4; adb shell input text "guest1234"; sleep 1; key $ENTER; sleep 16; key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; shot guest-settings
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
