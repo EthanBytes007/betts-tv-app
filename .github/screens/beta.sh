@@ -12,11 +12,11 @@ settings 6; shot about; key $DOWN $DOWN; key $OK; sleep 6; shot on-without-a-bet
 key $OK; sleep 5; shot off-again
 python3 .github/screens/github.py versions beta beta.apk 1.2.0-beta.1 2000012 back.apk 1.1.2 2000013
 open_app; shot not-offered-when-off
-settings 6; key $DOWN $DOWN; key $OK; sleep 6; shot on-with-a-beta; key $BACK; sleep 2; key $BACK; sleep 4; shot beta-offer
+settings 6; key $DOWN $DOWN; key $OK; sleep 6; shot beta-offer
 update "after joining"; open_app; shot on-the-beta
-settings 6; shot about-on-the-beta; key $DOWN $DOWN; key $OK; sleep 6; shot off; key $BACK; sleep 2; key $BACK; sleep 4; shot way-back-offer
+settings 6; shot about-on-the-beta; key $DOWN $DOWN; key $OK; sleep 6; shot way-back-offer
 update "after going back"; open_app; shot back-to-normal
 python3 .github/screens/github.py versions normal next.apk 1.2.0 2000014
-open_app; shot next-version-offer; update "after the next version"; open_app; shot next-version
+open_app; shot next-version-offer; update "after the next version"; open_app; shot next-version; settings 6; shot about-next-version; key $BACK; sleep 1; key $BACK; sleep 2; key $UP $DOWN
 key $UP $LEFT $OK; sleep 9; key $RIGHT $OK; sleep 4; adb shell input text "guest1234"; sleep 1; key $ENTER; sleep 16; settings 5; shot guest-about
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

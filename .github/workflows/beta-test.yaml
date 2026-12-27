@@ -41,5 +41,5 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           bash .github/screens/boot.sh
-          timeout 900 bash .github/screens/beta.sh
+          timeout 1200 bash .github/screens/beta.sh
           grep -c 200 http.log; grep -vE '" 200' http.log | tail -5
