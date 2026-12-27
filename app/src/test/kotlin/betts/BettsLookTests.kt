@@ -20,11 +20,12 @@ class BettsLookTests : FunSpec({
 		"seasons.json" to """{"seasons":[{"id":"halloween","on":true,"from":[10,1],"to":[10,31],"greeting":"Boo"},{"id":"web-only","on":true,"from":[7,4],"to":[7,4]}]}""",
 		"settings.json" to """{"name":"Betts.TV","banner":{"titles":5,"seconds":12}}""",
 		"tv/everyday/look.json" to """{"colors":{"accent":"#fff8ec"}}""",
-		"seasons/halloween/tv/look.json" to """{"name":"Spooky season","colors":{"bg":"#120a1c"},"logo":"logo.webp","signin":[
+		"seasons/halloween/tv/look.json" to """{"name":"Spooky season","colors":{"bg":"#120a1c"},"logo":"logo.webp","home-logo":"small.webp","signin":[
 			{"type":"gradient","stops":[[0,"#000"],[1,"#331144"]]},
 			{"type":"fall","src":"leaf.webp","count":20,"spin":true,"speed":[30,60]},
 			{"type":"hologram","power":9000}]}""",
 		"seasons/halloween/tv/logo.webp" to "x",
+		"seasons/halloween/tv/small.webp" to "x",
 		"seasons/halloween/tv/leaf.webp" to "x",
 	)
 
@@ -34,6 +35,8 @@ class BettsLookTests : FunSpec({
 		val look = catalog.on(LocalDate.of(2027, 10, 31))
 		look.id shouldBe "halloween"
 		look.greeting shouldBe "Boo"
+		look.homeLogo shouldBe "small.webp"
+		catalog.everyday.homeLogo shouldBe null
 		look.colors.background shouldBe Color(0xFF120A1C)
 		// A piece this version doesn't know is skipped
 		look.signIn shouldHaveSize 2

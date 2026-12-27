@@ -88,11 +88,12 @@ fun BettsScene() {
 private val logos = ConcurrentHashMap<String, ImageBitmap>()
 
 @Composable
-fun BettsLogo(modifier: Modifier = Modifier) {
+fun BettsLogo(modifier: Modifier = Modifier, home: Boolean = false) {
 	val look = rememberBettsLook()
-	val key = "${look.version}/${look.folder}${look.logo}"
+	val picture = look.homeLogo?.takeIf { home } ?: look.logo
+	val key = "${look.version}/${look.folder}$picture"
 	val logo by produceState(logos[key], key) {
-		value = logos[key] ?: look.logo?.let { name -> withContext(Dispatchers.IO) { BettsLooks.picture(look, name) } }?.also { logos[key] = it }
+		value = logos[key] ?: picture?.let { name -> withContext(Dispatchers.IO) { BettsLooks.picture(look, name) } }?.also { logos[key] = it }
 	}
 
 	Box(modifier, contentAlignment = Alignment.Center) {

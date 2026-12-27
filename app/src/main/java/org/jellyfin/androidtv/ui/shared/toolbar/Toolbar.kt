@@ -24,6 +24,7 @@ import org.jellyfin.androidtv.ui.composable.rememberCurrentTime
 fun Logo(modifier: Modifier = Modifier) {
 	BettsLogo(
 		modifier = modifier,
+		home = true,
 	)
 }
 

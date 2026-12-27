@@ -98,6 +98,8 @@ data class BettsLook(
 	val countdown: Boolean,
 	val colors: BettsPalette,
 	val logo: String?,
+	/** For the home screen, when that has a different logo than the sign-in screen. */
+	val homeLogo: String?,
 	val label: BettsLabel,
 	val slide: BettsSlide?,
 	val page: List<BettsPiece>,
@@ -188,6 +190,7 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 		countdown = json["countdown"]?.jsonPrimitive?.booleanOrNull ?: false,
 		colors = BettsPalette.PLAIN.with(colors),
 		logo = json.text("logo"),
+		homeLogo = json.text("home-logo"),
 		label = BettsLabel(
 			ticket = label.text("shape") == "ticket",
 			colors = label?.get("colors")?.jsonArray?.map { it.color() }?.takeIf { it.isNotEmpty() } ?: listOf(Color(0x33FFFFFF)),
@@ -200,7 +203,7 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 		signIn = pieces("signin"),
 	).also { look ->
 		// A missing picture is a mistake too
-		val pictures = listOfNotNull(look.logo) + (look.page + look.top + look.home + look.signIn).flatMap { it.pictures }
+		val pictures = listOfNotNull(look.logo, look.homeLogo) + (look.page + look.top + look.home + look.signIn).flatMap { it.pictures }
 		pictures.forEach { name ->
 			require(PICTURE_NAME.matches(name)) { "Picture name $name" }
 			requireNotNull(files.open(folder + name)) { "$folder$name is missing" }.close()

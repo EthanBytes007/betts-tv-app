@@ -123,7 +123,7 @@ private fun MainToolbar(
 				}
 
 				if (activeButton == MainToolbarActiveButton.Home) {
-					BettsLogo(Modifier.padding(start = 8.dp, end = 4.dp).height(28.dp))
+					BettsLogo(Modifier.padding(start = 8.dp, end = 4.dp).height(28.dp), home = true)
 				}
 
 				NowPlayingComposable(
