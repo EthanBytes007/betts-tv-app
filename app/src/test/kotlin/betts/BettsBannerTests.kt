@@ -33,11 +33,27 @@ class BettsBannerTests : FunSpec({
 	test("A look can add a slide of its own") {
 		val a = title(UUID.randomUUID())
 		val state = BettsBannerState()
-		state.extraSlide = true
+		state.showExtraSlide(true)
 		state.update(listOf(a))
 		state.count shouldBe 2
 		state.current shouldBe null
+		state.upcoming shouldBe a
 		state.move(1)
 		state.current shouldBe a
+		state.upcoming shouldBe null
+
+		// It stays on the same title when the slide goes away
+		state.showExtraSlide(false)
+		state.current shouldBe a
+	}
+
+	test("Play becomes Resume without changing the title on show") {
+		val (a, b) = List(2) { title(UUID.randomUUID()) }
+		val state = BettsBannerState()
+		state.update(listOf(a, b))
+		state.move(1)
+		state.update(listOf(a, b.copy(started = true)))
+		state.current shouldBe b.copy(started = true)
+		state.upcoming shouldBe a
 	}
 })

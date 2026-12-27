@@ -67,8 +67,11 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				onClick = {
 					result = "Checking…"
 					scope.launch {
-						val update = updater.check(ask = true)
-						result = if (update == null) "You have the newest version" else "Version ${update.version} is ready. Go to the home screen to install it."
+						result = when (val answer = updater.check(ask = true)) {
+							BettsUpdater.Answer.Newest -> "You have the newest version"
+							BettsUpdater.Answer.NoAnswer -> "Couldn't check. Make sure the TV is online and try again."
+							is BettsUpdater.Answer.Newer -> "Version ${answer.update.version} is ready. Go to the home screen to install it."
+						}
 					}
 				},
 				modifier = Modifier.focusKey("check_for_updates")

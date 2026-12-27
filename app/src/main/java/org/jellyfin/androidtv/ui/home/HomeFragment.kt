@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,13 +51,17 @@ import org.jellyfin.androidtv.betts.BettsBannerPicture
 import org.jellyfin.androidtv.betts.BettsBannerState
 import org.jellyfin.androidtv.betts.BettsHomeDecor
 import org.jellyfin.androidtv.betts.BettsNewTitles
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
+import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.koin.android.ext.android.inject
+import org.koin.compose.koinInject
+import java.time.Instant
 import kotlin.math.roundToInt
 
 class HomeFragment : Fragment() {
@@ -65,6 +70,7 @@ class HomeFragment : Fragment() {
 	private val notificationRepository by inject<NotificationsRepository>()
 
 	private val newTitles by inject<BettsNewTitles>()
+	private val dataRefreshService by inject<DataRefreshService>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val playbackHelper by inject<PlaybackHelper>()
 
@@ -72,6 +78,7 @@ class HomeFragment : Fragment() {
 	private val banner = BettsBannerState()
 	private var bannerOpen by mutableStateOf(true)
 	private var bannerLoadedAt = 0L
+	private var bannerPlayback: Instant? = null
 
 	override fun onCreateView(
 		inflater: LayoutInflater,
@@ -84,7 +91,8 @@ class HomeFragment : Fragment() {
 		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 
 		val look = rememberBettsLook()
-		LaunchedEffect(look.slide != null) { banner.extraSlide = look.slide != null }
+		val screensaver by koinInject<InteractionTrackerViewModel>().visible.collectAsState()
+		LaunchedEffect(look.slide != null) { banner.showExtraSlide(look.slide != null) }
 
 		val hasBanner = banner.count > 0
 		val showBanner = hasBanner && bannerOpen
@@ -105,7 +113,7 @@ class HomeFragment : Fragment() {
 
 		Box(Modifier.fillMaxSize()) {
 			if (hasBanner) BettsBannerPicture(banner, Modifier.graphicsLayer { alpha = bannerShare })
-			BettsHomeDecor(bannerShare = { bannerShare }, running = showBanner)
+			BettsHomeDecor(bannerShare = { bannerShare }, running = showBanner && !screensaver)
 
 			Column {
 				Box(
@@ -125,7 +133,7 @@ class HomeFragment : Fragment() {
 						BettsBanner(
 							state = banner,
 							focusRequester = bannerFocusRequester,
-							active = bannerOpen,
+							active = bannerOpen && !screensaver,
 							onPlay = { title ->
 								val context = requireContext()
 								if (title.started) playbackHelper.retrieveAndPlay(title.id, false, context)
@@ -197,10 +205,14 @@ class HomeFragment : Fragment() {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				while (true) {
 					val age = SystemClock.elapsedRealtime() - bannerLoadedAt
-					if (bannerLoadedAt == 0L || age >= BettsLooks.settings.bannerRefreshMinutes * MINUTE_MS) {
+					// Something was watched since, so "Play" may have to become "Resume"
+					val watched = dataRefreshService.lastPlayback != bannerPlayback
+					if (bannerLoadedAt == 0L || watched || age >= BettsLooks.settings.bannerRefreshMinutes * MINUTE_MS) {
+						val playback = dataRefreshService.lastPlayback
 						newTitles.load()?.let { titles ->
 							banner.update(titles)
 							bannerLoadedAt = SystemClock.elapsedRealtime()
+							bannerPlayback = playback
 						}
 					}
 					delay(BANNER_CHECK_MS)

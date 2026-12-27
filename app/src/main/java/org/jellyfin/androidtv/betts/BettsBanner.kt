@@ -35,6 +35,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -47,18 +50,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.ImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
+import org.koin.compose.koinInject
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 /** How tall the banner is below the toolbar. The top of the first row shows underneath. */
 val BettsBannerHeight = 285.dp
 
+private const val PRELOAD_WAIT_MS = 1_500L
 private val SOFT_WHITE = Color(0xDBFFFFFF)
 
 /** Which title is showing. Shared by the full-screen picture and the text on top of it. */
@@ -70,11 +77,22 @@ class BettsBannerState {
 
 	/** Some looks add a slide in front, so slide numbers are one ahead of [titles]. */
 	var extraSlide by mutableStateOf(false)
+		private set
+
+	/** Opens on the extra slide when it appears, and stays on the same title when it goes. */
+	fun showExtraSlide(show: Boolean) {
+		if (show == extraSlide) return
+		extraSlide = show
+		index = if (show) 0 else (index - 1).coerceAtLeast(0)
+	}
 
 	val count get() = titles.size + (if (extraSlide) 1 else 0)
 
 	/** The title on show, or null while it's the look's extra slide. */
 	val current get() = titles.getOrNull(if (extraSlide) index - 1 else index)
+
+	/** The title after this one. */
+	val upcoming get() = if (count < 2) null else titles.getOrNull((index + 1) % count - (if (extraSlide) 1 else 0))
 
 	/** Keeps the same title on show when the list is refreshed. */
 	fun update(new: List<BettsTitle>) {
@@ -96,7 +114,22 @@ class BettsBannerState {
 fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
 	val look = rememberBettsLook()
 	val night = look.colors.background
-	Box(modifier.fillMaxSize()) {
+	val context = LocalContext.current
+	val loader = koinInject<ImageLoader>()
+
+	// Fetches the next picture early, so it's there when its turn comes
+	LaunchedEffect(state.index, state.titles) {
+		val next = state.upcoming ?: return@LaunchedEffect
+		delay(PRELOAD_WAIT_MS)
+		listOfNotNull(next.backdropUrl, next.logoUrl).forEach { loader.enqueue(ImageRequest.Builder(context).data(it).build()) }
+	}
+
+	// The extra slide moves by itself, and everything else can be kept as one finished picture
+	Box(
+		modifier
+			.fillMaxSize()
+			.graphicsLayer { compositingStrategy = if (state.current == null) CompositingStrategy.Auto else CompositingStrategy.Offscreen }
+	) {
 		Crossfade(
 			targetState = state.current?.backdropUrl,
 			animationSpec = tween(durationMillis = 900),
@@ -108,6 +141,7 @@ fun BettsBannerPicture(state: BettsBannerState, modifier: Modifier = Modifier) {
 			} else {
 				AsyncImage(
 					model = url,
+					imageLoader = loader,
 					contentDescription = null,
 					contentScale = ContentScale.Crop,
 					alignment = BiasAlignment(0f, -0.56f),
@@ -156,6 +190,9 @@ fun BettsBanner(
 		delay(BettsLooks.settings.bannerSeconds.seconds)
 		state.move(1)
 	}
+
+	// A title without "More info" can't have it selected
+	LaunchedEffect(title?.playable) { if (title?.playable != true) detailsFocused = false }
 
 	fun step(by: Int) {
 		focusRequester.requestFocus()
@@ -219,8 +256,6 @@ fun BettsBanner(
 					) {
 						Text("More info", fontWeight = FontWeight.W600)
 					}
-				} else {
-					detailsFocused = false
 				}
 			}
 		}
@@ -269,6 +304,7 @@ private fun TitleWords(title: BettsTitle) {
 		if (title.logoUrl != null) {
 			AsyncImage(
 				model = title.logoUrl,
+				imageLoader = koinInject(),
 				contentDescription = title.name,
 				contentScale = ContentScale.Fit,
 				alignment = Alignment.BottomStart,

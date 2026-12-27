@@ -671,6 +671,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     mGridView.requestFocus();
                 }
             }
+
+            @Override
+            public void onError(@NonNull Exception exception) {
+                if (!isActive()) return;
+                binding.loading.setShown(false);
+                if (mAdapter.getItemsLoaded() == 0) binding.statusText.setText("This library didn't load. Press Back and try again.");
+            }
         });
         mAdapter.setFilters(filters);
 

@@ -17,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -28,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
@@ -40,7 +38,6 @@ import org.koin.compose.koinInject
 fun BettsUpdatePrompt() {
 	val updater = koinInject<BettsUpdater>()
 	val state by updater.state.collectAsState()
-	val scope = rememberCoroutineScope()
 	val lifecycleOwner = LocalLifecycleOwner.current
 
 	// Carries on by itself after the setting has been turned on
@@ -54,7 +51,7 @@ fun BettsUpdatePrompt() {
 			is BettsUpdater.State.Available -> Message(
 				title = "${BettsLooks.settings.name} ${current.update.version} is ready",
 				text = listOfNotNull(current.update.notes, "The app closes to update, then you can open it again.").joinToString("\n\n"),
-				action = "Update now" to { scope.launch { updater.install(current.update) } },
+				action = "Update now" to { updater.install(current.update) },
 				other = "Later" to updater::later,
 			)
 
@@ -71,7 +68,7 @@ fun BettsUpdatePrompt() {
 			is BettsUpdater.State.Failed -> Message(
 				title = "The update didn't work",
 				text = current.message,
-				action = "Try again" to { scope.launch { updater.install(current.update) } },
+				action = "Try again" to { updater.install(current.update) },
 				other = "Later" to updater::later,
 			)
 		}

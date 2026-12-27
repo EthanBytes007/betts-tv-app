@@ -12,9 +12,16 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -67,13 +74,27 @@ class BettsUpdater(private val context: Context) {
 		data class Failed(val update: BettsUpdate, val message: String) : State
 	}
 
+	sealed interface Answer {
+		data object Newest : Answer
+		data object NoAnswer : Answer
+		data class Newer(val update: BettsUpdate) : Answer
+	}
+
+	// Its own, so leaving the home screen doesn't stop an update halfway
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+	private var job: Job? = null
+	private val folder = File(context.cacheDir, "update")
+
 	private val _state = MutableStateFlow<State>(State.Idle)
 	val state = _state.asStateFlow()
 	private val store = context.getSharedPreferences("betts_update", Context.MODE_PRIVATE)
 
 	/** Looks for a newer version. After "Later" it stays quiet for a day, unless [ask] is set. */
-	suspend fun check(ask: Boolean = false): BettsUpdate? = withContext(Dispatchers.IO) {
-		if (_state.value !is State.Idle) return@withContext null
+	suspend fun check(ask: Boolean = false): Answer = withContext(Dispatchers.IO) {
+		_state.value.update?.let { return@withContext Answer.Newer(it) }
+		// What an earlier update left behind
+		folder.deleteRecursively()
+
 		val update = try {
 			val address = BuildConfig.UPDATE_URL
 			readUpdate(BettsGitHub.get(address, MAX_INFO_BYTES).decodeToString(), address)
@@ -81,24 +102,22 @@ class BettsUpdater(private val context: Context) {
 			Timber.i("No update information: ${err.message}")
 			null
 		}
-		if (update == null || update.versionCode <= BuildConfig.VERSION_CODE) return@withContext null
+		if (update == null) return@withContext Answer.NoAnswer
+		if (update.versionCode <= BuildConfig.VERSION_CODE) return@withContext Answer.Newest
 
 		// A test build only updates when someone asks
-		if (!ask && "-dev" in BuildConfig.VERSION_NAME) return@withContext update
+		if (!ask && "-dev" in BuildConfig.VERSION_NAME) return@withContext Answer.Newer(update)
 
 		val quiet = store.getInt(KEY_LATER_VERSION, 0) == update.versionCode &&
 			System.currentTimeMillis() - store.getLong(KEY_LATER_TIME, 0L) in 0 until QUIET_MS
-		if (ask || !quiet) _state.value = State.Available(update)
-		update
+		if (ask || !quiet) _state.compareAndSet(State.Idle, State.Available(update))
+		Answer.Newer(update)
 	}
 
 	fun later() {
-		val update = when (val state = _state.value) {
-			is State.Available -> state.update
-			is State.NeedsPermission -> state.update
-			is State.Failed -> state.update
-			else -> return
-		}
+		// Android has the file by now and asks its own question, so there's nothing left to stop
+		val update = _state.value.update ?: return
+		job?.cancel()
 		store.edit {
 			putInt(KEY_LATER_VERSION, update.versionCode)
 			putLong(KEY_LATER_TIME, System.currentTimeMillis())
@@ -106,7 +125,22 @@ class BettsUpdater(private val context: Context) {
 		_state.value = State.Idle
 	}
 
-	suspend fun install(update: BettsUpdate) {
+	private val State.update
+		get() = when (this) {
+			State.Idle -> null
+			is State.Available -> update
+			is State.NeedsPermission -> update
+			is State.Downloading -> update
+			is State.Installing -> update
+			is State.Failed -> update
+		}
+
+	fun install(update: BettsUpdate) {
+		if (job?.isActive == true) return
+		job = scope.launch { run(update) }
+	}
+
+	private suspend fun run(update: BettsUpdate) {
 		if (!context.packageManager.canInstall()) {
 			_state.value = State.NeedsPermission(update)
 			return
@@ -120,6 +154,14 @@ class BettsUpdater(private val context: Context) {
 		} catch (err: IOException) {
 			Timber.w(err, "Unable to update")
 			_state.value = State.Failed(update, "The download didn't finish. Check the TV's internet connection and try again.")
+		} catch (err: SecurityException) {
+			Timber.w(err, "Android refused the update")
+			_state.value = State.Failed(update, "This TV doesn't allow apps to update themselves.")
+		} catch (err: IllegalStateException) {
+			// Stopping a download ends up here too, and isn't a mistake
+			if (err is CancellationException) throw err
+			Timber.w(err, "Android refused the update")
+			_state.value = State.Failed(update, "Android couldn't start the update. Restart the TV and try again.")
 		}
 	}
 
@@ -136,7 +178,7 @@ class BettsUpdater(private val context: Context) {
 		}
 	}
 
-	suspend fun resumeIfAllowed() {
+	fun resumeIfAllowed() {
 		val state = _state.value
 		if (state is State.NeedsPermission && context.packageManager.canInstall()) install(state.update)
 	}
@@ -144,8 +186,9 @@ class BettsUpdater(private val context: Context) {
 	private fun android.content.pm.PackageManager.canInstall() =
 		Build.VERSION.SDK_INT < Build.VERSION_CODES.O || canRequestPackageInstalls()
 
-	private fun download(update: BettsUpdate): File {
-		val folder = File(context.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
+	private suspend fun download(update: BettsUpdate): File {
+		folder.deleteRecursively()
+		folder.mkdirs()
 		val file = File(folder, "betts-tv.apk")
 		val digest = MessageDigest.getInstance("SHA-256")
 		val connection = URL(update.apkUrl).openConnection() as HttpURLConnection
@@ -155,17 +198,23 @@ class BettsUpdater(private val context: Context) {
 		try {
 			if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("Answered ${connection.responseCode}")
 			var total = 0L
+			var shown = 0
 			connection.inputStream.use { input ->
 				file.outputStream().use { output ->
 					val buffer = ByteArray(BUFFER)
 					while (true) {
+						currentCoroutineContext().ensureActive()
 						val read = input.read(buffer)
 						if (read < 0) break
 						output.write(buffer, 0, read)
 						digest.update(buffer, 0, read)
 						total += read
 						if (total > update.size) throw IOException("Larger than expected")
-						_state.value = State.Downloading(update, total / update.size.toFloat())
+						val percent = (total * 100 / update.size).toInt()
+						if (percent != shown) {
+							shown = percent
+							_state.value = State.Downloading(update, percent / 100f)
+						}
 					}
 				}
 			}
@@ -209,11 +258,22 @@ class BettsUpdater(private val context: Context) {
 			private fun finish(state: State) {
 				context.unregisterReceiver(this)
 				file.delete()
-				_state.value = state
+				// Back may have closed the message already
+				if (_state.value !is State.Idle) _state.value = state
 			}
 		}
 		ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
 
+		try {
+			send(installer, id, file, action)
+		} catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
+			context.unregisterReceiver(receiver)
+			runCatching { installer.abandonSession(id) }
+			throw err
+		}
+	}
+
+	private fun send(installer: PackageInstaller, id: Int, file: File, action: String) {
 		installer.openSession(id).use { session ->
 			session.openWrite("betts-tv.apk", 0, file.length()).use { output ->
 				file.inputStream().use { it.copyTo(output) }

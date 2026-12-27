@@ -11,6 +11,11 @@ class JellyfinApplication : Application() {
 		BettsLooks.restore(this)
 	}
 
+	override fun onTrimMemory(level: Int) {
+		super.onTrimMemory(level)
+		BettsLooks.forgetPictures()
+	}
+
 	override fun attachBaseContext(base: Context?) {
 		super.attachBaseContext(base)
 		TelemetryService.init(this)

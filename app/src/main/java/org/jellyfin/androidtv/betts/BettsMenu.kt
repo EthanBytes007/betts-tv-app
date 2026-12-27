@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 @Suppress("MagicNumber")
 class BettsMenu @JvmOverloads constructor(
 	private val context: Context,
-	private val anchor: View,
+	private val anchor: View?,
 	private val gravity: Int = Gravity.NO_GRAVITY,
 ) {
 	private val builder = MenuBuilder(context)
@@ -61,7 +61,7 @@ class BettsMenu @JvmOverloads constructor(
 
 	private fun show(shown: MenuBuilder) {
 		val items = shown.visibleItems.toList()
-		if (items.isEmpty()) return
+		if (items.isEmpty() || anchor?.isAttachedToWindow != true) return
 		val rows = Rows(items)
 		var next: MenuBuilder? = null
 		var chosen: MenuItemImpl? = null

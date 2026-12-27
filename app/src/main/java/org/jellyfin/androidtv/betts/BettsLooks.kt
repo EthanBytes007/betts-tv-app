@@ -2,10 +2,14 @@ package org.jellyfin.androidtv.betts
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.os.SystemClock
+import android.util.LruCache
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -39,9 +43,12 @@ object BettsLooks {
 	private const val STORE = "betts_look"
 	private const val KEY_COLORS = "colors"
 	private const val KEY_VERSION = "version"
+	private const val PICTURE_BYTES = 24 * 1024 * 1024
+	private const val CHECK_AGAIN_MS = 300_000L
 
 	private lateinit var root: File
 	private lateinit var bundled: BettsFiles
+	@Volatile
 	private lateinit var files: BettsFiles
 	private val refreshing = Mutex()
 
@@ -49,6 +56,15 @@ object BettsLooks {
 
 	/** Colors set in the server's Custom CSS. They win over the everyday look's own. */
 	private var serverColors by mutableStateOf(emptyMap<String, String>())
+
+	/** The everyday look with the server's colors in it. */
+	private val everyday by derivedStateOf { catalog?.everyday?.let { it.copy(colors = it.colors.with(serverColors)) } }
+
+	/** Pictures that were used lately, so opening a page doesn't read them again. Counted in bytes. */
+	private val pictures = object : LruCache<String, ImageBitmap>(PICTURE_BYTES) {
+		override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+	}
+	private var checkedAt = 0L
 
 	/** Set from the sign-in screen to look at another look. Null follows the calendar. */
 	val preview = MutableStateFlow<String?>(null)
@@ -64,7 +80,7 @@ object BettsLooks {
 	fun look(previewId: String?, date: LocalDate): BettsLook {
 		val catalog = requireNotNull(catalog) { "The looks haven't been read yet" }
 		val look = catalog.all.firstOrNull { it.id == previewId } ?: catalog.on(date)
-		return if (look.dates == null) look.copy(colors = look.colors.with(serverColors)) else look
+		return if (look.dates == null) everyday ?: look else look
 	}
 
 	fun showNextPreview() {
@@ -88,6 +104,9 @@ object BettsLooks {
 			} catch (err: IllegalArgumentException) {
 				Timber.w(err, "The saved look can't be read, using the one that came with the app")
 				null
+			} catch (err: IOException) {
+				Timber.w(err, "The saved look can't be read, using the one that came with the app")
+				null
 			}
 		}
 		files = if (saved != null && savedCatalog != null) saved else bundled
@@ -97,13 +116,24 @@ object BettsLooks {
 		root.listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
 	}
 
-	fun picture(look: BettsLook, name: String): ImageBitmap? = try {
-		val source = if (look.version == files.version) files else bundled
-		source.open(look.folder + name)?.use(BitmapFactory::decodeStream)?.asImageBitmap()
-	} catch (err: IOException) {
-		Timber.w(err, "Unable to read picture $name")
-		null
+	fun picture(look: BettsLook, name: String): ImageBitmap? {
+		val current = files
+		val source = if (look.version == current.version) current else bundled
+		val key = "${source.version}/${look.folder}$name"
+		pictures[key]?.let { return it }
+		return try {
+			source.open(look.folder + name)?.use(BitmapFactory::decodeStream)
+				?.apply { prepareToDraw() }
+				?.asImageBitmap()
+				?.also { pictures.put(key, it) }
+		} catch (err: IOException) {
+			Timber.w(err, "Unable to read picture $name")
+			null
+		}
 	}
+
+	/** Lets go of the pictures when the TV is short on memory. The ones on screen stay. */
+	fun forgetPictures() = pictures.evictAll()
 
 	/** A picture every look can use: its own if it has one, or else the everyday look's. */
 	fun sharedPicture(look: BettsLook, name: String): ImageBitmap? =
@@ -112,6 +142,11 @@ object BettsLooks {
 	/** Looks for changes on the server and on GitHub. Anything that goes wrong leaves the current look alone. */
 	suspend fun refresh(context: Context, api: ApiClient) = withContext(Dispatchers.IO) {
 		refreshing.withLock {
+			// Going in and out of the app shouldn't ask every time. GitHub limits how often a home may.
+			val now = SystemClock.elapsedRealtime()
+			if (checkedAt != 0L && now - checkedAt < CHECK_AGAIN_MS) return@withLock
+			checkedAt = now
+
 			val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 			try {
 				val colors = cssColors(api.brandingApi.getBrandingOptions().content.customCss.orEmpty())
@@ -135,6 +170,8 @@ object BettsLooks {
 				Timber.w(err, "Unable to get the looks from GitHub")
 			} catch (err: IllegalArgumentException) {
 				Timber.w(err, "The look on GitHub has a mistake in it, keeping the current one")
+			} catch (err: NoSuchElementException) {
+				Timber.w(err, "GitHub's list of files is missing something, keeping the current look")
 			}
 		}
 	}

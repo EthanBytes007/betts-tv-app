@@ -26,10 +26,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.base.Text
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
@@ -58,6 +61,7 @@ private const val STAGE_WIDTH = 1920f
 private const val STAGE_HEIGHT = 1080f
 private val STAGE = Size(STAGE_WIDTH, STAGE_HEIGHT)
 private const val TURN = 2f * PI.toFloat()
+private const val DATE_CHECK_MS = 60_000L
 
 /** The look on show: the one being previewed, or else today's. */
 @Composable
@@ -65,7 +69,9 @@ fun rememberBettsLook(): BettsLook {
 	val preview by BettsLooks.preview.collectAsState()
 	val today by produceState(LocalDate.now()) {
 		while (true) {
-			delay(1_000)
+			// Sleeps until the day changes, but looks now and then in case the clock was set
+			val left = Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay()).toMillis()
+			delay((left + 50L).coerceIn(50L, DATE_CHECK_MS))
 			value = LocalDate.now()
 		}
 	}
@@ -133,7 +139,14 @@ fun BettsGreeting() {
 fun BettsPageBackground() {
 	val look = rememberBettsLook()
 
-	Box(Modifier.fillMaxSize().background(look.colors.background)) {
+	// Kept as one finished picture, so whatever moves on top doesn't draw all of this again
+	val still = remember(look.page) { look.page.none { it.moves } }
+	Box(
+		Modifier
+			.fillMaxSize()
+			.graphicsLayer { compositingStrategy = if (still) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+			.background(look.colors.background)
+	) {
 		Canvas(Modifier.fillMaxSize()) {
 			// The very first frame can be empty, and a glow without a size crashes
 			if (size.width <= 0f) return@Canvas
