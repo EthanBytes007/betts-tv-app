@@ -35,5 +35,5 @@ done
 key $DOWN $DOWN $DOWN; sleep 1
 for i in 1 2 3 4 5 6; do adb shell input keyevent --longpress $UP; done; sleep 2; where "held up"; shot held-up
 sleep 1; key $UP; sleep 1; where "one more press"
-key $BACK; sleep 6; key $DOWN; sleep 1; where library; fast $UP $UP $UP; sleep 2; where "library after quick ups"; sleep 1; key $UP; sleep 1; where "library one more press"
+key $BACK; sleep 6; key $DOWN; sleep 1; where library; fast $UP $UP $UP; sleep 2; where "library after quick ups"; shot library-top; sleep 1; key $UP; sleep 1; where "library one more press"
 adb shell pidof tv.betts.app && echo "STILL RUNNING"

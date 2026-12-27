@@ -30,6 +30,7 @@ import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridPresenter;
 import androidx.lifecycle.Lifecycle;
 
+import org.jellyfin.androidtv.betts.BettsFocusKt;
 import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.constant.ChangeTriggerType;
@@ -263,6 +264,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mGridView.setHorizontalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingHorizontal) : mGridItemSpacingHorizontal);
         mGridView.setVerticalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingVertical) : mGridItemSpacingVertical);
         mGridView.setFocusable(true);
+        if (vertical) BettsFocusKt.stepUpRowByRow(mGridView, ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns());
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
         binding.rowsFragment.removeAllViews();
         binding.rowsFragment.addView(mGridViewHolder.view);

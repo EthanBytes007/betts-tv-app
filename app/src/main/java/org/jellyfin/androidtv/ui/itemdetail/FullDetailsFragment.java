@@ -32,6 +32,7 @@ import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.lifecycle.Lifecycle;
 
+import org.jellyfin.androidtv.betts.BettsFocusKt;
 import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.auth.repository.UserRepository;
@@ -477,6 +478,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             ps.addClassPresenter(ListRow.class, mListRowPresenter);
             mRowsAdapter = new MutableObjectAdapter<Row>(ps);
             mRowsFragment.setAdapter(mRowsAdapter);
+            if (mRowsFragment.getVerticalGridView() != null) BettsFocusKt.stepUpRowByRow(mRowsFragment.getVerticalGridView(), 1);
             mRowsAdapter.add(detailsOverviewRow);
 
             updateInfo(detailsOverviewRow.getItem());
