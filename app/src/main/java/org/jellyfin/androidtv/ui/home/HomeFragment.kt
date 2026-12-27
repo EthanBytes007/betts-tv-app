@@ -98,7 +98,10 @@ class HomeFragment : Fragment() {
 		val showBanner = hasBanner && bannerOpen
 		val bannerShare by animateFloatAsState(if (showBanner) 1f else 0f, tween(BANNER_MOVE_MS), label = "BannerShare")
 
-		LaunchedEffect(showBanner) {
+		LaunchedEffect(showBanner, rowsSupportFragment) {
+			// The rows ask for the focus whenever they finish loading, so they can't have it until it's their turn
+			(rowsSupportFragment?.view as? ViewGroup)?.descendantFocusability =
+				if (showBanner) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
 			if (showBanner) bannerFocusRequester.requestFocus()
 			else rowsFocusRequester.requestFocus()
 		}
@@ -179,6 +182,7 @@ class HomeFragment : Fragment() {
 						maxLifecycle = Lifecycle.State.RESUMED,
 						onUpdate = { fragment ->
 							rowsSupportFragment = fragment
+							if (showBanner) (fragment.view as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 						}
 					)
 				}

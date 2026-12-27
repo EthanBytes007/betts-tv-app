@@ -25,4 +25,5 @@ adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; key $BACK; sleep 12
 adb shell dumpsys window | grep -m1 mCurrentFocus | sed 's/^/STEP installer /'; adb exec-out screencap -p > s.png; convert s.png -resize 960x -quality 62 s.jpg; echo "SHOT 8 8-android-asks"; base64 -w 3000 s.jpg | sed 's/^/IMG /'
 tap "update|install"; sleep 25; echo "STEP after update $(version)"
 open_app; shot 9-after-update
+for i in 1 2 3; do adb shell cmd package compile --reset $A >/dev/null; open_app 16; shot "slow-start-$i"; done
 adb logcat -d | grep -E "AndroidRuntime|FATAL|ACRA caught" | head -5
