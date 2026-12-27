@@ -72,7 +72,7 @@ class BettsIntroArt(
 
 /** Loads and plays the two sounds: one for the animation, one for its way out. */
 class BettsIntroSound(context: Context, private val art: BettsIntroArt, read: (String) -> ByteArray?) {
-	private val pool = SoundPool.Builder().setMaxStreams(2)
+	private val pool = SoundPool.Builder().setMaxStreams(4)
 		.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
 		.build()
 	private val ids = mutableMapOf<String, Int>()
@@ -81,7 +81,7 @@ class BettsIntroSound(context: Context, private val art: BettsIntroArt, read: (S
 	private var released = false
 
 	init {
-		pool.setOnLoadCompleteListener { _, id, status -> synchronized(this) { if (status == 0) ready += id } }
+		pool.setOnLoadCompleteListener { _, id, status -> synchronized(this) { if (status == 0) ready += id else Timber.w("Sound $id wasn't loaded: $status") } }
 		listOfNotNull(art.startSound, art.endSound).forEach { name ->
 			try {
 				val file = File(context.cacheDir, "intro-$name")
@@ -108,7 +108,10 @@ class BettsIntroSound(context: Context, private val art: BettsIntroArt, read: (S
 	@Synchronized
 	private fun play(name: String?) {
 		val id = ids[name]
-		if (!released && id != null && id in ready) streams += pool.play(id, 1f, 1f, 1, 0, 1f)
+		if (released || id == null || id !in ready) return
+		val stream = pool.play(id, 1f, 1f, 1, 0, 1f)
+		streams += stream
+		Timber.i("Startup sound $name: $stream")
 	}
 
 	/** Cut short with a button. */
