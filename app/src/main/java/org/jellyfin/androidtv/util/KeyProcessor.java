@@ -8,6 +8,7 @@ import android.widget.PopupMenu;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.LifecycleOwner;
 
+import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.constant.CustomMessage;
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository;
@@ -175,9 +176,9 @@ public class KeyProcessor {
         return false;
     }
 
-    public PopupMenu createItemMenu(BaseRowItem rowItem, UserItemDataDto userData, FragmentActivity activity) {
+    public BettsMenu createItemMenu(BaseRowItem rowItem, UserItemDataDto userData, FragmentActivity activity) {
         BaseItemDto item = rowItem.getBaseItem();
-        PopupMenu menu = new PopupMenu(activity, activity.getCurrentFocus(), Gravity.END);
+        BettsMenu menu = new BettsMenu(activity, activity.getCurrentFocus(), Gravity.END);
         int order = 0;
 
         if (rowItem instanceof AudioQueueBaseRowItem) {
@@ -256,7 +257,7 @@ public class KeyProcessor {
     }
 
     private void createPlayMenu(BaseRowItem rowItem, boolean isMusic, FragmentActivity activity) {
-        PopupMenu menu = new PopupMenu(activity, activity.getCurrentFocus(), Gravity.END);
+        BettsMenu menu = new BettsMenu(activity, activity.getCurrentFocus(), Gravity.END);
         int order = 0;
         if (!isMusic && rowItem.getBaseItem().getType() != BaseItemKind.PLAYLIST) {
             menu.getMenu().add(0, MENU_PLAY_FIRST_UNWATCHED, order++, R.string.lbl_play_first_unwatched);

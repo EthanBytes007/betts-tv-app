@@ -16,7 +16,7 @@ permissions:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 38
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -30,6 +30,6 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           bash .github/screens/boot.sh
-          timeout 900 bash .github/screens/drive.sh
+          timeout 1300 bash .github/screens/drive.sh
       - if: always()
         run: timeout 20 adb logcat -d 2>/dev/null | grep -E "AndroidRuntime|FATAL|tv.betts.app" | tail -40; true

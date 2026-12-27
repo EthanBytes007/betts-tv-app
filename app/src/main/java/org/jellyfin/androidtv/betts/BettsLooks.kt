@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,9 @@ object BettsLooks {
 	val preview = MutableStateFlow<String?>(null)
 
 	val settings get() = catalog?.settings ?: BettsSettings()
+	/** For the screens written in Java. */
+	val progressColor: Int get() = colors.lamp.toArgb()
+
 	val colors get() = if (catalog == null) BettsPalette.PLAIN else now().colors
 
 	fun now(): BettsLook = look(preview.value, LocalDate.now())
@@ -100,6 +104,10 @@ object BettsLooks {
 		Timber.w(err, "Unable to read picture $name")
 		null
 	}
+
+	/** A picture every look can use: its own if it has one, or else the everyday look's. */
+	fun sharedPicture(look: BettsLook, name: String): ImageBitmap? =
+		picture(look, name) ?: catalog?.all?.firstOrNull { it.dates == null }?.let { picture(it, name) }
 
 	/** Looks for changes on the server and on GitHub. Anything that goes wrong leaves the current look alone. */
 	suspend fun refresh(context: Context, api: ApiClient) = withContext(Dispatchers.IO) {

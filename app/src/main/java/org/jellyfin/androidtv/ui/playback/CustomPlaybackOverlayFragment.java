@@ -66,7 +66,6 @@ import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.PositionableListRowPresenter;
 import org.jellyfin.androidtv.util.CoroutineUtils;
 import org.jellyfin.androidtv.util.DateTimeExtensionsKt;
-import org.jellyfin.androidtv.util.ImageHelper;
 import org.jellyfin.androidtv.util.InfoLayoutHelper;
 import org.jellyfin.androidtv.util.TextUtilsKt;
 import org.jellyfin.androidtv.util.TimeUtils;
@@ -134,7 +133,6 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private final Lazy<CustomMessageRepository> customMessageRepository = inject(CustomMessageRepository.class);
     private final Lazy<NavigationRepository> navigationRepository = inject(NavigationRepository.class);
     private final Lazy<BackgroundService> backgroundService = inject(BackgroundService.class);
-    private final Lazy<ImageHelper> imageHelper = inject(ImageHelper.class);
 
     private final PlaybackOverlayFragmentHelper helper = new PlaybackOverlayFragmentHelper(this);
 
@@ -613,12 +611,6 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 }
             }
 
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    leanbackOverlayFragment.getPlayerGlue().setInjectedViewsVisibility();
-            }
-
             return false;
         }
     };
@@ -719,6 +711,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         if (mIsVisible) return;
 
         binding.topPanel.startAnimation(slideDown);
+        binding.shade.animate().alpha(1f);
         mIsVisible = true;
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
@@ -729,6 +722,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         mIsVisible = false;
         binding.topPanel.startAnimation(fadeOut);
+        binding.shade.animate().alpha(0f);
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
 
@@ -1250,21 +1244,9 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
             // Update the title and subtitle
             if (current.getType() == BaseItemKind.EPISODE) {
-                binding.itemTitle.setText(current.getSeriesName());
-                binding.itemSubtitle.setText(BaseItemExtensionsKt.getDisplayName(current, requireContext()));
+                leanbackOverlayFragment.getPlayerGlue().setTitles(current.getSeriesName(), BaseItemExtensionsKt.getDisplayName(current, requireContext()));
             } else {
-                binding.itemTitle.setText(current.getName());
-            }
-            // Update the logo
-            String imageUrl = imageHelper.getValue().getLogoImageUrl(current, 440);
-            if (imageUrl != null) {
-                binding.itemLogo.setVisibility(View.VISIBLE);
-                binding.itemTitle.setVisibility(View.GONE);
-                binding.itemLogo.setContentDescription(current.getName());
-                binding.itemLogo.load(imageUrl, null, null, 1.0, 0);
-            } else {
-                binding.itemLogo.setVisibility(View.GONE);
-                binding.itemTitle.setVisibility(View.VISIBLE);
+                leanbackOverlayFragment.getPlayerGlue().setTitles(current.getName(), null);
             }
 
             if (playbackControllerContainer.getValue().getPlaybackController().isLiveTv()) {

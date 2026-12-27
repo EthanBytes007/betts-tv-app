@@ -1,99 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    xmlns:tools="http://schemas.android.com/tools">
+    android:layout_height="match_parent">
 
     <FrameLayout
         android:id="@+id/rowsFragment"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_above="@+id/statusText"
-        android:layout_below="@+id/infoRow"
         android:layout_alignParentStart="true"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="0dp" />
+        android:layout_marginTop="78dp" />
 
-    <TextView
-        android:id="@+id/title"
+    <org.jellyfin.androidtv.ui.ClockUserView
+        android:id="@+id/clock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentStart="true"
         android:layout_alignParentTop="true"
-        android:layout_marginStart="50sp"
-        android:layout_marginTop="20sp"
-        android:layout_marginEnd="10sp"
-        android:layout_toStartOf="@+id/npBug"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-light"
-        android:maxLines="1"
-        android:textSize="32sp" />
-
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="wrap_content"
-        android:layout_height="20sp"
-        android:layout_below="@+id/title"
-        android:layout_alignStart="@+id/title"
-        android:layout_marginTop="5sp"
-        android:id="@+id/infoRow"
-        android:layout_toStartOf="@+id/clock"/>
+        android:layout_alignParentEnd="true"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="40dp" />
 
     <LinearLayout
         android:id="@+id/toolBar"
-        android:layout_width="250dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/title"
-        android:layout_alignParentEnd="true"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="40dp"
-        android:alpha=".75"
+        android:layout_alignTop="@+id/clock"
+        android:layout_marginTop="9dp"
+        android:layout_marginEnd="10dp"
+        android:layout_toStartOf="@+id/clock"
         android:dividerPadding="4dp"
-        android:gravity="bottom|end"
+        android:gravity="center_vertical|end"
         android:orientation="horizontal"
         android:showDividers="middle" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        tools:text="0 | 0"
-        android:id="@+id/counter"
-        android:textAlignment="viewEnd"
-        android:textSize="18sp"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentEnd="true"
-        android:layout_marginBottom="13sp"
-        android:layout_marginEnd="60sp"
-        android:fontFamily="sans-serif-light" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:id="@+id/statusText"
-        android:textSize="12sp"
-        android:alpha=".6"
-        android:layout_alignStart="@+id/title"
-        android:layout_alignTop="@+id/counter"
-        android:layout_marginTop="6sp"
-        android:fontFamily="sans-serif-light" />
-
-    <org.jellyfin.androidtv.ui.ClockUserView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:id="@+id/clock"
-        android:layout_alignTop="@+id/title"
-        android:layout_marginEnd="40sp"
-        android:layout_marginStart="8sp"
-        android:layout_alignParentEnd="true" />
-
     <org.jellyfin.androidtv.ui.NowPlayingView
+        android:id="@+id/npBug"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:id="@+id/npBug"
-        android:layout_toStartOf="@+id/clock"
         android:layout_alignTop="@+id/clock"
         android:layout_marginTop="2dp"
-        android:layout_marginEnd="15dp" />
+        android:layout_marginEnd="15dp"
+        android:layout_toStartOf="@+id/toolBar" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentStart="true"
+        android:layout_alignParentTop="true"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
+        android:layout_toStartOf="@+id/npBug"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:letterSpacing="-0.01"
+            android:maxLines="1"
+            android:maxWidth="440dp"
+            android:textColor="@color/white"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            tools:text="Documentaries" />
+
+        <TextView
+            android:id="@+id/counter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:alpha="0.68"
+            android:textColor="@color/white"
+            android:textSize="17sp"
+            tools:text="42" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:alpha="0.8"
+        android:textColor="@color/white"
+        android:textSize="18sp" />
+
+    <org.jellyfin.androidtv.betts.BettsLoadingView
+        android:id="@+id/loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/settings"

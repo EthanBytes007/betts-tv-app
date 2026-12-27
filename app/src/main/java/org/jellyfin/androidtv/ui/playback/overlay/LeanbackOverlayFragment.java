@@ -34,7 +34,7 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        setBackgroundType(BG_LIGHT);
+        setBackgroundType(BG_NONE); // the player has a shade of its own
 
         PlaybackController playbackController = playbackControllerContainer.getValue().getPlaybackController();
         if (playbackController == null) {

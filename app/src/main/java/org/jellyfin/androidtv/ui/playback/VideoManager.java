@@ -46,6 +46,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 
+import org.jellyfin.androidtv.betts.BettsLoadingView;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.data.compat.StreamInfo;
 import org.jellyfin.androidtv.preference.UserPreferences;
@@ -138,6 +139,7 @@ public class VideoManager {
             mExoPlayerView.getSubtitleView().addView(new AssSubtitleView(mActivity, assHandler));
         }
 
+        BettsLoadingView loading = view.findViewById(R.id.loading);
         mExoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
@@ -163,6 +165,8 @@ public class VideoManager {
                 if (playbackState == Player.STATE_BUFFERING) {
                     Timber.d("Player is buffering");
                 }
+                // Nothing is loaded yet when the player is idle, so the countdown stays
+                loading.setShown(playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE);
 
                 if (playbackState == Player.STATE_ENDED) {
                     if (mPlaybackControllerNotifiable != null) mPlaybackControllerNotifiable.onCompletion();

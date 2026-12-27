@@ -29,6 +29,7 @@ import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridPresenter;
 import androidx.lifecycle.Lifecycle;
 
+import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.constant.ChangeTriggerType;
 import org.jellyfin.androidtv.constant.CustomMessage;
@@ -54,7 +55,6 @@ import org.jellyfin.androidtv.ui.presentation.CardPresenter;
 import org.jellyfin.androidtv.ui.presentation.HorizontalGridPresenter;
 import org.jellyfin.androidtv.util.CoroutineUtils;
 import org.jellyfin.androidtv.util.ImageHelper;
-import org.jellyfin.androidtv.util.InfoLayoutHelper;
 import org.jellyfin.androidtv.util.KeyProcessor;
 import org.jellyfin.androidtv.util.Utils;
 import org.jellyfin.androidtv.util.apiclient.EmptyResponse;
@@ -65,7 +65,7 @@ import org.jellyfin.sdk.model.api.CollectionType;
 import org.jellyfin.sdk.model.api.ItemSortBy;
 import org.jellyfin.sdk.model.api.SortOrder;
 
-import java.text.MessageFormat;
+import java.text.NumberFormat;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -125,7 +125,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private final int MIN_NUM_CARDS = 5; // minimum number of visible cards we allow, this results in more empty space
     private final double CARD_SPACING_PCT = 1.0; // 100% expressed as relative to the padding_left/top, which depends on the mCardFocusScale and AspectRatio
     private final double CARD_SPACING_HORIZONTAL_BANNER_PCT = 0.5; // 50% allow horizontal card overlapping for banners, otherwise spacing is too large
-    private final int VIEW_SELECT_UPDATE_DELAY = 250; // delay in ms until we update the top-row info for a selected item
+    private static final int GRID_SIDE = 48; // dp beside a vertical grid, in line with the title
+    private static final int GRID_SPACING = 16; // dp between the posters of a vertical grid
 
     private boolean mDirty = true; // CardHeight, RowDef or GridSize changed
 
@@ -194,7 +195,6 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             return;
         }
 
-        binding.statusText.setText(R.string.lbl_loading_elipses);
         BrowseGridFragmentHelperKt.loadLibraryPreferences(this, preferencesRepository.getValue(), Objects.requireNonNull(mFolder.getDisplayPreferencesId()), this::onLibraryPreferencesLoaded);
     }
 
@@ -205,13 +205,12 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mGridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
 
         if (mGridDirection.equals(GridDirection.VERTICAL))
-            setGridPresenter(new VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_LARGE, false));
+            setGridPresenter(new VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_XSMALL, false));
         else
             setGridPresenter(new HorizontalGridPresenter());
 
         setDefaultGridRowCols(mPosterSizeSetting, mImageType);
         setAutoCardGridValues();
-        binding.statusText.setText(null);
         showGrid();
     }
 
@@ -254,12 +253,14 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mGridView.setPadding(titleMargin.getMarginStart(), mGridPaddingTop, clockMargin.getMarginEnd(), mGridPaddingTop); // prevent initial card cutoffs
         } else if (mGridViewHolder instanceof VerticalGridPresenter.ViewHolder) {
             mGridView = ((VerticalGridPresenter.ViewHolder) mGridViewHolder).getGridView();
-            mGridView.setGravity(Gravity.CENTER_HORIZONTAL);
-            mGridView.setPadding(mGridPaddingLeft, mGridPaddingTop, mGridPaddingLeft, mGridPaddingTop); // prevent initial card cutoffs
+            int side = Utils.convertDpToPixel(requireContext(), mGridPaddingLeft);
+            mGridView.setPadding(side, Utils.convertDpToPixel(requireContext(), mGridPaddingTop), side, side);
+            mGridView.setClipToPadding(false);
         }
         mGridView.setAnimateChildLayout(false);
-        mGridView.setHorizontalSpacing(mGridItemSpacingHorizontal);
-        mGridView.setVerticalSpacing(mGridItemSpacingVertical);
+        boolean vertical = mGridPresenter instanceof VerticalGridPresenter;
+        mGridView.setHorizontalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingHorizontal) : mGridItemSpacingHorizontal);
+        mGridView.setVerticalSpacing(vertical ? Utils.convertDpToPixel(requireContext(), mGridItemSpacingVertical) : mGridItemSpacingVertical);
         mGridView.setFocusable(true);
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
         binding.rowsFragment.removeAllViews();
@@ -307,16 +308,6 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     }
 
 
-    public void setItem(BaseRowItem item) {
-        if (item != null) {
-            binding.title.setText(item.getFullName(requireContext()));
-            InfoLayoutHelper.addInfoRow(requireContext(), item.getBaseItem(), binding.infoRow, true);
-        } else {
-            binding.title.setText("");
-            binding.infoRow.removeAllViews();
-        }
-    }
-
     public class SortOption {
         public String name;
         public ItemSortBy value;
@@ -339,25 +330,6 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         return new SortOption(getString(R.string.lbl_bracket_unknown), ItemSortBy.SORT_NAME, SortOrder.ASCENDING);
     }
 
-    public void setStatusText(String folderName) {
-        String text = getString(R.string.lbl_showing) + " ";
-        FilterOptions filters = mAdapter.getFilters();
-        if (filters == null || (!filters.isFavoriteOnly() && !filters.isUnwatchedOnly())) {
-            text += getString(R.string.lbl_all_items);
-        } else {
-            text += (filters.isUnwatchedOnly() ? getString(R.string.lbl_unwatched) : "") + " " +
-                    (filters.isFavoriteOnly() ? getString(R.string.lbl_favorites) : "");
-        }
-
-        if (mAdapter.getStartLetter() != null) {
-            text += " " + getString(R.string.lbl_starting_with) + " " + mAdapter.getStartLetter();
-        }
-
-        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name;
-
-        binding.statusText.setText(text);
-    }
-
     final private OnItemViewSelectedListener mRowSelectedListener =
             new OnItemViewSelectedListener() {
                 @Override
@@ -368,18 +340,15 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     if (position != mSelectedPosition) {
                         mSelectedPosition = position;
                     }
-                    // Update the counter
-                    updateCounter(position + 1);
                     if (position >= 0) {
                         mSelectedListener.onItemSelected(itemViewHolder, item, rowViewHolder, row);
                     }
                 }
             };
 
-    public void updateCounter(int position) {
-        if (mAdapter != null) {
-            binding.counter.setText(MessageFormat.format("{0} | {1}", position, mAdapter.getTotalItems()));
-        }
+    /** How many titles there are, next to the library's name. */
+    private void updateCounter() {
+        if (mAdapter != null) binding.counter.setText(NumberFormat.getIntegerInstance().format(mAdapter.getTotalItems()));
     }
 
     private void setRowDef(final BrowseRowDef rowDef) {
@@ -437,16 +406,16 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             int numCols;
             switch (posterSize) {
                 case SMALLEST:
-                    numCols = imageType.equals(ImageType.BANNER) ? 6 : imageType.equals(ImageType.THUMB) ? 11 : 15;
+                    numCols = imageType.equals(ImageType.BANNER) ? 6 : imageType.equals(ImageType.THUMB) ? 7 : 11;
                     break;
                 case SMALL:
-                    numCols = imageType.equals(ImageType.BANNER) ? 5 : imageType.equals(ImageType.THUMB) ? 9 : 13;
+                    numCols = imageType.equals(ImageType.BANNER) ? 5 : imageType.equals(ImageType.THUMB) ? 6 : 9;
                     break;
                 case MED:
-                    numCols = imageType.equals(ImageType.BANNER) ? 4 : imageType.equals(ImageType.THUMB) ? 7 : 11;
+                    numCols = imageType.equals(ImageType.BANNER) ? 4 : imageType.equals(ImageType.THUMB) ? 5 : 7;
                     break;
                 case LARGE:
-                    numCols = imageType.equals(ImageType.BANNER) ? 3 : imageType.equals(ImageType.THUMB) ? 5 : 7;
+                    numCols = imageType.equals(ImageType.BANNER) ? 3 : imageType.equals(ImageType.THUMB) ? 4 : 6;
                     break;
                 case X_LARGE:
                     numCols = imageType.equals(ImageType.BANNER) ? 2 : imageType.equals(ImageType.THUMB) ? 3 : 5;
@@ -534,33 +503,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mCardsScreenEst = numRows * cardsCol;
             mCardsScreenStride = numRows;
         } else if (numCols > 0) {
-            double paddingPct = cardScaling / numCols;
-            double spacingPct = ((paddingPct / 2.0) * CARD_SPACING_PCT) * (numCols - 1);
-            if (mImageType == ImageType.BANNER) {
-                spacingPct = ((paddingPct / 2.0) * CARD_SPACING_HORIZONTAL_BANNER_PCT) * (numCols - 1);
-            }
-
-            double wastedSpacePct = paddingPct + spacingPct;
-            double usableCardSpace = mGridWidth / (1.0 + wastedSpacePct); // decrease size
-            double cardWidth = usableCardSpace / numCols;
-
-            // fix any rounding errors and make pixel perfect
-            cardHeightInt = (int) Math.round(getCardHeightBy(cardWidth, mImageType, mFolder));
-            int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
-            double cardPaddingLeftRightAdj = cardWidthInt * cardScaling;
-            spacingHorizontalInt = Math.max((int) (Math.round((cardPaddingLeftRightAdj / 2.0) * CARD_SPACING_PCT)), 0); // round spacing
-            if (mImageType == ImageType.BANNER) {
-                spacingHorizontalInt = Math.max((int) (Math.round((cardPaddingLeftRightAdj / 2.0) * CARD_SPACING_HORIZONTAL_BANNER_PCT)), 0); // round spacing
-            }
-            int paddingLeftRightInt = mGridWidth - ((cardWidthInt * numCols) + (spacingHorizontalInt * (numCols - 1)));
-            paddingLeftInt = Math.max(paddingLeftRightInt / 2, 0);
-
-            int sumSize = (cardWidthInt * numCols) + (spacingHorizontalInt * (numCols - 1)) + (paddingLeftInt * 2);
-            if (Math.abs(sumSize - mGridWidth) > 2) {
-                Timber.w("setAutoCardGridValues calculation delta > 2, something is off GridWidth <%s> sumSize <%s>!", mGridWidth, sumSize);
-            }
-            paddingTopInt = (int) Math.round((cardHeightInt * cardScaling) / 2.0);
-            spacingVerticalInt = Math.max((int) (Math.round(paddingTopInt * CARD_SPACING_PCT)), 0); // round spacing
+            // Even columns with room for the names under them, as on the website
+            paddingLeftInt = GRID_SIDE;
+            spacingHorizontalInt = GRID_SPACING;
+            double cardWidth = (mGridWidth - 2.0 * GRID_SIDE - GRID_SPACING * (numCols - 1)) / numCols;
+            cardHeightInt = (int) Math.floor(getCardHeightBy(cardWidth, mImageType, mFolder));
+            paddingTopInt = GRID_SPACING;
+            spacingVerticalInt = GRID_SPACING / 2;
             int cardsRow = (int) Math.round(((double) mGridHeight / (cardHeightInt + spacingVerticalInt)) + 0.5);
             mCardsScreenEst = numCols * cardsRow;
             mCardsScreenStride = numCols;
@@ -601,6 +550,9 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     public void onResume() {
         super.onResume();
 
+        // Library pages keep the look's own background, as on the website
+        backgroundService.getValue().clearBackgrounds();
+
         if (libraryPreferences == null) {
             justLoaded = false;
             return;
@@ -619,7 +571,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mGridDirection = gridDirection;
 
             if (mGridDirection.equals(GridDirection.VERTICAL) && (mGridPresenter == null || !(mGridPresenter instanceof VerticalGridPresenter))) {
-                setGridPresenter(new VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_LARGE, false));
+                setGridPresenter(new VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_XSMALL, false));
             } else if (mGridDirection.equals(GridDirection.HORIZONTAL) && (mGridPresenter == null || !(mGridPresenter instanceof HorizontalGridPresenter))) {
                 setGridPresenter(new HorizontalGridPresenter());
             }
@@ -650,7 +602,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     }
 
     private void buildAdapter() {
-        mCardPresenter = new CardPresenter(false, mImageType, mCardHeight, true);
+        mCardPresenter = new CardPresenter(mGridPresenter instanceof VerticalGridPresenter, mImageType, mCardHeight, true);
 
         Timber.d("buildAdapter cardHeight <%s> getCardWidthBy <%s> chunks <%s> type <%s>", mCardHeight, (int) getCardWidthBy(mCardHeight, mImageType, mFolder), mRowDef.getChunkSize(), mRowDef.getQueryType().toString());
 
@@ -704,21 +656,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             @Override
             public void onResponse() {
                 if (!isActive()) return;
-                setStatusText(mFolder.getName());
-                if (mCurrentItem == null) { // don't mess-up pos via loadMoreItemsIfNeeded
-                    setItem(null);
-                    updateCounter(mAdapter.getTotalItems() > 0 ? 1 : 0);
-                }
+                updateCounter();
+                binding.loading.setShown(false);
+                binding.statusText.setText(mAdapter.getItemsLoaded() == 0 ? getString(R.string.lbl_no_items) : null);
                 mLetterButton.setVisibility(ItemSortBy.SORT_NAME.equals(mAdapter.getSortBy()) ? View.VISIBLE : View.GONE);
                 if (mAdapter.getItemsLoaded() == 0) {
                     binding.toolBar.requestFocus();
                     mGridView.setFocusable(false);
-                    mHandler.postDelayed(() -> {
-                        if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED))
-                            return;
-
-                        binding.title.setText(mFolder.getName());
-                    }, 500);
                 } else if (mGridView != null) {
                     mGridView.setFocusable(true);
                     mGridView.requestFocus();
@@ -767,7 +711,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             @Override
             public void onClick(View v) {
                 //Create sort menu
-                PopupMenu sortMenu = new PopupMenu(getActivity(), binding.toolBar, Gravity.END);
+                BettsMenu sortMenu = new BettsMenu(getActivity(), binding.toolBar, Gravity.END);
                 for (Map.Entry<Integer, SortOption> entry : sortOptions.entrySet()) {
                     MenuItem item = sortMenu.getMenu().add(0, entry.getKey(), entry.getKey(), entry.getValue().name);
                     item.setChecked(entry.getValue().value.equals(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
@@ -926,7 +870,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 binding.toolBar.requestFocus();
                 mAdapter.remove(mCurrentItem);
                 mAdapter.setTotalItems(mAdapter.getTotalItems() - 1);
-                updateCounter(mAdapter.indexOf(mCurrentItem));
+                updateCounter();
             }
             return null;
         });
@@ -942,32 +886,14 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
     }
 
-    private final Runnable mDelayedSetItem = new Runnable() {
-        @Override
-        public void run() {
-            if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
-
-            backgroundService.getValue().setBackground(mCurrentItem.getBaseItem());
-            setItem(mCurrentItem);
-        }
-    };
-
     private final class ItemViewSelectedListener implements OnItemViewSelectedListener {
         @Override
         public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
-            mHandler.removeCallbacks(mDelayedSetItem);
             if (!(item instanceof BaseRowItem)) {
                 mCurrentItem = null;
-                binding.title.setText(mainTitle);
-                //fill in default background
-                backgroundService.getValue().clearBackgrounds();
             } else {
                 mCurrentItem = (BaseRowItem) item;
-                binding.title.setText(mCurrentItem.getName(requireContext()));
-                binding.infoRow.removeAllViews();
-                mHandler.postDelayed(mDelayedSetItem, VIEW_SELECT_UPDATE_DELAY);
-
                 if (!determiningPosterSize)
                     mAdapter.loadMoreItemsIfNeeded(mAdapter.indexOf(mCurrentItem));
             }

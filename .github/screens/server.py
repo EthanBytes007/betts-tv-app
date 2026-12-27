@@ -16,6 +16,13 @@ plot = "A made-up story for testing. Two friends follow a strange light over the
 for i, (t, a, b) in enumerate([("Paper Moons", "#274b8f", "#e08a5b"), ("The Long Harbor", "#0f5257", "#f2c14e"), ("Copper Sky", "#5a1a3c", "#f08a4b")]):
     d = f"{M}/movies/{t} (202{i+4})"; os.makedirs(d); clip(f"{d}/{t} (202{i+4}).mp4"); art(d, t, a, b, logo=i != 1)
     open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa><genre>Adventure</genre><genre>Mystery</genre><director>Dana Reyes</director>" + "".join(f"<actor><name>{n}</name><role>{r}</role></actor>" for n, r in (("Alex Kim", "Sam"), ("Jo Marsh", "Riley"), ("Lee Ortiz", "The Captain"))) + "</movie>")
+import shutil
+for i, t in enumerate(["Amber Coast", "Blue Lantern", "Deep Water", "Glass Orchard", "Iron Tide", "North Road", "Quiet Engines", "River of Salt", "Silver Pines"]):
+    d = f"{M}/movies/{t} ({2010+i})"; os.makedirs(d); shutil.copy(f"{M}/movies/Paper Moons (2024)/Paper Moons (2024).mp4", f"{d}/{t} ({2010+i}).mp4")
+    art(d, t, *[("#31456b", "#c98f5a"), ("#123a4a", "#8fd0c8"), ("#4b1d2f", "#e2a36b")][i % 3], logo=False)
+    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>{2010+i}</year><mpaa>PG</mpaa></movie>")
+for d in os.listdir(f"{M}/movies"):
+    for lang in ("en", "es"): open(f"{M}/movies/{d}/{d}.{lang}.srt", "w").write("1\n00:00:01,000 --> 00:00:50,000\nA made-up subtitle line\n")
 d = f"{M}/shows/Night Ferry (2025)"; os.makedirs(d + "/Season 01"); art(d, "Night Ferry", "#1b2a6b", "#7bd3c0")
 open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{plot}</plot><year>2025</year></tvshow>")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
@@ -36,7 +43,7 @@ for n, folder, kind in (("Documentaries", "movies", "movies"), ("Kids Shows", "s
     call("POST", f"/Library/VirtualFolders?name={urllib.parse.quote(n)}&collectionType={kind}&refreshLibrary=true", {"LibraryOptions": {"EnableInternetProviders": False, "TypeOptions": [], "PathInfos": [{"Path": f"/media/{folder}"}]}}, k)
 for _ in range(60):
     n = call("GET", "/Items/Counts", token=k)
-    if n["MovieCount"] == 3 and n["EpisodeCount"] == 3: break
+    if n["MovieCount"] == 12 and n["EpisodeCount"] == 3: break
     time.sleep(3)
 call("POST", "/System/Configuration/branding", {"LoginDisclaimer": "", "SplashscreenEnabled": False, "CustomCss": ":root { --tv-accent: #c9f7d0; --tv-on-accent: #06200c; --tv-lamp: #5fe08a; }"}, k)
 call("POST", "/Users/New", {"Name": "guest", "Password": "guest1234"}, k)

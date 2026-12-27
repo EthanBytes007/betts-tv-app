@@ -15,7 +15,6 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.PopupMenu;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -33,6 +32,7 @@ import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.lifecycle.Lifecycle;
 
+import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.constant.CustomMessage;
@@ -1089,7 +1089,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         List<MediaSourceInfo> mediaSources = mDetailsOverviewRow.getItem().getMediaSources();
         if (mediaSources == null || mediaSources.size() <= 1) return;
 
-        PopupMenu menu = new PopupMenu(requireContext(), v, Gravity.END);
+        BettsMenu menu = new BettsMenu(requireContext(), v, Gravity.END);
 
         for (int i = 0; i < mediaSources.size(); i++) {
             menu.getMenu().add(Menu.NONE, i, Menu.NONE, mediaSources.get(i).getName());

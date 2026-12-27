@@ -16,11 +16,21 @@ key $RIGHT; sleep 1; shot profiles; key $OK; sleep 4; shot signin
 adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
 key $RIGHT $RIGHT; sleep 2; shot next-title
 key $DOWN; sleep 3; shot rows
+key $OK; sleep 1; shot library-opening; sleep 7; shot library
+key $RIGHT $RIGHT $DOWN; sleep 2; shot library-second-row
+key $UP $UP; sleep 1; shot library-toolbar
+key $LEFT $LEFT $LEFT $LEFT $LEFT $LEFT $OK; sleep 2; shot library-menu
+key $BACK $BACK; sleep 5; shot rows-again
 key $DOWN $DOWN; sleep 3; shot lower-rows
 key $UP $UP $UP; sleep 3; shot back-to-banner
 key $UP; sleep 1; shot toolbar
 key $DOWN; sleep 1; key $LEFT; sleep 2; shot banner-again
 key $OK; sleep 9; shot playing
+key $DOWN; sleep 2; shot player-controls
+key $DOWN; sleep 1; shot player-play-button
+key $RIGHT $RIGHT $RIGHT; sleep 1; shot player-right-buttons; key $OK; sleep 2; shot player-menu
+key $BACK; sleep 1; key $UP $RIGHT; sleep 2; shot player-seeking; key $BACK; sleep 1
+if adb shell dumpsys window | grep -q tv.betts.app; then key $BACK; sleep 1; fi
 key $BACK; sleep 5; shot returned
 key $RIGHT $OK; sleep 5; shot details
 key $RIGHT; sleep 1; shot details-round-button

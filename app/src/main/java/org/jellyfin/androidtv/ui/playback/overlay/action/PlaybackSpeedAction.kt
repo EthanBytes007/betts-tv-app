@@ -3,7 +3,7 @@ package org.jellyfin.androidtv.ui.playback.overlay.action
 import android.content.Context
 import android.view.Gravity
 import android.view.View
-import android.widget.PopupMenu
+import org.jellyfin.androidtv.betts.BettsMenu
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.playback.PlaybackController
 import org.jellyfin.androidtv.ui.playback.VideoSpeedController
@@ -18,7 +18,7 @@ class PlaybackSpeedAction(
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
 	private val speedController = VideoSpeedController(playbackController)
 	private val speeds = VideoSpeedController.SpeedSteps.entries.toTypedArray()
-	private var popup: PopupMenu? = null
+	private var popup: BettsMenu? = null
 
 	init {
 		initializeWithIcon(R.drawable.ic_playback_speed)
@@ -51,7 +51,7 @@ class PlaybackSpeedAction(
 		context: Context,
 		view: View,
 		speedController: VideoSpeedController
-	) = PopupMenu(context, view, Gravity.END).apply {
+	) = BettsMenu(context, view, Gravity.END).apply {
 		speeds.forEachIndexed { i, selected ->
 			// Since this is purely numeric data, coerce to en_us to keep the linter happy
 			menu.add(0, i, i, String.format(Locale.US, "%.2fx", selected.speed))

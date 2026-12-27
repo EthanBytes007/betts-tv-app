@@ -22,14 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.AbstractComposeView
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
@@ -48,21 +49,23 @@ fun SkipOverlayComposable(
 		AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
 			Row(
 				modifier = Modifier
-					.clip(RoundedCornerShape(6.dp))
-					.background(colorResource(R.color.popup_menu_background).copy(alpha = 0.6f))
-					.padding(10.dp),
+					.clip(RoundedCornerShape(12.dp))
+					.background(BettsLooks.colors.accent)
+					.padding(horizontal = 18.dp, vertical = 11.dp),
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				Icon(
 					imageVector = ImageVector.vectorResource(R.drawable.ic_control_select),
 					contentDescription = null,
+					tint = BettsLooks.colors.onAccent,
 				)
 
 				Text(
 					text = stringResource(R.string.segment_action_skip),
-					color = colorResource(R.color.button_default_normal_text),
-					fontSize = 18.sp,
+					color = BettsLooks.colors.onAccent,
+					fontWeight = FontWeight.W600,
+					fontSize = 17.sp,
 				)
 			}
 		}

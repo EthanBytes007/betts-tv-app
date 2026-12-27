@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sizes for Leanback's video controls. They replace its own values with these names. -->
+    <dimen name="lb_control_button_diameter">44dp</dimen>
+    <dimen name="lb_control_button_height">44dp</dimen>
+    <dimen name="lb_control_button_secondary_diameter">44dp</dimen>
+    <dimen name="lb_control_button_secondary_height">44dp</dimen>
+    <dimen name="lb_control_icon_width">26dp</dimen>
+    <dimen name="lb_control_icon_height">26dp</dimen>
+    <dimen name="lb_playback_controls_child_margin_default">22dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_bar_height">5dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_bar_height">7dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_radius">8dp</dimen>
+</resources>

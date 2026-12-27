@@ -3,7 +3,7 @@ package org.jellyfin.androidtv.ui.playback.overlay.action
 import android.content.Context
 import android.view.Gravity
 import android.view.View
-import android.widget.PopupMenu
+import org.jellyfin.androidtv.betts.BettsMenu
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.playback.PlaybackController
 import org.jellyfin.androidtv.ui.playback.overlay.CustomPlaybackTransportControlGlue
@@ -13,7 +13,7 @@ class SelectAudioAction(
 	context: Context,
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
-	private var popup: PopupMenu? = null
+	private var popup: BettsMenu? = null
 
 	init {
 		initializeWithIcon(R.drawable.ic_select_audio)
@@ -30,7 +30,7 @@ class SelectAudioAction(
 		val currentAudioIndex = playbackController.audioStreamIndex
 
 		dismissPopup()
-		popup = PopupMenu(context, view, Gravity.END).apply {
+		popup = BettsMenu(context, view, Gravity.END).apply {
 			with(menu) {
 				for (track in audioTracks) {
 					add(0, track.index, track.index, track.displayTitle).apply {

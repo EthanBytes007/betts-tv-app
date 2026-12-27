@@ -5,24 +5,22 @@ import static java.lang.Math.round;
 import android.content.Context;
 import android.os.Handler;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.leanback.media.PlaybackTransportControlGlue;
-import androidx.leanback.widget.AbstractDetailsDescriptionPresenter;
 import androidx.leanback.widget.Action;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.PlaybackControlsRow;
 import androidx.leanback.widget.PlaybackRowPresenter;
 import androidx.leanback.widget.PlaybackTransportRowPresenter;
-import androidx.leanback.widget.PlaybackTransportRowView;
+import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.RowPresenter;
 
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.betts.BettsLooks;
 import org.jellyfin.androidtv.preference.UserPreferences;
 import org.jellyfin.androidtv.preference.constant.ClockBehavior;
 import org.jellyfin.androidtv.ui.playback.PlaybackController;
@@ -79,9 +77,10 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
 
     private final Handler mHandler = new Handler();
     private Runnable mRefreshEndTime;
-    private Runnable mRefreshViewVisibility;
-
-    private LinearLayout mButtonRef;
+    private TextView mTitle = null;
+    private TextView mSubtitle = null;
+    private String mTitleText = null;
+    private String mSubtitleText = null;
 
     CustomPlaybackTransportControlGlue(Context context, VideoPlayerAdapter playerAdapter, PlaybackController playbackController) {
         super(context, playerAdapter);
@@ -94,20 +93,12 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             }
         };
 
-        mRefreshViewVisibility = () -> {
-            if (mButtonRef != null && mButtonRef.getVisibility() != mEndsText.getVisibility())
-                mEndsText.setVisibility(mButtonRef.getVisibility());
-            else
-                mHandler.postDelayed(mRefreshViewVisibility, 100);
-        };
-
         initActions(context);
     }
 
     @Override
     protected void onDetachedFromHost() {
         mHandler.removeCallbacks(mRefreshEndTime);
-        mHandler.removeCallbacks(mRefreshViewVisibility);
 
         closedCaptionsAction.removePopup();
         playbackSpeedAction.dismissPopup();
@@ -120,10 +111,23 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
 
     @Override
     protected PlaybackRowPresenter onCreateRowPresenter() {
-        final AbstractDetailsDescriptionPresenter detailsPresenter = new AbstractDetailsDescriptionPresenter() {
+        final Presenter detailsPresenter = new Presenter() {
             @Override
-            protected void onBindDescription(ViewHolder vh, Object item) {
+            public ViewHolder onCreateViewHolder(ViewGroup parent) {
+                View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.player_title, parent, false);
+                mTitle = view.findViewById(R.id.player_title);
+                mSubtitle = view.findViewById(R.id.player_subtitle);
+                showTitles();
+                return new ViewHolder(view);
+            }
 
+            @Override
+            public void onBindViewHolder(ViewHolder viewHolder, Object item) {
+                showTitles();
+            }
+
+            @Override
+            public void onUnbindViewHolder(ViewHolder viewHolder) {
             }
         };
         PlaybackTransportRowPresenter rowPresenter = new PlaybackTransportRowPresenter() {
@@ -134,31 +138,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                 ClockBehavior showClock = KoinJavaComponent.<UserPreferences>get(UserPreferences.class).get(UserPreferences.Companion.getClockBehavior());
 
                 if (showClock == ClockBehavior.ALWAYS || showClock == ClockBehavior.IN_VIDEO) {
-                    Context context = parent.getContext();
-                    mEndsText = new TextView(context);
-                    mEndsText.setTextAppearance(context, androidx.leanback.R.style.Widget_Leanback_PlaybackControlsTimeStyle);
+                    mEndsText = vh.view.findViewById(R.id.ends_at);
                     setEndTime();
-
-                    LinearLayout view = (LinearLayout) vh.view;
-
-                    PlaybackTransportRowView bar = (PlaybackTransportRowView) view.getChildAt(1);
-                    FrameLayout v = (FrameLayout) bar.getChildAt(0);
-                    mButtonRef = (LinearLayout) v.getChildAt(0);
-
-                    bar.removeViewAt(0);
-                    RelativeLayout rl = new RelativeLayout(context);
-                    RelativeLayout.LayoutParams rlp = new RelativeLayout.LayoutParams(
-                            RelativeLayout.LayoutParams.WRAP_CONTENT,
-                            RelativeLayout.LayoutParams.WRAP_CONTENT);
-                    rl.addView(v);
-
-                    RelativeLayout.LayoutParams rlp2 = new RelativeLayout.LayoutParams(
-                            RelativeLayout.LayoutParams.WRAP_CONTENT,
-                            RelativeLayout.LayoutParams.WRAP_CONTENT);
-                    rlp2.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-                    rlp2.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-                    rl.addView(mEndsText, rlp2);
-                    bar.addView(rl, 0, rlp);
                 }
 
                 return vh;
@@ -183,6 +164,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             }
         };
         rowPresenter.setDescriptionPresenter(detailsPresenter);
+        rowPresenter.setProgressColor(BettsLooks.INSTANCE.getProgressColor());
+        rowPresenter.setSecondaryProgressColor(0x73FFFFFF);
         return rowPresenter;
     }
 
@@ -234,30 +217,31 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         if (secondaryActionsAdapter.size() > 0)
             secondaryActionsAdapter.clear();
 
-        // Primary Items
-        primaryActionsAdapter.add(playPauseAction);
         VideoPlayerAdapter playerAdapter = getPlayerAdapter();
+
+        // On the left: moving through the video, in the order of the website's player
+        if (playerAdapter.hasPreviousItem()) {
+            primaryActionsAdapter.add(skipPreviousAction);
+        }
 
         if (playerAdapter.canSeek()) {
             primaryActionsAdapter.add(rewindAction);
+        }
+
+        primaryActionsAdapter.add(playPauseAction);
+
+        if (playerAdapter.canSeek()) {
             primaryActionsAdapter.add(fastForwardAction);
         }
 
-        if (playerAdapter.hasSubs()) {
-            primaryActionsAdapter.add(closedCaptionsAction);
+        if (playerAdapter.hasNextItem()) {
+            primaryActionsAdapter.add(skipNextAction);
         }
 
-        if (playerAdapter.hasMultiAudio()) {
-            primaryActionsAdapter.add(selectAudioAction);
-        }
-
+        // On the right: everything else
         if (playerAdapter.isLiveTv()) {
-            primaryActionsAdapter.add(channelBarChannelAction);
-            primaryActionsAdapter.add(guideAction);
-        }
-
-        // Secondary Items
-        if (playerAdapter.isLiveTv()) {
+            secondaryActionsAdapter.add(channelBarChannelAction);
+            secondaryActionsAdapter.add(guideAction);
             secondaryActionsAdapter.add(previousLiveTvChannelAction);
             if (playerAdapter.canRecordLiveTv()) {
                 secondaryActionsAdapter.add(recordAction);
@@ -265,16 +249,16 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             }
         }
 
-        if (playerAdapter.hasPreviousItem()) {
-            secondaryActionsAdapter.add(skipPreviousAction);
-        }
-
-        if (playerAdapter.hasNextItem()) {
-            secondaryActionsAdapter.add(skipNextAction);
-        }
-
         if (playerAdapter.hasChapters()) {
             secondaryActionsAdapter.add(chapterAction);
+        }
+
+        if (playerAdapter.hasSubs()) {
+            secondaryActionsAdapter.add(closedCaptionsAction);
+        }
+
+        if (playerAdapter.hasMultiAudio()) {
+            secondaryActionsAdapter.add(selectAudioAction);
         }
 
         if (!playerAdapter.isLiveTv()) {
@@ -364,11 +348,17 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
 
     }
 
-    public void setInjectedViewsVisibility() {
-        if (mButtonRef != null && mButtonRef.getVisibility() != mEndsText.getVisibility())
-            mEndsText.setVisibility(mButtonRef.getVisibility());
-        mHandler.removeCallbacks(mRefreshViewVisibility);
-        mHandler.postDelayed(mRefreshViewVisibility, 100);
+    public void setTitles(String title, String subtitle) {
+        mTitleText = title;
+        mSubtitleText = subtitle;
+        showTitles();
+    }
+
+    private void showTitles() {
+        if (mTitle == null || mSubtitle == null) return;
+        mTitle.setText(mTitleText);
+        mSubtitle.setText(mSubtitleText);
+        mSubtitle.setVisibility(mSubtitleText == null || mSubtitleText.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -417,6 +407,13 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         if (focused == null) return false;
 
         View next = focused.focusSearch(direction);
+        // Coming down from the progress bar, start at play
+        if (direction == View.FOCUS_DOWN && focused.getId() == androidx.leanback.R.id.playback_progress) {
+            ViewGroup buttons = root.findViewById(androidx.leanback.R.id.controls_dock);
+            ViewGroup bar = buttons == null ? null : buttons.findViewById(androidx.leanback.R.id.control_bar);
+            View play = bar == null ? null : bar.getChildAt(primaryActionsAdapter.indexOf(playPauseAction));
+            if (play != null && play.requestFocus()) return true;
+        }
         if (next != null && next != focused) next.requestFocus(direction);
 
         return true;

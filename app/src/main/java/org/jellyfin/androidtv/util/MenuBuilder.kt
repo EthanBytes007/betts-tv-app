@@ -6,8 +6,8 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.SubMenu
 import android.view.View
-import android.widget.PopupMenu
 import androidx.annotation.GravityInt
+import org.jellyfin.androidtv.betts.BettsMenu
 
 class MenuBuilder(
 	private val menu: Menu
@@ -32,11 +32,11 @@ fun popupMenu(
 	anchor: View,
 	@GravityInt gravity: Int = Gravity.NO_GRAVITY,
 	init: MenuBuilder.() -> Unit
-): PopupMenu = PopupMenu(context, anchor, gravity).apply {
+): BettsMenu = BettsMenu(context, anchor, gravity).apply {
 	MenuBuilder(menu).init()
 }
 
-fun PopupMenu.showIfNotEmpty() = if (menu.hasVisibleItems()) {
+fun BettsMenu.showIfNotEmpty() = if (menu.hasVisibleItems()) {
 	show()
 	true
 } else false
