@@ -11,7 +11,7 @@ key $DOWN $RIGHT $OK; sleep 6; shot library; key $OK; hears "show page" 7; shot 
 key $DOWN; sleep 1; key $OK; hears "one page further" 6; shot further
 key $BACK; hears "back on the show page" 4; shot show-again
 key $OK; sleep 5; key $OK; hears "watching an episode (its own sound is 1)" 9; shot watching; key $BACK; key $BACK; hears "after watching" 6; shot after-watching
-key $BACK; hears "back on the show after watching" 4; key $BACK; hears "library" 4; shot library-again; key $OK; hears "opened again" 7; shot opened-again; key 3; hears "TV home button" 4
+key $BACK; hears "library" 4; shot library-again; key $OK; hears "opened again" 7; shot opened-again; key 3; hears "TV home button" 4
 start; key $UP; key $RIGHT $RIGHT $OK; sleep 3; key $DOWN $DOWN $DOWN $DOWN $OK; sleep 3; key $DOWN $DOWN $DOWN $DOWN $DOWN; sleep 1; shot setting; key $OK; sleep 1; shot setting-off; key $BACK; sleep 1; key $BACK; sleep 2
 key $DOWN; key $DOWN; key $RIGHT $OK; sleep 6; key $OK; hears "turned off" 7; shot show-turned-off
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
