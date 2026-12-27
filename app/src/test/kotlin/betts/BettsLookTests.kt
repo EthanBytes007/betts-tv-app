@@ -20,7 +20,7 @@ class BettsLookTests : FunSpec({
 		"seasons.json" to """{"seasons":[{"id":"halloween","on":true,"from":[10,1],"to":[10,31],"greeting":"Boo"},{"id":"web-only","on":true,"from":[7,4],"to":[7,4]}]}""",
 		"settings.json" to """{"name":"Betts.TV","banner":{"titles":5,"seconds":12}}""",
 		"tv/everyday/look.json" to """{"colors":{"accent":"#fff8ec"}}""",
-		"seasons/halloween/tv/look.json" to """{"colors":{"bg":"#120a1c"},"logo":"logo.webp","signin":[
+		"seasons/halloween/tv/look.json" to """{"name":"Spooky season","colors":{"bg":"#120a1c"},"logo":"logo.webp","signin":[
 			{"type":"gradient","stops":[[0,"#000"],[1,"#331144"]]},
 			{"type":"fall","src":"leaf.webp","count":20,"spin":true,"speed":[30,60]},
 			{"type":"hologram","power":9000}]}""",
@@ -39,6 +39,8 @@ class BettsLookTests : FunSpec({
 		look.signIn shouldHaveSize 2
 		// One without a TV look is left out
 		catalog.seasons shouldHaveSize 1
+		catalog.seasons.single().name shouldBe "Spooky season"
+		catalog.everyday.name shouldBe "Everyday"
 		catalog.settings.bannerTitles shouldBe 5
 	}
 

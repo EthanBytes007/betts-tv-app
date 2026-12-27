@@ -74,7 +74,7 @@ class MainActivity : FragmentActivity() {
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.STARTED) {
 				while (true) {
-					BettsLooks.refresh(applicationContext, api)
+					BettsLooks.refresh(api)
 					updater.check()
 					delay(1.hours)
 				}

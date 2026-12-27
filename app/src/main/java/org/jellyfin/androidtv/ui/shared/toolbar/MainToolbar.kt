@@ -25,6 +25,7 @@ import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.betts.BettsLogo
+import org.jellyfin.androidtv.betts.BettsLookButton
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.ui.NowPlayingComposable
@@ -69,6 +70,7 @@ fun MainToolbar(
 
 	MainToolbar(
 		userImage = userImage,
+		canPickLook = currentUser?.policy?.isAdministrator == true,
 		activeButton = activeButton,
 	)
 }
@@ -76,6 +78,7 @@ fun MainToolbar(
 @Composable
 private fun MainToolbar(
 	userImage: String? = null,
+	canPickLook: Boolean = false,
 	activeButton: MainToolbarActiveButton,
 ) {
 	val focusRequester = remember { FocusRequester() }
@@ -163,6 +166,8 @@ private fun MainToolbar(
 		},
 		end = {
 			ToolbarButtons {
+				if (canPickLook) BettsLookButton()
+
 				IconButton(
 					onClick = { settingsViewModel.show() },
 				) {

@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.betts
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.LruCache
@@ -13,8 +14,11 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,7 +37,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Keeps the looks up to date. They come from the betts-tv-theme repository on GitHub. The last good
@@ -43,6 +49,8 @@ object BettsLooks {
 	private const val STORE = "betts_look"
 	private const val KEY_COLORS = "colors"
 	private const val KEY_VERSION = "version"
+	private const val KEY_PICKED = "picked"
+	private const val DATE_CHECK_MS = 60_000L
 	private const val PICTURE_BYTES = 12 * 1024 * 1024
 	private const val KEEP_BYTES = 3 * 1024 * 1024
 	private const val CHECK_AGAIN_MS = 300_000L
@@ -67,8 +75,19 @@ object BettsLooks {
 	}
 	private var checkedAt = 0L
 
-	/** Set from the sign-in screen to look at another look. Null follows the calendar. */
-	val preview = MutableStateFlow<String?>(null)
+	/** The look picked by hand, or null to follow the calendar. */
+	var picked by mutableStateOf<String?>(null)
+		private set
+
+	private var today by mutableStateOf(LocalDate.now())
+	private lateinit var store: SharedPreferences
+	private val clock = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+	/** Every look there is, in the order of the list on GitHub with the everyday one first. */
+	val all: List<BettsLook> get() = catalog?.let { listOf(it.everyday) + it.seasons }.orEmpty()
+
+	/** The look the calendar would choose. */
+	val scheduled: BettsLook? get() = catalog?.on(today)
 
 	val settings get() = catalog?.settings ?: BettsSettings()
 	/** For the screens written in Java. */
@@ -76,26 +95,46 @@ object BettsLooks {
 
 	val colors get() = if (catalog == null) BettsPalette.PLAIN else now().colors
 
-	fun now(): BettsLook = look(preview.value, LocalDate.now())
-
-	fun look(previewId: String?, date: LocalDate): BettsLook {
+	private val current by derivedStateOf {
 		val catalog = requireNotNull(catalog) { "The looks haven't been read yet" }
-		val look = catalog.all.firstOrNull { it.id == previewId } ?: catalog.on(date)
-		return if (look.dates == null) everyday ?: look else look
+		val look = catalog.all.firstOrNull { it.id == picked } ?: catalog.on(today)
+		if (look.dates == null) everyday ?: look else look
 	}
 
+	/** The look on show. Screens that read it are drawn again when it changes. */
+	fun now(): BettsLook = current
+
+	/** Changes the look on this TV until someone changes it back. Null follows the calendar again. */
+	fun pick(id: String?) {
+		picked = id
+		store.edit { putString(KEY_PICKED, id) }
+	}
+
+	/** Steps through the looks from the sign-in screen. Forgotten when the app closes. */
 	fun showNextPreview() {
 		val all = catalog?.all ?: return
-		val current = all.indexOfFirst { it.id == preview.value }
-		preview.value = all.getOrNull(current + 1)?.id
+		val current = all.indexOfFirst { it.id == picked }
+		picked = all.getOrNull(current + 1)?.id
+	}
+
+	/** Moves on to the next look at midnight. Looks now and then too, in case the clock was set. */
+	private fun followCalendar() {
+		clock.launch {
+			while (true) {
+				today = LocalDate.now()
+				val left = Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay()).toMillis()
+				delay((left + 50L).coerceIn(50L, DATE_CHECK_MS))
+			}
+		}
 	}
 
 	/** Reads the newest copy that is on the TV. Call before anything is drawn. */
 	fun restore(context: Context) {
 		root = File(context.filesDir, "looks")
 		bundled = AssetFiles(context)
-		val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+		store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 		serverColors = cssColors(store.getString(KEY_COLORS, null).orEmpty())
+		picked = store.getString(KEY_PICKED, null)
 
 		val version = store.getString(KEY_VERSION, null)
 		val saved = version?.let { FolderFiles(File(root, it), it) }
@@ -112,6 +151,8 @@ object BettsLooks {
 		}
 		files = if (saved != null && savedCatalog != null) saved else bundled
 		catalog = savedCatalog ?: BettsCatalog.read(bundled)
+
+		followCalendar()
 
 		// Older copies aren't needed any more
 		root.listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
@@ -142,14 +183,13 @@ object BettsLooks {
 		picture(look, name) ?: catalog?.all?.firstOrNull { it.dates == null }?.let { picture(it, name) }
 
 	/** Looks for changes on the server and on GitHub. Anything that goes wrong leaves the current look alone. */
-	suspend fun refresh(context: Context, api: ApiClient) = withContext(Dispatchers.IO) {
+	suspend fun refresh(api: ApiClient) = withContext(Dispatchers.IO) {
 		refreshing.withLock {
 			// Going in and out of the app shouldn't ask every time. GitHub limits how often a home may.
 			val now = SystemClock.elapsedRealtime()
 			if (checkedAt != 0L && now - checkedAt < CHECK_AGAIN_MS) return@withLock
 			checkedAt = now
 
-			val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 			try {
 				val colors = cssColors(api.brandingApi.getBrandingOptions().content.customCss.orEmpty())
 				// Kept as the short list of settings instead of the whole theme

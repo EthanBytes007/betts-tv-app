@@ -84,6 +84,8 @@ data class BettsSlide(val label: String?, val title: String, val button: String)
 
 data class BettsLook(
 	val id: String,
+	/** What the theme picker calls it. */
+	val name: String,
 	/** Folder its pictures are in. */
 	val folder: String,
 	/** Version of the files it was read from. */
@@ -177,6 +179,7 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 
 	return BettsLook(
 		id = id,
+		name = json.text("name") ?: id.replace('-', ' ').replace('_', ' ').replaceFirstChar { it.uppercase() },
 		folder = folder,
 		version = files.version,
 		dates = season?.let { BettsDates(readDay(it.getValue("from")), readDay(it.getValue("to"))) },

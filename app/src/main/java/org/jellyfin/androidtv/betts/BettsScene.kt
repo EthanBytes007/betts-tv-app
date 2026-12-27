@@ -14,7 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
@@ -41,8 +41,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.base.Text
-import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -59,22 +57,11 @@ private const val STAGE_WIDTH = 1920f
 private const val STAGE_HEIGHT = 1080f
 private val STAGE = Size(STAGE_WIDTH, STAGE_HEIGHT)
 private const val TURN = 2f * PI.toFloat()
-private const val DATE_CHECK_MS = 60_000L
 
-/** The look on show: the one being previewed, or else today's. */
+/** The look on show: the one picked by hand, or else today's. */
 @Composable
-fun rememberBettsLook(): BettsLook {
-	val preview by BettsLooks.preview.collectAsState()
-	val today by produceState(LocalDate.now()) {
-		while (true) {
-			// Sleeps until the day changes, but looks now and then in case the clock was set
-			val left = Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay()).toMillis()
-			delay((left + 50L).coerceIn(50L, DATE_CHECK_MS))
-			value = LocalDate.now()
-		}
-	}
-	return BettsLooks.look(preview, today)
-}
+@ReadOnlyComposable
+fun rememberBettsLook(): BettsLook = BettsLooks.now()
 
 @Composable
 internal fun rememberNow(): State<LocalDateTime> = produceState(LocalDateTime.now()) {
