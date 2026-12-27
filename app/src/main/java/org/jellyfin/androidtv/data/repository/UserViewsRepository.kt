@@ -1,13 +1,17 @@
 package org.jellyfin.androidtv.data.repository
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.retry
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.CollectionType
+import kotlin.time.Duration.Companion.milliseconds
 
 interface UserViewsRepository {
 	val views: Flow<Collection<BaseItemDto>>
@@ -25,6 +29,9 @@ class UserViewsRepositoryImpl(
 		val filteredViews = views.items
 			.filter { isSupported(it.collectionType) }
 		emit(filteredViews)
+	}.retry(RETRIES) { err ->
+		// A server can turn down a request for a moment, such as right after signing in
+		(err is ApiClientException).also { again -> if (again) delay(RETRY_DELAY) }
 	}.flowOn(Dispatchers.IO)
 
 	override fun isSupported(collectionType: CollectionType?) = collectionType !in unsupportedCollectionTypes
@@ -32,6 +39,9 @@ class UserViewsRepositoryImpl(
 	override fun allowGridView(collectionType: CollectionType?) = collectionType !in disallowGridViewCollectionTypes
 
 	private companion object {
+		private const val RETRIES = 3L
+		private val RETRY_DELAY = 700.milliseconds
+
 		private val unsupportedCollectionTypes = arrayOf(
 			CollectionType.BOOKS,
 			CollectionType.FOLDERS
