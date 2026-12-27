@@ -11,10 +11,9 @@ shot start
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18; shot signed-in
 settings() { key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 3; }
-settings 6; key $DOWN $DOWN; key $OK; sleep 12; shot beta-on; key $BACK; sleep 2; key $BACK; sleep 3
+settings 6; key $DOWN $DOWN; key $OK; sleep 12; shot beta-on; key $BACK; sleep 2; key $BACK; sleep 2; key $BACK; sleep 3; shot closed
 settings 2; key $DOWN $OK; sleep 3; shot theatre-picked; key $BACK; sleep 2; key $BACK; sleep 3; shot home
 key $DOWN $DOWN; sleep 3; key $OK; sleep 6; shot library; key $BACK; sleep 5
-key $DOWN $UP $UP; sleep 1; key $UP; sleep 1; key $RIGHT $OK; sleep 5; shot search
 adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 18; shot after-restart
 key $UP $LEFT $OK; sleep 9; shot signin
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
