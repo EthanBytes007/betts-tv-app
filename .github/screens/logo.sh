@@ -1,7 +1,7 @@
 #!/bin/bash
 # Turns on beta updates for the beta looks from GitHub, then shows the everyday look's logos.
 . .github/screens/lib.sh
-A=tv.betts.app
+A=tv.betts.app; adb install -g out/betts-tv.apk
 # Google's own home screen likes to open windows over the app right after the TV starts
 for try in 1 2 3 4; do
   adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20
