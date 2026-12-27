@@ -138,12 +138,12 @@ class BettsMenu @JvmOverloads constructor(
 			minimumHeight = dp(46)
 			setPaddingRelative(dp(20), dp(5), dp(24), dp(5))
 			addView(words().apply { visibility = if (withChecks) View.VISIBLE else View.GONE }, LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.WRAP_CONTENT))
-			addView(words(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+			addView(words(), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		}
 
 		private fun words() = TextView(context).apply {
 			textSize = 15f
-			maxLines = 1
+			isSingleLine = true
 			setTextColor(colors)
 			isDuplicateParentStateEnabled = true
 		}
