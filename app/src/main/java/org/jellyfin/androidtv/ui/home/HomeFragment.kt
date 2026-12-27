@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.AndroidFragment
@@ -89,6 +90,9 @@ class HomeFragment : Fragment() {
 		val rowsFocusRequester = remember { FocusRequester() }
 		val bannerFocusRequester = remember { FocusRequester() }
 		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
+		val focusManager = LocalFocusManager.current
+		var bannerFocused by remember { mutableStateOf(false) }
+		var toolbarFocused by remember { mutableStateOf(false) }
 
 		val look = rememberBettsLook()
 		val screensaver by koinInject<InteractionTrackerViewModel>().visible.collectAsState()
@@ -98,12 +102,23 @@ class HomeFragment : Fragment() {
 		val showBanner = hasBanner && bannerOpen
 		val bannerShare by animateFloatAsState(if (showBanner) 1f else 0f, tween(BANNER_MOVE_MS), label = "BannerShare")
 
-		LaunchedEffect(showBanner, rowsSupportFragment) {
-			// The rows ask for the focus whenever they finish loading, so they can't have it until it's their turn
-			(rowsSupportFragment?.view as? ViewGroup)?.descendantFocusability =
-				if (showBanner) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
+		LaunchedEffect(showBanner) {
 			if (showBanner) bannerFocusRequester.requestFocus()
 			else rowsFocusRequester.requestFocus()
+		}
+
+		// The rows take the focus whenever they finish loading, and on a slow start it can get lost on the way
+		// back. While the banner is open it belongs to the banner or the toolbar, so see to it that one has it.
+		LaunchedEffect(showBanner) {
+			while (showBanner) {
+				delay(FOCUS_CHECK_MS)
+				val page = view ?: continue
+				if (!page.hasWindowFocus()) continue
+				val rowsHaveFocus = rowsSupportFragment?.view?.hasFocus() == true
+				if (page.hasFocus() && !rowsHaveFocus && (bannerFocused || toolbarFocused)) continue
+				focusManager.clearFocus(force = true)
+				bannerFocusRequester.requestFocus()
+			}
 		}
 
 		// Back returns to the banner first, then leaves the app as usual
@@ -121,6 +136,7 @@ class HomeFragment : Fragment() {
 			Column {
 				Box(
 					modifier = Modifier
+						.onFocusChanged { toolbarFocused = it.hasFocus }
 						.focusProperties {
 							onExit = {
 								if (requestedFocusDirection == FocusDirection.Down && showBanner) bannerFocusRequester.requestFocus()
@@ -144,7 +160,9 @@ class HomeFragment : Fragment() {
 							},
 							onDetails = { id -> navigationRepository.navigate(Destinations.itemDetails(id)) },
 							onDown = { bannerOpen = false },
-							modifier = Modifier.graphicsLayer { alpha = bannerShare },
+							modifier = Modifier
+								.graphicsLayer { alpha = bannerShare }
+								.onFocusChanged { bannerFocused = it.hasFocus },
 						)
 					}
 
@@ -182,7 +200,6 @@ class HomeFragment : Fragment() {
 						maxLifecycle = Lifecycle.State.RESUMED,
 						onUpdate = { fragment ->
 							rowsSupportFragment = fragment
-							if (showBanner) (fragment.view as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 						}
 					)
 				}
@@ -228,6 +245,7 @@ class HomeFragment : Fragment() {
 	private companion object {
 		const val BANNER_MOVE_MS = 350
 		const val BANNER_CHECK_MS = 30_000L
+		const val FOCUS_CHECK_MS = 250L
 		const val MINUTE_MS = 60_000L
 	}
 }
