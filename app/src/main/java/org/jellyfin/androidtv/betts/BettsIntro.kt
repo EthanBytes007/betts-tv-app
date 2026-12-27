@@ -95,6 +95,9 @@ class BettsIntroSound(context: Context, private val art: BettsIntroArt, read: (S
 		}
 	}
 
+	/** How many sounds Android really started. */
+	val played get() = streams.count { it != 0 }
+
 	/** Whether the first sound can start right away. Also true when there is none. */
 	@get:Synchronized
 	val isReady get() = ids[art.startSound]?.let { it in ready } ?: true

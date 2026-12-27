@@ -180,7 +180,7 @@ class BettsIntroView(
 			if (!show(holder) { drawing.draw(it, t, flight, fade, target, skipped) } || fade >= 1f) break
 		}
 		val seconds = (System.nanoTime() - start) / NANOS
-		Timber.i("Startup animation: $frames frames in $seconds s, slowest $slowest s, skipped $skipped")
+		Timber.i("Startup animation: $frames frames in $seconds s, slowest $slowest s, skipped $skipped, sounds ${sound.played}")
 	}
 
 	companion object {
@@ -232,6 +232,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 	private val back = Path()
 
 	private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
+	private val plain = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
 	private val screen = RectF(0f, 0f, width, height)
 	private val haloBox = RectF(BX - 330f, BY - 330f, BX + 330f, BY + 330f)
 
@@ -287,15 +288,20 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 	 * @param fade how far it has gone after landing
 	 */
 	fun draw(canvas: Canvas, t: Float, flight: Float, fade: Float, target: RectF?, quick: Boolean) {
-		canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
 		val away = ease(flight)
 
 		// What hides the screen underneath
 		val cover = 1f - if (quick) away else ease(((flight * .78f - .08f) / .70f).coerceIn(0f, 1f))
-		if (cover > 0f) {
-			canvas.drawColor(alpha(art.background, cover))
-			picture.alpha = (255 * cover * part(t, .18f, .8f)).toInt()
-			canvas.drawBitmap(warmth, null, screen, picture)
+		val warm = part(t, .18f, .8f)
+		if (cover >= 1f && warm >= 1f) {
+			// Nothing to see through, so the whole screen is filled only once
+			canvas.drawBitmap(warmth, null, screen, plain)
+		} else {
+			canvas.drawColor(alpha(art.background, cover), PorterDuff.Mode.SRC)
+			if (cover * warm > 0f) {
+				picture.alpha = (255 * cover * warm).toInt()
+				canvas.drawBitmap(warmth, null, screen, picture)
+			}
 		}
 
 		val visible = (if (target == null) 1f - away else 1f) * (1f - fade)
