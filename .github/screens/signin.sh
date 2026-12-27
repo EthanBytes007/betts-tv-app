@@ -18,6 +18,6 @@ for try in 1 2 3 4 5 6; do
   key $OK; sleep 3; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 10; key $RIGHT $OK; sleep 4
   adb shell input text "test1234"; sleep 1; adb shell input keyevent $ENTER $ENTER; sleep 14
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml
-  echo "STEP $try: $(grep -o 'text="[^"]*"' u.xml | tr '\n' ' ' | cut -c1-200)"; [ $try -le 2 ] && shot "try-$try"
+  echo "STEP $try: $(grep -o 'text="[^"][^"]*"' u.xml | tr '\n' ' ' | cut -c1-200)"; [ $try -le 2 ] && shot "try-$try"
 done
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
