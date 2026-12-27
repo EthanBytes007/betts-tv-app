@@ -3,7 +3,11 @@ package org.jellyfin.androidtv.ui.startup
 import android.Manifest
 import android.app.SearchManager
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
@@ -31,10 +35,13 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.betts.BettsIntro
+import org.jellyfin.androidtv.betts.BettsIntroView
 import org.jellyfin.androidtv.betts.BettsScene
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.databinding.ActivityStartupBinding
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -59,6 +66,7 @@ class StartupActivity : FragmentActivity() {
 		const val EXTRA_ITEM_ID = "ItemId"
 		const val EXTRA_ITEM_IS_USER_VIEW = "ItemIsUserView"
 		const val EXTRA_HIDE_SPLASH = "HideSplash"
+		private const val COVER_MS = 3_000L
 	}
 
 	private val startupViewModel: StartupViewModel by viewModel()
@@ -69,6 +77,12 @@ class StartupActivity : FragmentActivity() {
 	private val navigationRepository: NavigationRepository by inject()
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
+
+	private val userPreferences: UserPreferences by inject()
+	private var intro: BettsIntroView? = null
+
+	/** Black until it's known which screen the startup animation belongs to. */
+	private var cover: View? = null
 
 	private lateinit var binding: ActivityStartupBinding
 
@@ -96,7 +110,20 @@ class StartupActivity : FragmentActivity() {
 		binding.screensaver.isVisible = false
 		setContentView(binding.root)
 
-		if (!intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) showSplash()
+		val hideSplash = intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)
+		// Someone who asked for something in particular gets that right away
+		val direct = intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID)
+		if (savedInstanceState != null || hideSplash || direct) BettsIntro.skip()
+		if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
+			cover = View(this).apply {
+				setBackgroundColor(Color.BLACK)
+				addContentView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+				// A server that takes long to answer shows the usual logo instead
+				postDelayed(::uncover, COVER_MS)
+			}
+		}
+
+		if (!hideSplash) showSplash()
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
@@ -134,8 +161,23 @@ class StartupActivity : FragmentActivity() {
 				val server = startupViewModel.getLastServer()
 				if (server != null) showServer(server.id)
 				else showServerSelection()
+
+				if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) intro = BettsIntroView.show(this, home = false, ::uncover)
+				if (intro == null) uncover()
 			}
 		}.launchIn(lifecycleScope)
+
+	private fun uncover() {
+		(cover?.parent as? ViewGroup)?.removeView(cover)
+		cover = null
+	}
+
+	/** Any button skips the startup animation. */
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (cover == null && !BettsIntro.running) return super.dispatchKeyEvent(event)
+		if (event.action == KeyEvent.ACTION_DOWN) intro?.skip()
+		return true
+	}
 
 	private suspend fun openNextActivity() {
 		val itemId = when {

@@ -12,6 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toAndroidRectF
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -24,6 +28,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsIntro
 import org.jellyfin.androidtv.betts.BettsLogo
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -123,7 +128,15 @@ private fun MainToolbar(
 				}
 
 				if (activeButton == MainToolbarActiveButton.Home) {
-					BettsLogo(Modifier.padding(start = 8.dp, end = 4.dp).height(28.dp), home = true)
+					BettsLogo(
+						modifier = Modifier
+							.padding(start = 8.dp, end = 4.dp)
+							.height(28.dp)
+							.onGloballyPositioned { BettsIntro.target = it.boundsInWindow().toAndroidRectF() }
+							// The startup animation brings it here
+							.graphicsLayer { alpha = if (BettsIntro.logoInFlight) 0f else 1f },
+						home = true,
+					)
 				}
 
 				NowPlayingComposable(

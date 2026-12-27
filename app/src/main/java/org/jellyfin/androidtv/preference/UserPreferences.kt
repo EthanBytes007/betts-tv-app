@@ -87,6 +87,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var themeMusic = booleanPreference("betts_theme_music", true)
 
 		/**
+		 * Play the Betts.TV animation when the app opens
+		 */
+		var startupAnimation = booleanPreference("betts_startup_animation", true)
+
+		/**
 		 * Enable still watching
 		 */
 		var stillWatchingBehavior = enumPreference("enable_still_watching", StillWatchingBehavior.DISABLED)

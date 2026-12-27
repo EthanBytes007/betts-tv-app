@@ -49,6 +49,7 @@ import org.jellyfin.androidtv.betts.BettsBanner
 import org.jellyfin.androidtv.betts.BettsBannerHeight
 import org.jellyfin.androidtv.betts.BettsBannerPicture
 import org.jellyfin.androidtv.betts.BettsBannerState
+import org.jellyfin.androidtv.betts.BettsIntro
 import org.jellyfin.androidtv.betts.BettsHomeDecor
 import org.jellyfin.androidtv.betts.BettsNewTitles
 import org.jellyfin.androidtv.data.model.DataRefreshService
@@ -211,6 +212,7 @@ class HomeFragment : Fragment() {
 						val playback = dataRefreshService.lastPlayback
 						newTitles.load()?.let { titles ->
 							banner.update(titles)
+							BettsIntro.homeIsReady()
 							bannerLoadedAt = SystemClock.elapsedRealtime()
 							bannerPlayback = playback
 						}

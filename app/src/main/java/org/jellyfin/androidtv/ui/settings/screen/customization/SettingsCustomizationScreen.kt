@@ -53,6 +53,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var startupAnimation by rememberPreference(userPreferences, UserPreferences.startupAnimation)
+
+			ListButton(
+				headingContent = { Text("Startup animation") },
+				captionContent = { Text("Plays when the app opens. Any button skips it.") },
+				trailingContent = { Checkbox(checked = startupAnimation) },
+				onClick = { startupAnimation = !startupAnimation },
+				modifier = Modifier.focusKey("startup_animation")
+			)
+		}
+
+		item {
 			var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
 
 			ListButton(

@@ -50,6 +50,7 @@ object BettsLooks {
 	private const val KEY_COLORS = "colors"
 	private const val KEY_VERSION = "version"
 	private const val KEY_PICKED = "picked"
+	private const val EVERYDAY_FOLDER = "tv/everyday/"
 	private const val DATE_CHECK_MS = 60_000L
 	private const val PICTURE_BYTES = 12 * 1024 * 1024
 	private const val KEEP_BYTES = 3 * 1024 * 1024
@@ -176,6 +177,18 @@ object BettsLooks {
 		}
 	}
 
+	/** A file of the startup animation: the look's own, or else the everyday look's. */
+	fun introFile(name: String): ByteArray? = try {
+		val source = if (now().version == files.version) files else bundled
+		(source.open(now().folder + name) ?: source.open(EVERYDAY_FOLDER + name) ?: bundled.open(EVERYDAY_FOLDER + name))?.use { it.readBytes() }
+	} catch (err: IOException) {
+		Timber.w(err, "Unable to read $name")
+		null
+	}
+
+	/** What the startup animation is drawn from, or null when it can't be read. */
+	fun introArt(): BettsIntroArt? = introFile("intro.json")?.let { BettsIntroArt.read(it.decodeToString()) }
+
 	/** Lets go of the pictures when the TV is short on memory. The ones on screen stay. */
 	fun forgetPictures() = pictures.evictAll()
 
@@ -243,7 +256,7 @@ object BettsGitHub {
 	private const val TIMEOUT_MS = 10_000
 	private const val MAX_FILE_BYTES = 3_000_000L
 	private const val MAX_TOTAL_BYTES = 40_000_000L
-	private val LOOK_FILE = Regex("""seasons\.json|settings\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg)""")
+	private val LOOK_FILE = Regex("""seasons\.json|settings\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg|ogg)""")
 
 	/** A complete new copy, or null when [current] is already the newest. */
 	fun fetch(root: File, known: List<BettsFiles>, current: String, branch: String): BettsFiles? {

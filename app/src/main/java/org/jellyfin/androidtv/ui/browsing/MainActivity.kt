@@ -1,5 +1,15 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.core.graphics.drawable.toDrawable
+import android.graphics.Color
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.betts.BettsIntroView
+import org.jellyfin.androidtv.betts.BettsIntro
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,6 +58,9 @@ class MainActivity : FragmentActivity() {
 	private val workManager by inject<WorkManager>()
 	private val api by inject<ApiClient>()
 	private val updater by inject<BettsUpdater>()
+	private val userPreferences by inject<UserPreferences>()
+	private var intro: BettsIntroView? = null
+	private var showContent by mutableStateOf(true)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -73,6 +86,8 @@ class MainActivity : FragmentActivity() {
 		// Follow changes to the look and offer new versions of the app
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.STARTED) {
+				// A new version can wait until the startup animation is over
+				snapshotFlow { BettsIntro.running }.first { !it }
 				while (true) {
 					BettsLooks.refresh(api)
 					updater.check()
@@ -81,8 +96,15 @@ class MainActivity : FragmentActivity() {
 			}
 		}
 
+		if (savedInstanceState == null && BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
+			showContent = false
+			window.setBackgroundDrawable(Color.BLACK.toDrawable())
+			intro = BettsIntroView.show(this, home = true) { showContent = true }
+			if (intro == null) showContent = true
+		}
+
 		setContent {
-			JellyfinTheme {
+			if (showContent) JellyfinTheme {
 				ProvideLocalInteractionTracker(
 					interactionTracker = { interactionTrackerViewModel.notifyInteraction(false, userInitiated = true) }
 				) {
@@ -133,6 +155,13 @@ class MainActivity : FragmentActivity() {
 			Timber.i("MainActivity stopped")
 			sessionRepository.restoreSession(destroyOnly = true)
 		}
+	}
+
+	/** Any button skips the startup animation. */
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (!BettsIntro.running) return super.dispatchKeyEvent(event)
+		if (event.action == KeyEvent.ACTION_DOWN) intro?.skip()
+		return true
 	}
 
 	// Forward key events to fragments
