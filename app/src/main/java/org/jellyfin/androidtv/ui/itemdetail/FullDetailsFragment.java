@@ -35,6 +35,7 @@ import androidx.lifecycle.Lifecycle;
 import org.jellyfin.androidtv.betts.BettsFocusKt;
 import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.betts.BettsThemeMusic;
 import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.constant.CustomMessage;
 import org.jellyfin.androidtv.constant.QueryType;
@@ -149,6 +150,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     private final Lazy<ItemLauncher> itemLauncher = inject(ItemLauncher.class);
     private final Lazy<KeyProcessor> keyProcessor = inject(KeyProcessor.class);
     final Lazy<PlaybackHelper> playbackHelper = inject(PlaybackHelper.class);
+    private final Lazy<BettsThemeMusic> themeMusic = inject(BettsThemeMusic.class);
     private final Lazy<ImageHelper> imageHelper = inject(ImageHelper.class);
     private final Lazy<InteractionTrackerViewModel> interactionTracker = inject(InteractionTrackerViewModel.class);
 
@@ -233,6 +235,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
         if (mBaseItem != null) {
             backgroundService.getValue().setBackground(mBaseItem);
+            themeMusic.getValue().enter(mBaseItem);
         }
 
         //Update information that may have changed - delay slightly to allow changes to take on the server
@@ -286,6 +289,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     public void onPause() {
         super.onPause();
         stopClock();
+        themeMusic.getValue().leave();
     }
 
     @Override
@@ -493,6 +497,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         mBaseItem = item;
         backgroundService.getValue().setBackground(item);
         if (mBaseItem != null) {
+            if (isResumed()) themeMusic.getValue().enter(mBaseItem);
             if (mChannelId != null) {
                 mBaseItem = JavaCompat.copyWithParentId(mBaseItem, mChannelId);
                 mBaseItem = JavaCompat.copyWithDates(

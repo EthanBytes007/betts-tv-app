@@ -25,6 +25,7 @@ for d in os.listdir(f"{M}/movies"):
     for lang in ("en", "es"): open(f"{M}/movies/{d}/{d}.{lang}.srt", "w").write("1\n00:00:01,000 --> 00:00:50,000\nA made-up subtitle line\n")
 d = f"{M}/shows/Night Ferry (2025)"; os.makedirs(d + "/Season 01"); art(d, "Night Ferry", "#1b2a6b", "#7bd3c0")
 open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{plot}</plot><year>2025</year></tvshow>")
+run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=45", "-c:a", "libmp3lame", f"{d}/theme.mp3")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
 
 run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:10.11.5")

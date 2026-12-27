@@ -82,6 +82,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var cinemaModeEnabled = booleanPreference("pref_enable_cinema_mode", true)
 
 		/**
+		 * Play the theme song of a show while its page is open
+		 */
+		var themeMusic = booleanPreference("betts_theme_music", true)
+
+		/**
 		 * Enable still watching
 		 */
 		var stillWatchingBehavior = enumPreference("enable_still_watching", StillWatchingBehavior.DISABLED)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import org.jellyfin.androidtv.ui.base.form.Checkbox
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.rememberAsyncImagePainter
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsThemeMusic
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Icon
@@ -100,6 +102,22 @@ fun SettingsPlaybackScreen() {
 				headingContent = { Text(stringResource(R.string.pref_playback_prerolls)) },
 				onClick = { router.push(Routes.PLAYBACK_PREROLLS) },
 				modifier = Modifier.focusKey(Routes.PLAYBACK_PREROLLS)
+			)
+		}
+
+		item {
+			val music = koinInject<BettsThemeMusic>()
+			var themeMusic by rememberPreference(userPreferences, UserPreferences.themeMusic)
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_music_album), contentDescription = null) },
+				headingContent = { Text("Theme music") },
+				captionContent = { Text("Play a show's theme song on its page") },
+				trailingContent = { Checkbox(checked = themeMusic) },
+				onClick = {
+					themeMusic = !themeMusic
+					if (!themeMusic) music.stop()
+				},
+				modifier = Modifier.focusKey("theme_music")
 			)
 		}
 
