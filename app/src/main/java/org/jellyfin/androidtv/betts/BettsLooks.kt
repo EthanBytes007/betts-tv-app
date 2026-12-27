@@ -43,7 +43,8 @@ object BettsLooks {
 	private const val STORE = "betts_look"
 	private const val KEY_COLORS = "colors"
 	private const val KEY_VERSION = "version"
-	private const val PICTURE_BYTES = 24 * 1024 * 1024
+	private const val PICTURE_BYTES = 12 * 1024 * 1024
+	private const val KEEP_BYTES = 3 * 1024 * 1024
 	private const val CHECK_AGAIN_MS = 300_000L
 
 	private lateinit var root: File
@@ -125,7 +126,8 @@ object BettsLooks {
 			source.open(look.folder + name)?.use(BitmapFactory::decodeStream)
 				?.apply { prepareToDraw() }
 				?.asImageBitmap()
-				?.also { pictures.put(key, it) }
+				// The big ones are only for sign-in and special slides, and take too much room to keep
+				?.also { if (it.asAndroidBitmap().allocationByteCount <= KEEP_BYTES) pictures.put(key, it) }
 		} catch (err: IOException) {
 			Timber.w(err, "Unable to read picture $name")
 			null
