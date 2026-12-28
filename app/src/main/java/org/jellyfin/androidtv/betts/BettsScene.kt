@@ -357,7 +357,10 @@ private class FlyPainter(private val piece: BettsPiece.Fly, private val image: I
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) {
 		val loop = time % piece.every
 		val flight = piece.flights.firstOrNull { loop >= it.at && loop < it.at + it.seconds } ?: return
-		val progress = (loop - flight.at) / flight.seconds
+		val age = loop - flight.at
+		// Something that hops has one hop in its pictures. Anything else beats its wings.
+		val progress = if (piece.hop > 0f) (bettsHops(age, piece.hop) * piece.hop / flight.seconds).coerceAtMost(1f) else age / flight.seconds
+		val frame = if (piece.hop > 0f) (age / piece.hop % 1f * piece.frames).toInt() else (time / 0.14f).toInt()
 		val centerX = flight.x.at(progress) / 100f * STAGE_WIDTH
 		// A smooth curve through the start, middle and end heights
 		val (start, middle, end) = flight.y
@@ -372,7 +375,7 @@ private class FlyPainter(private val piece: BettsPiece.Fly, private val image: I
 			scale(direction * abs(flight.scale), abs(flight.scale), pivot = center) {
 				drawImage(
 					image = image,
-					srcOffset = IntOffset(0, (time / 0.14f).toInt() % piece.frames * frameHeight),
+					srcOffset = IntOffset(0, frame % piece.frames * frameHeight),
 					srcSize = IntSize(image.width, frameHeight),
 					dstOffset = IntOffset((centerX - image.width / 2f).roundToInt(), top.roundToInt()),
 					dstSize = IntSize(image.width, frameHeight),

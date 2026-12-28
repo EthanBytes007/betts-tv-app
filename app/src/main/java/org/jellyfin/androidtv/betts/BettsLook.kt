@@ -315,7 +315,7 @@ sealed interface BettsPiece {
 
 	data class Flight(val at: Float, val seconds: Float, val x: Span, val y: List<Float>, val scale: Float, val tilt: Span)
 
-	data class Fly(val src: String, val frames: Int, val every: Float, val flights: List<Flight>) : BettsPiece {
+	data class Fly(val src: String, val frames: Int, val every: Float, val flights: List<Flight>, val hop: Float) : BettsPiece {
 		override val pictures get() = listOf(src)
 	}
 
@@ -379,6 +379,7 @@ sealed interface BettsPiece {
 							tilt = flight["tilt"]?.span() ?: Span(0f, 0f),
 						)
 					},
+					hop = number("hop", 0f),
 				)
 
 				"curtains" -> Curtains(src(), number("closed", 980f), number("open", 333f), number("wait", 0.5f), number("seconds", 3.6f).coerceAtLeast(0.1f))

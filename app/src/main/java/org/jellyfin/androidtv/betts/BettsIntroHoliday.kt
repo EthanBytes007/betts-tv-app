@@ -88,6 +88,7 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 		try {
 			when (effect.getValue("type").jsonPrimitive.content) {
 				"image" -> image(effect)
+				"run" -> run(effect)
 				"drift" -> drift(effect, dice)
 				"burst" -> burst(effect, dice)
 				"flock" -> flock(effect, dice)
@@ -175,6 +176,32 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 				to.set(box[0], top, box[0] + box[2], top + box[3])
 				if (wave != null) wave.draw(canvas, to.left, to.top, to.width(), to.height(), t, paint)
 				else canvas.drawBitmap(look, null, to, paint)
+			}
+		}
+	}
+
+	/** Something that hops along the ground. One picture has all moments of a hop below each other. */
+	private fun run(effect: JsonObject): (Canvas, Float) -> Unit {
+		val look = picture(effect.getValue("src").jsonPrimitive.content)
+		val frames = effect.getValue("frames").jsonPrimitive.int.coerceAtLeast(1)
+		val start = effect.number("from")
+		val seconds = effect.number("seconds")
+		val hop = effect.number("hop").coerceAtLeast(.1f)
+		val (first, last) = effect.pair("x")
+		val ground = effect.number("y")
+		val wide = effect.number("size")
+		val high = look.height / frames
+		val tall = wide * high / look.width
+		return { canvas, t ->
+			val age = t - start
+			if (age >= 0f && age <= seconds) {
+				val x = mix(first, last, bettsHops(age, hop) * hop / seconds)
+				val frame = (age / hop % 1f * frames).toInt().coerceIn(0, frames - 1)
+				paint.color = Color.WHITE
+				paint.alpha = opacity(1f)
+				from.set(0, frame * high, look.width, (frame + 1) * high)
+				to.set(x - wide / 2, ground - tall * .92f, x + wide / 2, ground + tall * .08f)
+				canvas.drawBitmap(look, from, to, paint)
 			}
 		}
 	}

@@ -39,3 +39,11 @@ internal class BettsWave(private val picture: Bitmap, private val height: Float)
 		const val SECONDS = 2.6f
 	}
 }
+
+/** How many hops something has moved after [time]. It only moves while it is off the ground. */
+@Suppress("MagicNumber")
+internal fun bettsHops(time: Float, hop: Float): Float {
+	val hops = time / hop
+	val done = hops.toInt()
+	return done + ((hops - done - .2f) / .62f).coerceIn(0f, 1f)
+}
