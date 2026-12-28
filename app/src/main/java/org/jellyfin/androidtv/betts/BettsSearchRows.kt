@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +57,6 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
-import timber.log.Timber
 
 /** One line of titles. */
 data class BettsRow(val name: String, val items: List<BaseItemDto>) {
@@ -95,6 +93,7 @@ fun BettsCards(
 
 	val state = rememberLazyListState((start - 1).coerceAtLeast(0))
 	val first by remember { derivedStateOf { state.firstVisibleItemIndex } }
+	val wanted = row.items.indexOfFirst { row.key(it) == select }
 	val entry = remember { FocusRequester() }
 
 	Column {
@@ -107,7 +106,7 @@ fun BettsCards(
 		) {
 			itemsIndexed(row.items, key = { index, item -> "$index/${item.id}" }) { index, item ->
 				val key = row.key(item)
-				BettsCard(item, if (index == first) Modifier.focusRequester(entry) else Modifier, selectNow = key == select, onSelected = onSelected, onFocus = { onFocus(item) }, onOpen = { onOpen(item, key) })
+				BettsCard(item, if (index == if (wanted >= 0) wanted else first) Modifier.focusRequester(entry) else Modifier, selectNow = key == select, onSelected = onSelected, onFocus = { onFocus(item) }, onOpen = { onOpen(item, key) })
 			}
 		}
 	}
@@ -130,7 +129,6 @@ private fun BettsCard(item: BaseItemDto, modifier: Modifier, selectNow: Boolean,
 	val api = koinInject<ApiClient>()
 	val context = LocalContext.current
 	val density = LocalDensity.current
-	val view = LocalView.current
 	val requester = remember { FocusRequester() }
 	val interactions = remember { MutableInteractionSource() }
 	val focused by interactions.collectIsFocusedAsState()
@@ -148,12 +146,11 @@ private fun BettsCard(item: BaseItemDto, modifier: Modifier, selectNow: Boolean,
 	if (selectNow) {
 		LaunchedEffect(Unit) {
 			// Coming back from another page, that page can take the selection along while it fades out
-			Timber.i("Search goes to ${item.name}, page has focus ${view.hasFocus()}, window ${view.hasWindowFocus()}, attached ${view.isAttachedToWindow}")
 			var held = 0
 			repeat(SELECT_TRIES) {
 				if (isSelected) held++ else {
 					held = 0
-					Timber.i("Search asks for the card: ${requester.requestFocus()}, page has focus ${view.hasFocus()}")
+					requester.requestFocus()
 				}
 				if (held >= SELECT_HELD) {
 					onSelected()
@@ -172,7 +169,6 @@ private fun BettsCard(item: BaseItemDto, modifier: Modifier, selectNow: Boolean,
 			.focusRequester(requester)
 			.onFocusChanged {
 				if (it.isFocused && !isSelected) onFocus()
-				if (it.isFocused != isSelected) Timber.i("Search card ${item.name} selected ${it.isFocused}")
 				isSelected = it.isFocused
 			}
 			.clickable(interactionSource = interactions, indication = null, onClick = onOpen),

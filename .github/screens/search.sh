@@ -24,7 +24,7 @@ if ! grep -q "Movies, shows, people" u.xml; then key $UP $UP $RIGHT $OK; sleep 6
 key $DOWN; sleep 2; where "down to just added"; shot just-added
 key $RIGHT $RIGHT $OK; sleep 8; shot opened-from-just-added; key $BACK; sleep 6; where "back on just added, third card"; shot back-on-just-added
 field $UP; where "up to the field"; shot field
-adb shell input text "a"; sleep 5; shot typing-a; key $ENTER; sleep 6; where "submitted a"; shot results-a
+adb shell input text "e"; sleep 5; shot typing; key $ENTER; sleep 6; where "submitted e"; shot results
 key $RIGHT $RIGHT; where "third movie"; key $DOWN; sleep 2; where "next row"; shot row-2; key $DOWN; sleep 2; where "row 3"; shot row-3; key $DOWN; sleep 2; where "row 4"; shot row-4
 key $RIGHT; where "before opening"; key $OK; sleep 8; shot opened-result; key $BACK; sleep 6; where "back, same card"; shot back-on-results
 for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent $UP; done; sleep 3; where "quick ups"; shot top
@@ -36,6 +36,6 @@ adb shell svc wifi disable; adb shell svc data disable; field $UP; sleep 1; clea
 adb shell svc wifi enable; adb shell svc data enable; sleep 12; key $OK; sleep 8; where "tried again"; shot people
 key $OK; sleep 7; shot person; key $BACK; sleep 5; where "back on the person"
 field $UP; clean; key $DOWN; sleep 2; where "recent searches"; shot recents; key $OK; sleep 6; where "picked a recent one"; shot recent-picked
-field $UP; clean; key $DOWN; for i in 1 2 3 4 5 6; do key $RIGHT; done; where "clear"; key $OK; sleep 3; where "cleared"; shot cleared
+field $UP; clean; key $DOWN; for i in 1 2 3 4 5 6; do key $RIGHT; done; where "clear"; key $RIGHT $RIGHT $OK; sleep 3; where "cleared"; shot cleared
 adb logcat -d | grep -oE "Search (card|goes|asks|opens|results).*" | sed "s/^/STEP log /" | head -60
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

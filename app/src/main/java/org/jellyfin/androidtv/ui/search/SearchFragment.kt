@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.betts.BettsCards
 import org.jellyfin.androidtv.betts.BettsLoading
@@ -139,10 +142,18 @@ private fun SearchPage(startQuery: String) {
 		submit()
 	}
 
-	LaunchedEffect(Unit) {
-		Timber.i("Search opens, waiting $waiting, opened $opened, query ${query.text}")
-		if (query.text.isNotBlank()) viewModel.searchImmediately(query.text)
-		if (waiting) parking.requestFocus() else field.requestFocus()
+	// Also runs when someone comes back while the page was still there, which happens when it had no time to close
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	LaunchedEffect(lifecycle) {
+		var first = true
+		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+			Timber.i("Search opens, first $first, waiting $waiting, opened $opened")
+			recent = recentSearches.all
+			if (query.text.isNotBlank()) viewModel.searchImmediately(query.text)
+			if (opened != null) waiting = true
+			if (waiting) parking.requestFocus() else if (first) field.requestFocus()
+			first = false
+		}
 	}
 
 	LaunchedEffect(waiting, state, newest, query.text) {
@@ -150,7 +161,6 @@ private fun SearchPage(startQuery: String) {
 		if (if (blank) newest == null else state.loading || state.query != query.text.trim()) return@LaunchedEffect
 
 		val target = cardToSelect(rows, opened)
-		Timber.i("Search results are there, going to $target")
 		when {
 			target != null -> {
 				if (!blank) {
@@ -261,6 +271,7 @@ private fun SearchPage(startQuery: String) {
 							select = select,
 							onSelected = {
 								select = null
+								opened = null
 								waiting = false
 							},
 							onFocus = background::setBackground,
