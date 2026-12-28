@@ -12,14 +12,15 @@ plays() { echo "STEP $1: $(adb logcat -d | grep -oE "Audio [0-9]+ was picked on 
 start; key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
 open_movie() { key $DOWN; sleep 2; key $OK; sleep 7; for i in $(seq "$1"); do key $RIGHT; done; key $OK; sleep 7; }
-open_movie 2; where "opened"; shot copper-sky
-key $DOWN; where "down once"; shot audio-selected; key $OK; sleep 2; shot audio-menu; key $DOWN $OK; sleep 2; where "picked"; shot audio-picked
-key $DOWN; where "down again"; key $OK; sleep 1; key $DOWN $OK; sleep 2; shot subtitle-picked
-key $UP $UP; sleep 1; where "back up"; adb logcat -c; key $OK; sleep 12; shot playing; plays "after play"
-key $OK; sleep 2; key $DOWN; sleep 1; shot player-buttons; key $BACK $BACK; sleep 5; shot page-again; where "page again"
-adb logcat -c; key $DOWN; key $OK; sleep 1; key $DOWN $OK; sleep 1; key $UP; key $OK; sleep 12; plays "third track"; shot playing-third; key $BACK $BACK; sleep 5; shot page-third
-key $DOWN $DOWN $DOWN; sleep 2; where "lower"; key $DOWN; sleep 2; shot cast; key $DOWN; sleep 2; shot similar; key $BACK; sleep 5
-key $RIGHT $RIGHT $RIGHT $RIGHT $RIGHT; where "library"; key $OK; sleep 7; shot other-title; where "other title"; key $BACK; sleep 5
-key $DOWN; key $OK; sleep 7; shot next-title; key $DOWN; sleep 1; where "next title down"; key $BACK $BACK; sleep 5
-key $DOWN $RIGHT $OK; sleep 6; key $OK; sleep 7; shot show; key $DOWN; sleep 1; key $OK; sleep 7; shot episode; key $DOWN; where "episode down"
+tracks() { echo "STEP $1 tracks before the switch:"; adb logcat -d | grep -oE "track [^ ]+ group .* trackType 1 .*" | tail -3 | sed 's/^/STEP   /'; plays "$1" 4; }
+back_to_page() { key $BACK $BACK; sleep 5; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml; echo "STEP $1 shows: $(grep -oE 'content-desc="(Version|Audio|Subtitles), [^"]*"' u.xml | tr '\n' ' ')"; }
+open_movie 2; shot first
+adb logcat -c; key $OK; sleep 9; tracks "nothing picked"
+key $OK; sleep 1; key $DOWN; sleep 1; key $RIGHT $RIGHT $RIGHT $RIGHT; sleep 1; shot player-audio-button; adb logcat -c; key $OK; sleep 2; shot player-audio-menu; key $DOWN $OK; sleep 4; tracks "Spanish picked in the player"
+key $BACK; back_to_page "page after the player"; shot page-after-player
+adb logcat -c; key $DOWN $OK; sleep 1; key $DOWN $OK; sleep 1; key $UP $OK; sleep 9; tracks "commentary picked on the page"; back_to_page "page after commentary"
+key $DOWN $DOWN; key $OK; sleep 1; key $UP $UP $UP $OK; sleep 1; key $UP $UP $OK; adb logcat -c; sleep 9; shot no-subtitles; tracks "subtitles off"; back_to_page "page after off"
+key $DOWN $DOWN $DOWN; sleep 3; where cast; shot cast; key $DOWN; sleep 3; where similar; shot similar; key $BACK; sleep 5
+key $DOWN; key $LEFT; sleep 1; where "library"; key $OK; sleep 7; shot versions; key $DOWN; sleep 1; where "version"; key $OK; sleep 2; shot version-menu; key $DOWN $OK; sleep 4; where "after version"; shot version-picked
+key $UP; key $OK; sleep 9; back_to_page "page after the other version"
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
