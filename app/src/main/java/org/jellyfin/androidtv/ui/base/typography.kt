@@ -21,19 +21,19 @@ object TypographyDefaults {
 		fontWeight = FontWeight.W700,
 	)
 	val ListOverline: TextStyle = Default.copy(
-		fontSize = 10.sp,
-		lineHeight = 12.sp,
+		fontSize = 11.sp,
+		lineHeight = 13.sp,
 		fontWeight = FontWeight.W600,
 		letterSpacing = 1.2.sp,
 	)
 	val ListHeadline: TextStyle = Default.copy(
-		fontSize = 14.sp,
-		lineHeight = 20.sp,
+		fontSize = 15.sp,
+		lineHeight = 21.sp,
 		fontWeight = FontWeight.W600,
 	)
 	val ListCaption: TextStyle = Default.copy(
-		fontSize = 11.sp,
-		lineHeight = 14.sp,
+		fontSize = 12.sp,
+		lineHeight = 15.sp,
 		fontWeight = FontWeight.W500,
 		letterSpacing = 0.1.sp,
 	)
