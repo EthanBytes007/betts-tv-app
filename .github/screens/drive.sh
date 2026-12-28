@@ -27,7 +27,7 @@ key $BACK $BACK; sleep 5; shot rows-again
 key $DOWN $DOWN; sleep 3; shot lower-rows
 key $UP $UP $UP; sleep 3; shot back-to-banner
 key $UP; sleep 1; shot toolbar
-key $DOWN; sleep 1; key $LEFT; sleep 2; shot banner-again
+key $DOWN; sleep 1; key $LEFT; sleep 2; shot menu; key $RIGHT; sleep 2; shot banner-again
 key $OK; sleep 9; shot playing
 key $DOWN; sleep 2; shot player-controls
 key $DOWN; sleep 1; shot player-play-button
