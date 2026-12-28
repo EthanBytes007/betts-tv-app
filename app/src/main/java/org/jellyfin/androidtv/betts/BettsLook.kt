@@ -248,9 +248,12 @@ sealed interface BettsPiece {
 		override val moves get() = opacity.from != opacity.to
 	}
 
-	data class Picture(val src: String, val box: Area, val opacity: Span, val every: Float, val sway: Float, val fadeIn: Float) : BettsPiece {
+	/** Draws itself in from left to right. */
+	data class Wipe(val wait: Float, val seconds: Float)
+
+	data class Picture(val src: String, val box: Area, val opacity: Span, val every: Float, val sway: Float, val fadeIn: Float, val wipe: Wipe?) : BettsPiece {
 		override val pictures get() = listOf(src)
-		override val moves get() = opacity.from != opacity.to || sway != 0f || fadeIn > 0f
+		override val moves get() = opacity.from != opacity.to || sway != 0f || fadeIn > 0f || wipe != null
 	}
 
 	data class Blink(val src: List<String>, val box: Area, val every: Float) : BettsPiece {
@@ -302,13 +305,14 @@ sealed interface BettsPiece {
 				at.jsonPrimitive.float.coerceIn(0f, 1f) to color.color()
 			}.also { require(it.size >= 2) { "A gradient needs two stops" } }
 			fun box() = json["box"]?.jsonArray?.map { it.jsonPrimitive.float }?.let { (x, y, w, h) -> Area(x, y, w, h) } ?: WHOLE
+			fun wipe() = json["wipe"]?.jsonArray?.let { (wait, seconds) -> Wipe(wait.jsonPrimitive.float, seconds.jsonPrimitive.float.coerceAtLeast(0.1f)) }
 			fun at() = json.getValue("at").jsonArray.let { (x, y) -> x.jsonPrimitive.float to y.jsonPrimitive.float }
 			fun every(standard: Float) = number("every", standard).coerceAtLeast(0.5f)
 
 			return when (json.text("type")) {
 				"gradient" -> Gradient(stops())
 				"glow" -> at().let { (x, y) -> Glow(x, y, number("size", 300f).coerceAtLeast(1f), stops(), span("opacity", 1f), every(8f)) }
-				"image" -> Picture(src(), box(), span("opacity", 1f), every(8f), number("sway", 0f), number("fadeIn", 0f))
+				"image" -> Picture(src(), box(), span("opacity", 1f), every(8f), number("sway", 0f), number("fadeIn", 0f), wipe())
 				"blink" -> Blink(json.getValue("src").jsonArray.map { it.jsonPrimitive.content }, box(), every(4f))
 				"fall" -> Fall(
 					count = (json.whole("count") ?: 40).coerceIn(1, 150),

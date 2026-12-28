@@ -196,7 +196,7 @@ private fun BettsCard(item: BaseItemDto, modifier: Modifier, selectNow: Boolean,
 			shape = shape,
 			modifier = Modifier
 				.size(size)
-				.then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier),
+				.then(if (focused) Modifier.border(3.dp, BettsLooks.colors.lamp, shape) else Modifier),
 		)
 
 		Spacer(Modifier.height(6.dp))

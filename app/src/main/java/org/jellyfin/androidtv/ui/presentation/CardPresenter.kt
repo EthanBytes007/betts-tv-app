@@ -37,6 +37,7 @@ import androidx.savedstate.findViewTreeSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
@@ -379,7 +380,7 @@ private fun CardViewHolderContent(
 			},
 			modifier = Modifier
 				.size(size)
-				.then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier),
+				.then(if (focused) Modifier.border(3.dp, BettsLooks.colors.lamp, shape) else Modifier),
 			shape = shape,
 		)
 	}

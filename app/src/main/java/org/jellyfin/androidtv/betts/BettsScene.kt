@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
@@ -285,11 +286,18 @@ private class GlowPainter(private val piece: BettsPiece.Glow) : Painter() {
 	}
 }
 
+@Suppress("MagicNumber")
+private val WIPE_EASING = CubicBezierEasing(0.3f, 0f, 0.15f, 1f)
+
 private class PicturePainter(private val piece: BettsPiece.Picture, private val image: ImageBitmap) : Painter() {
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) {
 		val faded = if (piece.fadeIn > 0f) (time / piece.fadeIn).coerceIn(0f, 1f) else 1f
 		val x = piece.box.x + piece.sway * sin(time / piece.every * TURN / 2f)
-		scope.place(image, x, piece.box.y, piece.box.width, piece.box.height, piece.opacity.pulse(time, piece.every) * faded * strength)
+		val shown = piece.wipe?.let { WIPE_EASING.transform(((time - it.wait) / it.seconds).coerceIn(0f, 1f)) } ?: 1f
+		if (shown <= 0f) return
+		scope.clipRect(left = -STAGE_WIDTH, right = if (shown < 1f) x + piece.box.width * shown else 2f * STAGE_WIDTH, top = -STAGE_HEIGHT, bottom = 2f * STAGE_HEIGHT) {
+			place(image, x, piece.box.y, piece.box.width, piece.box.height, piece.opacity.pulse(time, piece.every) * faded * strength)
+		}
 	}
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.unit.dp
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.ProfilePicture
@@ -75,7 +76,7 @@ fun UserCard(
 			modifier = Modifier
 				.aspectRatio(1f)
 				.clip(shape)
-				.border(2.dp, color.first, shape)
+				.border(if (focused) 3.dp else 2.dp, if (focused) BettsLooks.colors.lamp else color.first, shape)
 		) {
 			image()
 		}
