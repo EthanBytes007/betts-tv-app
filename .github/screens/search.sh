@@ -2,6 +2,7 @@
 # The search page: before typing, results, nothing found, and coming back to the same title.
 . .github/screens/lib.sh
 A=tv.betts.app; adb install -g out/betts-tv.apk; adb logcat -G 16M
+field() { for i in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml; grep -q 'class="android.widget.EditText"[^>]*focused="true"' u.xml && return; key "$1"; done; echo "STEP couldn't get to the field"; }
 where() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml
   echo "STEP $1: $(python3 -c "
 import re
@@ -22,18 +23,19 @@ key $BACK; sleep 2; where "after one Back"; shot after-back
 if ! grep -q "Movies, shows, people" u.xml; then key $UP $UP $RIGHT $OK; sleep 6; key $DOWN; where "search again"; fi
 key $DOWN; sleep 2; where "down to just added"; shot just-added
 key $RIGHT $RIGHT $OK; sleep 8; shot opened-from-just-added; key $BACK; sleep 6; where "back on just added, third card"; shot back-on-just-added
-key $UP; sleep 2; where "up to the field"; shot field
+field $UP; where "up to the field"; shot field
 adb shell input text "a"; sleep 5; shot typing-a; key $ENTER; sleep 6; where "submitted a"; shot results-a
 key $RIGHT $RIGHT; where "third movie"; key $DOWN; sleep 2; where "next row"; shot row-2; key $DOWN; sleep 2; where "row 3"; shot row-3; key $DOWN; sleep 2; where "row 4"; shot row-4
 key $RIGHT; where "before opening"; key $OK; sleep 8; shot opened-result; key $BACK; sleep 6; where "back, same card"; shot back-on-results
 for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent $UP; done; sleep 3; where "quick ups"; shot top
-key $DOWN; for i in 1 2 3 4 5; do where "to the field $i"; grep -q 'class="android.widget.EditText"[^>]*focused="true"' u.xml && break; key $UP; done
+field $UP
 clean; adb shell input text "zzqqx"; key $ENTER; sleep 6; where "nothing found"; shot nothing
 key $OK; sleep 2; where "change search"; clean; sleep 2; shot recent
 adb shell input text "night"; key $ENTER; sleep 6; where "night"; shot night
-adb shell svc wifi disable; adb shell svc data disable; key $UP; sleep 1; clean; adb shell input text "kim"; key $ENTER; sleep 25; where "no server"; shot failed
+adb shell svc wifi disable; adb shell svc data disable; field $UP; sleep 1; clean; adb shell input text "kim"; key $ENTER; sleep 25; where "no server"; shot failed
 adb shell svc wifi enable; adb shell svc data enable; sleep 12; key $OK; sleep 8; where "tried again"; shot people
 key $OK; sleep 7; shot person; key $BACK; sleep 5; where "back on the person"
-key $UP; clean; key $DOWN; sleep 2; where "recent searches"; shot recents; key $OK; sleep 6; where "picked a recent one"; shot recent-picked
-key $UP; clean; key $DOWN; for i in 1 2 3 4 5 6; do key $RIGHT; done; where "clear"; key $OK; sleep 3; where "cleared"; shot cleared
+field $UP; clean; key $DOWN; sleep 2; where "recent searches"; shot recents; key $OK; sleep 6; where "picked a recent one"; shot recent-picked
+field $UP; clean; key $DOWN; for i in 1 2 3 4 5 6; do key $RIGHT; done; where "clear"; key $OK; sleep 3; where "cleared"; shot cleared
+adb logcat -d | grep -oE "Search (card|goes|asks|opens|results).*" | sed "s/^/STEP log /" | head -60
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

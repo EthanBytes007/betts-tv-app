@@ -68,6 +68,7 @@ import org.jellyfin.androidtv.util.speech.rememberSpeechRecognizerAvailability
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+import timber.log.Timber
 
 class SearchFragment : Fragment() {
 	companion object {
@@ -139,6 +140,7 @@ private fun SearchPage(startQuery: String) {
 	}
 
 	LaunchedEffect(Unit) {
+		Timber.i("Search opens, waiting $waiting, opened $opened, query ${query.text}")
 		if (query.text.isNotBlank()) viewModel.searchImmediately(query.text)
 		if (waiting) parking.requestFocus() else field.requestFocus()
 	}
@@ -148,6 +150,7 @@ private fun SearchPage(startQuery: String) {
 		if (if (blank) newest == null else state.loading || state.query != query.text.trim()) return@LaunchedEffect
 
 		val target = cardToSelect(rows, opened)
+		Timber.i("Search results are there, going to $target")
 		when {
 			target != null -> {
 				if (!blank) {

@@ -285,7 +285,7 @@ fun BettsBanner(
 @Composable
 private fun TitleWords(title: BettsTitle) {
 	Tag(title.tag)
-	Spacer(Modifier.height(8.dp))
+	Spacer(Modifier.height(10.dp))
 
 	// The name stands in until the logo has loaded, and stays if there isn't one
 	var logoReady by remember(title.id) { mutableStateOf(false) }

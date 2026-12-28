@@ -14,7 +14,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
  * both are tested against the same examples.
  */
 data class BettsLabels(
-	val size: Float = 2f,
+	val size: Float = 1.3f,
 	val movie: String = "New {library}",
 	val episode: String = "New {library} Episode",
 	val episodes: String = "{count} New {library} Episodes",
@@ -68,7 +68,7 @@ data class BettsLabels(
 				?.entries?.associate { (key, value) -> key.lowercase() to value.jsonPrimitive.content }
 
 			return BettsLabels(
-				size = json?.get("size")?.jsonPrimitive?.doubleOrNull?.toFloat()?.coerceIn(0.5f, 3f) ?: standard.size,
+				size = json?.get("tv-size")?.jsonPrimitive?.doubleOrNull?.toFloat()?.coerceIn(0.5f, 3f) ?: standard.size,
 				movie = text("movie") ?: standard.movie,
 				episode = text("episode") ?: standard.episode,
 				episodes = text("episodes") ?: standard.episodes,
