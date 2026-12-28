@@ -45,6 +45,7 @@ fun AppNavigationHost(
 				when (action) {
 					is NavigationAction.NavigateFragment -> factory.view.navigate(action)
 					NavigationAction.GoBack -> factory.view.goBack()
+					NavigationAction.GoHome -> factory.view.goHome()
 					NavigationAction.Nothing -> Unit
 				}
 			}

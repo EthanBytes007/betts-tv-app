@@ -18,9 +18,9 @@ clean() { key 123; for i in $(seq 25); do echo 67; done | xargs adb shell input 
 for try in 1 2 3 4; do adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
-key $UP $UP; key $RIGHT; key $OK; sleep 6; where "search opened"; shot opened
+key $UP $UP; key $RIGHT $RIGHT; key $OK; sleep 6; where "search opened"; shot opened
 key $BACK; sleep 2; where "after one Back"; shot after-back
-if ! grep -q "Movies, shows, people" u.xml; then key $UP $UP $RIGHT $OK; sleep 6; key $DOWN; where "search again"; fi
+if ! grep -q "Movies, shows, people" u.xml; then key $UP $UP $RIGHT $RIGHT $OK; sleep 6; key $DOWN; where "search again"; fi
 key $DOWN; sleep 2; where "down to just added"; shot just-added
 key $RIGHT $RIGHT $OK; sleep 8; shot opened-from-just-added; key $BACK; sleep 6; where "back on just added, third card"; shot back-on-just-added
 field $UP; where "up to the field"; shot field

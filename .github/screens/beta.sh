@@ -3,7 +3,7 @@
 . .github/screens/lib.sh
 A=tv.betts.app; open_app() { adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep "${1:-22}"; }
 version() { adb shell dumpsys package $A | grep -m2 -E "versionCode|versionName" | tr -s ' \r\n' ' '; }
-settings() { key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 3; } # About is the last one
+settings() { key $UP; sleep 1; key $RIGHT $RIGHT $RIGHT $OK; sleep 3; for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 3; } # About is the last one
 update() { key $OK; sleep 14; adb shell dumpsys window | grep -m1 mCurrentFocus | sed 's/^/STEP asks /'; key $LEFT $OK; sleep 25; echo "STEP $1: $(version)"; }
 adb install -g old.apk; adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; echo "STEP installed: $(version)"
 open_app 12; key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12

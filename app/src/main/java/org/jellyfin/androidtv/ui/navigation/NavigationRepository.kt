@@ -33,6 +33,16 @@ interface NavigationRepository {
 	fun navigate(destination: Destination, replace: Boolean)
 
 	/**
+	 * Open [destination] on top of the home screen and close everything else, so back always leads home.
+	 */
+	fun navigateFromHome(destination: Destination.Fragment)
+
+	/**
+	 * Go back to the home screen, however many pages are open.
+	 */
+	fun navigateHome()
+
+	/**
 	 * Whether the [goBack] function will succeed or not.
 	 *
 	 * @see [goBack]
@@ -77,6 +87,19 @@ class NavigationRepositoryImpl(
 			else fragmentHistory.push(destination)
 		}
 		_currentAction.tryEmit(action)
+	}
+
+	override fun navigateFromHome(destination: Destination.Fragment) {
+		Timber.i("Navigating to $destination (from home)")
+		fragmentHistory.clear()
+		fragmentHistory.push(destination)
+		_currentAction.tryEmit(NavigationAction.NavigateFragment(destination, addToBackStack = true, replace = false, clear = false, overHome = true))
+	}
+
+	override fun navigateHome() {
+		Timber.i("Navigating home")
+		fragmentHistory.clear()
+		_currentAction.tryEmit(NavigationAction.GoHome)
 	}
 
 	override val canGoBack: Boolean get() = fragmentHistory.isNotEmpty()

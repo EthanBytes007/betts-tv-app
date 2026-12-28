@@ -76,7 +76,10 @@ class DestinationFragmentView @JvmOverloads constructor(
 		// Create the base transaction so we can mutate everything at once
 		val transaction = fragmentManager.beginTransaction()
 
-		if (action.clear) {
+		if (action.overHome && history.size > 1) {
+			closeAllButFirst(transaction)
+			history.push(entry)
+		} else if (action.clear) {
 			// Clear all current fragments from the history before adding the new entry
 			history.mapNotNull { it.fragment }.forEach { transaction.remove(it) }
 			history.clear()
@@ -114,6 +117,17 @@ class DestinationFragmentView @JvmOverloads constructor(
 		activateHistoryEntry(entry, transaction)
 
 		return true
+	}
+
+	fun goHome() {
+		if (history.size < 2) return
+		val transaction = fragmentManager.beginTransaction()
+		closeAllButFirst(transaction)
+		activateHistoryEntry(history.last(), transaction)
+	}
+
+	private fun closeAllButFirst(transaction: FragmentTransaction) {
+		while (history.size > 1) history.pop().fragment?.let { transaction.remove(it) }
 	}
 
 	private fun saveCurrentFragmentState() {

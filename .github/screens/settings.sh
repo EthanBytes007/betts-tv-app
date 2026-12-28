@@ -6,7 +6,7 @@ S=$A/org.jellyfin.androidtv.ui.startup.StartupActivity
 for try in 1 2 3 4; do adb shell am force-stop $A; sleep 4; adb shell am start -n $S >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
-key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; shot main
+key $UP; sleep 1; key $RIGHT $RIGHT $RIGHT $OK; sleep 3; shot main
 page() { for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 2; shot "$2"; }
 back() { key $BACK; sleep 2; }
 page 0 sign-in; key $OK; sleep 2; shot auto-sign-in; back; back

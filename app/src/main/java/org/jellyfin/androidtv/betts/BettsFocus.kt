@@ -29,7 +29,7 @@ fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 			}
 
 			KeyEvent.KEYCODE_DPAD_DOWN -> moveInside(View.FOCUS_DOWN)
-			KeyEvent.KEYCODE_DPAD_LEFT -> moveInside(View.FOCUS_LEFT)
+			KeyEvent.KEYCODE_DPAD_LEFT -> moveInside(View.FOCUS_LEFT) { BettsDrawer.openFromEdge() }
 			KeyEvent.KEYCODE_DPAD_RIGHT -> moveInside(View.FOCUS_RIGHT)
 			else -> false
 		}
@@ -37,11 +37,13 @@ fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 }
 
 /** Moves the selection as usual, unless it would leave this list. */
-private fun BaseGridView.moveInside(direction: Int): Boolean {
+private fun BaseGridView.moveInside(direction: Int, onEdge: () -> Unit = {}): Boolean {
 	val focused = findFocus()?.takeIf { it != this } ?: return false
 	val next = focused.focusSearch(direction)
 	if (next != null && next != focused && generateSequence(next.parent) { it.parent }.any { it === this }) {
 		next.requestFocus(direction)
+	} else {
+		onEdge()
 	}
 	return true
 }

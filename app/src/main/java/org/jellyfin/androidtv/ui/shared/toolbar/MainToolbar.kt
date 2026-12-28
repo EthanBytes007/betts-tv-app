@@ -28,6 +28,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsDrawer
 import org.jellyfin.androidtv.betts.BettsIntro
 import org.jellyfin.androidtv.betts.BettsLogo
 import org.jellyfin.androidtv.auth.repository.SessionRepository
@@ -56,6 +57,7 @@ import org.koin.compose.viewmodel.koinActivityViewModel
 enum class MainToolbarActiveButton {
 	User,
 	Home,
+	Favorites,
 	Search,
 
 	None,
@@ -100,6 +102,10 @@ private fun MainToolbar(
 			.focusGroup(),
 		start = {
 			ToolbarButtons {
+				IconButton(onClick = BettsDrawer::open) {
+					Icon(ImageVector.vectorResource(R.drawable.ic_menu), contentDescription = "Menu")
+				}
+
 				val userImagePainter = rememberAsyncImagePainter(userImage)
 				val userImageState by userImagePainter.state.collectAsState()
 				val userImageVisible = userImageState is AsyncImagePainter.State.Success
@@ -153,14 +159,18 @@ private fun MainToolbar(
 					Button(
 						onClick = {
 							if (activeButton != MainToolbarActiveButton.Home) {
-								navigationRepository.navigate(
-									Destinations.home,
-									replace = true,
-								)
+								navigationRepository.navigateHome()
 							}
 						},
 						colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
 						content = { Text(stringResource(R.string.lbl_home)) }
+					)
+					Button(
+						onClick = {
+							if (activeButton != MainToolbarActiveButton.Favorites) navigationRepository.navigateFromHome(Destinations.favorites)
+						},
+						colors = if (activeButton == MainToolbarActiveButton.Favorites) activeButtonColors else ButtonDefaults.colors(),
+						content = { Text("Favorites") }
 					)
 					Button(
 						onClick = {

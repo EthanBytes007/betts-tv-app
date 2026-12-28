@@ -12,7 +12,7 @@ key 3; sleep 4; adb shell am start -n $S >/dev/null; sleep 7; echo "STEP back fr
 ID=$(curl -s "http://127.0.0.1:8096/Items?recursive=true&includeItemTypes=Movie&limit=1&api_key=${API_KEY:-}" | grep -oE '"Id":"[0-9a-f]+"' | head -1 | cut -d'"' -f4); echo "item $ID"
 adb shell am force-stop $A; adb shell am start -a android.intent.action.SEARCH -n $S --es query night >/dev/null; sleep 14; echo "STEP a search from outside: $(on)"; key $OK; sleep 12; echo "STEP then: $(on)"; shot search-from-outside
 # Beta updates on, for the beta looks from GitHub
-settings() { key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 3; }
+settings() { key $UP; sleep 1; key $RIGHT $RIGHT $RIGHT $OK; sleep 3; for i in $(seq "$1"); do key $DOWN; done; key $OK; sleep 3; }
 start -n $S; key $OK; sleep 12; settings 6; key $DOWN $DOWN; key $OK; sleep 15; key $BACK $BACK $BACK; sleep 3; adb logcat -d | grep -iE "Now using look|look on GitHub" | cut -c1-200 | sed "s/^/STEP /"
 start -n $S; key $UP; sleep 1; shot star
 for h in newyear valentines stpatricks easter july4 halloween thanksgiving christmas orbit; do

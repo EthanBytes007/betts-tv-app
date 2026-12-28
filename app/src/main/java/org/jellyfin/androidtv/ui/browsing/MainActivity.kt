@@ -9,6 +9,20 @@ import androidx.core.graphics.drawable.toDrawable
 import android.graphics.Color
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.betts.BettsIntroView
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.constant.Extras
+import org.jellyfin.androidtv.betts.BettsDrawer
+import org.jellyfin.androidtv.betts.BettsDrawerHost
+import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
+import org.jellyfin.androidtv.ui.home.HomeFragment
+import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
+import org.jellyfin.androidtv.ui.playback.AudioNowPlayingFragment
+import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
+import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
+import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
+import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
+import org.jellyfin.androidtv.ui.player.video.VideoPlayerFragment
+import org.jellyfin.androidtv.ui.search.SearchFragment
 import org.jellyfin.androidtv.betts.BettsIntro
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
@@ -49,6 +63,7 @@ import org.jellyfin.androidtv.util.applyTheme
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import java.lang.ref.WeakReference
 
 class MainActivity : FragmentActivity() {
 	private val navigationRepository by inject<NavigationRepository>()
@@ -68,6 +83,10 @@ class MainActivity : FragmentActivity() {
 		super.onCreate(savedInstanceState)
 
 		if (!validateAuthentication()) return
+
+		BettsDrawer.close()
+		val here = WeakReference(this)
+		BettsDrawer.page = { here.get()?.menuPlace() }
 
 		interactionTrackerViewModel.keepScreenOn.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
 			.onEach { keepScreenOn ->
@@ -113,6 +132,7 @@ class MainActivity : FragmentActivity() {
 					)
 					InAppScreensaver()
 					MainActivitySettings()
+					BettsDrawerHost()
 				}
 			}
 		}
@@ -164,6 +184,7 @@ class MainActivity : FragmentActivity() {
 
 	/** Any button skips the startup animation. */
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		BettsDrawer.watch(event)
 		if (!BettsIntro.running) return super.dispatchKeyEvent(event)
 		if (event.action == KeyEvent.ACTION_DOWN) intro?.skip()
 		return true
@@ -181,7 +202,25 @@ class MainActivity : FragmentActivity() {
 		.any { it.onKeyEvent(keyCode, event) }
 
 	override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean =
-		onKeyEvent(keyCode, event) || super.onKeyDown(keyCode, event)
+		onKeyEvent(keyCode, event) || openMenuFromEdge(keyCode) || super.onKeyDown(keyCode, event)
+
+	/** Left opens the menu once there is nothing further to the left. */
+	private fun openMenuFromEdge(keyCode: Int): Boolean {
+		if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT) return false
+		val focused = currentFocus ?: return false
+		val next = focused.focusSearch(View.FOCUS_LEFT)
+		return (next == null || next == focused) && BettsDrawer.openFromEdge()
+	}
+
+	/** What the menu should mark as the current page, or null where it stays closed. */
+	private fun menuPlace(): String? = when (val page = supportFragmentManager.findFragmentById(R.id.container)) {
+		is HomeFragment -> BettsDrawer.HOME
+		is FavoritesFragment -> BettsDrawer.FAVORITES
+		is SearchFragment -> BettsDrawer.SEARCH
+		is CustomPlaybackOverlayFragment, is VideoPlayerFragment, is PhotoPlayerFragment, is AudioNowPlayingFragment,
+		is LiveTvGuideFragment, is NextUpFragment, is StillWatchingFragment, null -> null
+		else -> page.arguments?.getString(Extras.Folder).orEmpty().ifEmpty { "page" }
+	}
 
 	override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean =
 		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)

@@ -1,0 +1,35 @@
+#!/bin/bash
+# The side menu from every page, the Favorites page, and that Left never surprises anyone.
+. .github/screens/lib.sh
+A=tv.betts.app; adb install -g out/betts-tv.apk; adb logcat -G 16M
+S=$A/org.jellyfin.androidtv.ui.startup.StartupActivity
+look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml; }
+where() { look; if grep -q 'text="Switch profile"' u.xml; then m=MENU; else m=page; fi
+  echo "STEP $1: $m, selected: $(python3 -c "
+import re
+t=open('u.xml').read()
+for m in re.finditer(r'<node [^>]*focused=\"true\"[^>]*>',t):
+    if 'ComposeView' in m[0]: continue
+    d=re.search(r'content-desc=\"([^\"]+)\"',m[0]); w=re.findall(r'text=\"([^\"]+)\"',t[m.start():m.start()+1800])[:1]
+    print((d[1] if d else '')+' '+(w[0] if w else ''),re.search(r'bounds=\"([^\"]*)\"',m[0])[1],end='; ')")"; }
+for try in 1 2 3 4; do adb shell am force-stop $A; sleep 4; adb shell am start -n $S >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
+key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
+key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18; shot home
+key $LEFT; sleep 2; where "Left on the first banner title"; shot menu-home
+key $RIGHT; sleep 2; where "Right closes it"
+key $RIGHT $RIGHT $RIGHT; sleep 1; key $LEFT $LEFT; sleep 1; where "Left on a later title goes back a title"
+key $DOWN; sleep 3; where "first library card"; key $LEFT; sleep 2; where "Left on it"; key $BACK; sleep 2; where "Back closes it"
+key $RIGHT; key $DOWN; sleep 2; key $RIGHT $RIGHT $RIGHT; adb shell input keyevent $LEFT $LEFT $LEFT $LEFT $LEFT $LEFT; sleep 2; where "rushing back to the start"; key $LEFT; sleep 2; where "one more"; key $DOWN $DOWN; sleep 1; where "two down"; key $BACK; sleep 2
+key $LEFT; sleep 2; key $DOWN $OK; sleep 7; where "favorites, still empty"; shot favorites-empty
+key $UP; sleep 1; key $LEFT $LEFT $LEFT; sleep 1; where "at the menu button"; key $OK; sleep 2; where "menu from its button"; shot menu-favorites
+key $DOWN $DOWN; sleep 1; where "first library"; key $OK; sleep 7; where "library opened"; shot library
+key $RIGHT; sleep 1; key $LEFT; sleep 1; where "back at the first poster"; key $LEFT; sleep 2; where "menu from the library"; shot menu-library; key $BACK; sleep 2
+key $OK; sleep 7; where "title page"; key $RIGHT $RIGHT; sleep 1; key $OK; sleep 3; shot hearted; key $LEFT $LEFT; sleep 1; where "at Play"; key $LEFT; sleep 2; where "menu from the title page"; shot menu-title
+key $DOWN; sleep 1; where "one down"; key $BACK; sleep 1; key $LEFT; sleep 2; key $UP $UP; sleep 1; where "two up"; key $OK; sleep 8; where "favorites"; shot favorites
+key $OK; sleep 7; shot favorite-opened; key $BACK; sleep 5; where "back on the favorite"
+key $LEFT; sleep 2; key $DOWN $DOWN $DOWN $OK; sleep 7; shot second-library; key $BACK; sleep 5; where "Back from a library goes home"; shot home-again
+key $LEFT; sleep 2; key $DOWN $DOWN $OK; sleep 7; key $BACK; sleep 2; where "search"; shot search
+key $BACK; sleep 5; where "home once more"; key $OK; sleep 9; key $LEFT; sleep 2; where "Left while playing"; shot playing; key $BACK $BACK; sleep 4
+adb shell dumpsys gfxinfo $A reset >/dev/null; for i in 1 2 3 4 5 6; do key $LEFT; sleep 1; key $BACK; sleep 1; done; echo "STEP opening and closing 6 times: $(adb shell dumpsys gfxinfo $A | grep -E 'Total frames|Janky frames:|50th perc|90th perc' | sed 's/^ *//' | tr '\n' ';')"
+echo "STEP memory: $(adb shell dumpsys meminfo $A | grep -E 'TOTAL PSS' | sed 's/  */ /g')"
+echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

@@ -223,7 +223,8 @@ fun BettsBanner(
 					modifier = Modifier
 						.focusRequester(focusRequester)
 						.onDirection(
-							left = { step(-1) },
+							// At the first title there is nothing further back but the menu
+							left = { if (state.index > 0) step(-1) else BettsDrawer.openFromEdge() },
 							right = if (title?.playable == true) null else ({ step(1) }),
 							down = onDown,
 						),

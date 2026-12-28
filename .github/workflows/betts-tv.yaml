@@ -5,7 +5,7 @@ name: Betts.TV
 #   1.2.0-beta.1 on the beta branch goes to TVs with beta updates turned on, and nobody else
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, next]
   workflow_dispatch:
     inputs:
       version:

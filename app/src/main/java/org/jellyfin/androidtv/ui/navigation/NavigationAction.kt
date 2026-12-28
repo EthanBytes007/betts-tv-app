@@ -12,12 +12,19 @@ sealed interface NavigationAction {
 		val addToBackStack: Boolean,
 		val replace: Boolean,
 		val clear: Boolean,
+		/** Leaves only the home screen underneath, whatever was open before. */
+		val overHome: Boolean = false,
 	) : NavigationAction
 
 	/**
 	 * Go back to the previous fragment manager state.
 	 */
 	data object GoBack : NavigationAction
+
+	/**
+	 * Go back to the home screen, however many pages are open.
+	 */
+	data object GoHome : NavigationAction
 
 	/**
 	 * Do nothing.
