@@ -151,7 +151,8 @@ class BettsMenu @JvmOverloads constructor(
 		fun width(): Int {
 			val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
 			val widest = items.indices.maxOf { getView(it, null, null).apply { measure(any, any) }.measuredWidth }
-			return widest.coerceIn(dp(200), dp(440))
+			// A little more, or the last letters are cut off by the rounded selection
+			return (widest + dp(16)).coerceIn(dp(200), dp(520))
 		}
 	}
 }
