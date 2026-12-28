@@ -13,14 +13,29 @@ start; key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENT
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
 open_movie() { key $DOWN; sleep 2; key $OK; sleep 7; for i in $(seq "$1"); do key $RIGHT; done; key $OK; sleep 7; }
 tracks() { echo "STEP $1 tracks before the switch:"; adb logcat -d | grep -oE "track [^ ]+ group .* trackType 1 .*" | tail -3 | sed 's/^/STEP   /'; plays "$1" 4; }
-back_to_page() { key $BACK $BACK; sleep 5; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml; echo "STEP $1 shows: $(grep -oE 'content-desc="(Version|Audio|Subtitles), [^"]*"' u.xml | tr '\n' ' ')"; }
+dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull -q /sdcard/u.xml u.xml; }
+on_page() { dump; grep -qE 'content-desc="(Audio|Video), ' u.xml; }
+back_to_page() { for try in 1 2 3; do key $BACK; sleep 4; on_page && break; done; echo "STEP $1 shows: $(grep -oE 'content-desc="(Version|Audio|Subtitles), [^"]*"' u.xml | tr '\n' ' ')"; }
+to() { # moves down or up to the line that starts with this
+  for try in 1 2 3 4 5 6; do dump; python3 -c "
+import re,sys
+for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
+    if 'focused=\"true\"' in n and re.search(r'content-desc=\"'+sys.argv[1],n): sys.exit(0)
+sys.exit(1)" "$1" && return; key "$2"; done; echo "STEP couldn't get to $1"; }
+play() { key $UP $UP $UP; sleep 1; on_page || { echo "STEP lost the page"; }; to_play; adb logcat -c; key $OK; sleep 10; }
+to_play() { for try in 1 2 3 4; do dump; python3 -c "
+import re,sys
+for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
+    if 'focused=\"true\"' in n:
+        y=int(re.search(r'bounds=\"\[\d+,(\d+)',n)[1]); sys.exit(0 if 280<y<440 else 1)
+sys.exit(1)" && return; key $DOWN; done; }
 open_movie 2; shot first
 adb logcat -c; key $OK; sleep 9; tracks "nothing picked"
-key $OK; sleep 1; key $DOWN; sleep 1; key $RIGHT $RIGHT $RIGHT $RIGHT; sleep 1; shot player-audio-button; adb logcat -c; key $OK; sleep 2; shot player-audio-menu; key $DOWN $OK; sleep 4; tracks "Spanish picked in the player"
-key $BACK; back_to_page "page after the player"; shot page-after-player
-adb logcat -c; key $DOWN $OK; sleep 1; key $DOWN $OK; sleep 1; key $UP $OK; sleep 9; tracks "commentary picked on the page"; back_to_page "page after commentary"
-key $DOWN $DOWN; key $OK; sleep 1; key $UP $UP $UP $OK; sleep 1; key $UP $UP $OK; adb logcat -c; sleep 9; shot no-subtitles; tracks "subtitles off"; back_to_page "page after off"
-key $DOWN $DOWN $DOWN; sleep 3; where cast; shot cast; key $DOWN; sleep 3; where similar; shot similar; key $BACK; sleep 5
-key $DOWN; key $LEFT; sleep 1; where "library"; key $OK; sleep 7; shot versions; key $DOWN; sleep 1; where "version"; key $OK; sleep 2; shot version-menu; key $DOWN $OK; sleep 4; where "after version"; shot version-picked
-key $UP; key $OK; sleep 9; back_to_page "page after the other version"
+key $OK; sleep 1; key $DOWN; sleep 1; key $RIGHT $RIGHT $RIGHT; sleep 1; adb logcat -c; key $OK; sleep 2; shot player-audio-menu; key $DOWN $OK; sleep 4; tracks "Spanish picked in the player"
+back_to_page "page after the player"; shot page-after-player
+to Audio $DOWN; key $OK; sleep 1; key $DOWN $OK; sleep 1; play; tracks "commentary picked on the page"; back_to_page "page after commentary"
+to Subtitles $DOWN; key $OK; sleep 1; key $UP $UP $UP $OK; sleep 1; play; shot no-subtitles; tracks "subtitles off"; back_to_page "page after off"
+to Subtitles $DOWN; key $DOWN; sleep 3; where cast; shot cast; key $DOWN; sleep 3; where similar; shot similar; key $BACK; sleep 5
+key $DOWN; key $LEFT; sleep 1; key $OK; sleep 7; shot versions; to Version $DOWN; key $OK; sleep 2; shot version-menu; key $DOWN $OK; sleep 4; where "after version"; shot version-picked
+play; back_to_page "page after the other version"
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
