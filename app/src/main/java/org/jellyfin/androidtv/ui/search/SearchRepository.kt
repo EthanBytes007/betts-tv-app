@@ -8,7 +8,9 @@ import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 
@@ -17,6 +19,9 @@ interface SearchRepository {
 		searchTerm: String,
 		itemTypes: Collection<BaseItemKind>,
 	): Result<List<BaseItemDto>>
+
+	/** The movies and shows that were added last. */
+	suspend fun newest(): Result<List<BaseItemDto>>
 }
 
 class SearchRepositoryImpl(
@@ -24,6 +29,24 @@ class SearchRepositoryImpl(
 ) : SearchRepository {
 	companion object {
 		private const val QUERY_LIMIT = 25
+		private const val NEWEST_LIMIT = 15
+	}
+
+	override suspend fun newest(): Result<List<BaseItemDto>> = try {
+		val request = GetItemsRequest(
+			includeItemTypes = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+			sortBy = setOf(ItemSortBy.DATE_CREATED),
+			sortOrder = setOf(SortOrder.DESCENDING),
+			limit = NEWEST_LIMIT,
+			imageTypeLimit = 1,
+			fields = ItemRepository.browseFields,
+			recursive = true,
+			enableTotalRecordCount = false,
+		)
+		Result.success(withContext(Dispatchers.IO) { apiClient.itemsApi.getItems(request).content }.items)
+	} catch (e: ApiClientException) {
+		Timber.w(e, "Failed to get the newest items")
+		Result.failure(e)
 	}
 
 	override suspend fun search(
@@ -35,7 +58,7 @@ class SearchRepositoryImpl(
 			limit = QUERY_LIMIT,
 			imageTypeLimit = 1,
 			includeItemTypes = itemTypes,
-			fields = ItemRepository.itemFields,
+			fields = ItemRepository.browseFields,
 			recursive = true,
 			enableTotalRecordCount = false,
 		)

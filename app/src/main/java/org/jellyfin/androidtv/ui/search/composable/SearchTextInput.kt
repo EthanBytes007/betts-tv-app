@@ -1,13 +1,16 @@
 package org.jellyfin.androidtv.ui.search.composable
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,44 +21,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.CircularProgressIndicator
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.ProvideTextStyle
+import org.jellyfin.androidtv.ui.base.Text
 
+private const val HINT_ALPHA = 0.7f
+
+/** Fills with the look's color when selected, like every button. */
 @Composable
 fun SearchTextInput(
-	query: String,
-	onQueryChange: (query: String) -> Unit,
+	query: TextFieldValue,
+	loading: Boolean,
+	onQueryChange: (query: TextFieldValue) -> Unit,
 	onQuerySubmit: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
+	val colors = JellyfinTheme.colorScheme
+	val (container, ink) = if (focused) colors.buttonFocused to colors.onButtonFocused else colors.button to colors.onButton
 
-	val color = when {
-		focused -> JellyfinTheme.colorScheme.inputFocused to JellyfinTheme.colorScheme.onInputFocused
-		else -> JellyfinTheme.colorScheme.input to JellyfinTheme.colorScheme.onInput
-	}
-
-	ProvideTextStyle(
-		LocalTextStyle.current.copy(
-			color = color.second,
-			fontSize = 16.sp,
-		)
-	) {
+	ProvideTextStyle(LocalTextStyle.current.copy(color = ink, fontSize = 18.sp)) {
 		BasicTextField(
 			modifier = modifier,
 			value = query,
 			singleLine = true,
 			interactionSource = interactionSource,
-			onValueChange = { onQueryChange(it) },
+			onValueChange = onQueryChange,
 			keyboardActions = KeyboardActions { onQuerySubmit() },
 			keyboardOptions = KeyboardOptions.Default.copy(
 				keyboardType = KeyboardType.Text,
@@ -67,17 +70,22 @@ fun SearchTextInput(
 				showKeyboardOnFocus = true,
 			),
 			textStyle = LocalTextStyle.current,
-			cursorBrush = SolidColor(color.first),
+			cursorBrush = SolidColor(ink),
 			decorationBox = { innerTextField ->
 				Row(
 					verticalAlignment = Alignment.CenterVertically,
 					modifier = Modifier
-						.border(2.dp, color.first, RoundedCornerShape(percent = 30))
-						.padding(12.dp)
+						.background(container, CircleShape)
+						.height(48.dp)
+						.padding(horizontal = 18.dp)
 				) {
-					Icon(ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null)
+					Icon(ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
 					Spacer(Modifier.width(12.dp))
-					innerTextField()
+					Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+						if (query.text.isEmpty()) Text(stringResource(R.string.betts_search_hint), color = ink.copy(alpha = HINT_ALPHA), maxLines = 1)
+						innerTextField()
+					}
+					if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = ink)
 				}
 			}
 		)

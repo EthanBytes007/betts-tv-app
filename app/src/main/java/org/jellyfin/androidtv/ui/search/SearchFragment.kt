@@ -4,31 +4,62 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
-import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.content
-import androidx.leanback.app.RowsSupportFragment
-import androidx.lifecycle.Lifecycle
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsCards
+import org.jellyfin.androidtv.betts.BettsLoading
+import org.jellyfin.androidtv.betts.BettsRecentSearches
+import org.jellyfin.androidtv.betts.BettsRow
+import org.jellyfin.androidtv.betts.BettsRowName
+import org.jellyfin.androidtv.betts.cardToSelect
+import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
@@ -47,98 +78,230 @@ class SearchFragment : Fragment() {
 		inflater: LayoutInflater,
 		container: ViewGroup?,
 		savedInstanceState: Bundle?
-	) = content {
-		val viewModel = koinViewModel<SearchViewModel>()
-		val searchFragmentDelegate = koinInject<SearchFragmentDelegate> { parametersOf(requireContext()) }
-		var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-		val textInputFocusRequester = remember { FocusRequester() }
-		val resultFocusRequester = remember { FocusRequester() }
-		val speechRecognizerAvailability = rememberSpeechRecognizerAvailability()
+	) = content { SearchPage(arguments?.getString(EXTRA_QUERY)?.trim().orEmpty()) }
+}
 
-		LaunchedEffect(Unit) {
-			val extraQuery = arguments?.getString(EXTRA_QUERY)
-			if (!extraQuery.isNullOrBlank()) {
-				query = query.copy(text = extraQuery)
-				viewModel.searchImmediately(extraQuery)
-				resultFocusRequester.requestFocus()
-			} else {
-				textInputFocusRequester.requestFocus()
-			}
+private fun typed(text: String) = TextFieldValue(text, TextRange(text.length))
 
-			viewModel.searchResultsFlow.collect { results ->
-				searchFragmentDelegate.showResults(results)
-			}
+@Suppress("LongMethod")
+@Composable
+private fun SearchPage(startQuery: String) {
+	val context = LocalContext.current
+	val viewModel = koinViewModel<SearchViewModel>()
+	val delegate = koinInject<SearchFragmentDelegate> { parametersOf(context) }
+	val recentSearches = koinInject<BettsRecentSearches>()
+	val background = koinInject<BackgroundService>()
+
+	val state by viewModel.state.collectAsState()
+	val newest by viewModel.newest.collectAsState()
+	var recent by remember { mutableStateOf(recentSearches.all) }
+	var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(typed(startQuery)) }
+
+	// The card that was opened, to come back to it
+	var opened by rememberSaveable { mutableStateOf<String?>(null) }
+	// Someone is done typing or came back, so the selection goes to the results as soon as they're there
+	var waiting by remember { mutableStateOf(opened != null || query.text.isNotBlank()) }
+	var select by remember { mutableStateOf<String?>(null) }
+
+	val field = remember { FocusRequester() }
+	val parking = remember { FocusRequester() }
+	val message = remember { FocusRequester() }
+
+	val blank = query.text.isBlank()
+	val justAdded = stringResource(R.string.betts_just_added)
+	val rows = when {
+		blank -> listOf(BettsRow(justAdded, newest.orEmpty()))
+		else -> state.groups.map { BettsRow(stringResource(it.labelRes), it.items) }
+	}.filter { it.items.isNotEmpty() }
+	val shownFor = if (blank) "" else state.query
+	val list = remember(shownFor) { LazyListState() }
+	val showRecent = blank && recent.isNotEmpty()
+
+	fun change(new: TextFieldValue) {
+		if (new.text != query.text) {
+			opened = null
+			waiting = false
 		}
+		query = new
+	}
 
-		Column {
-			MainToolbar(MainToolbarActiveButton.Search)
+	fun submit() {
+		if (query.text.isBlank()) return
+		viewModel.searchImmediately(query.text)
+		waiting = true
+		// The selection has to leave the field right away, or some TVs keep their keyboard on the screen
+		parking.requestFocus()
+	}
 
-			Row(
-				horizontalArrangement = Arrangement.spacedBy(12.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				modifier = Modifier
-					.focusRestorer()
-					.focusGroup()
-					.padding(horizontal = 48.dp)
-			) {
-				if (speechRecognizerAvailability) {
-					SearchVoiceInput(
-						onQueryChange = { query = query.copy(text = it) },
-						onQuerySubmit = {
-							viewModel.searchImmediately(query.text)
-							resultFocusRequester.requestFocus()
-						}
-					)
+	fun searchFor(text: String) {
+		change(typed(text))
+		submit()
+	}
+
+	LaunchedEffect(Unit) {
+		if (query.text.isNotBlank()) viewModel.searchImmediately(query.text)
+		if (waiting) parking.requestFocus() else field.requestFocus()
+	}
+
+	LaunchedEffect(waiting, state, newest, query.text) {
+		if (!waiting) return@LaunchedEffect
+		if (if (blank) newest == null else state.loading || state.query != query.text.trim()) return@LaunchedEffect
+
+		val target = cardToSelect(rows, opened)
+		when {
+			target != null -> {
+				if (!blank) {
+					recentSearches.add(state.query)
+					recent = recentSearches.all
 				}
-
-				SearchTextInput(
-					query = query.text,
-					onQueryChange = {
-						query = query.copy(text = it)
-						viewModel.searchDebounced(query.text)
-					},
-					onQuerySubmit = {
-						viewModel.searchImmediately(query.text)
-						// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
-						// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
-						resultFocusRequester.requestFocus()
-					},
-					modifier = Modifier
-						.weight(1f)
-						.focusRequester(textInputFocusRequester),
-				)
+				list.scrollToItem(target.first + if (showRecent) 1 else 0)
+				select = target.second
 			}
 
-			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
-			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
-			// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
-			var rowsSupportFragment by remember { mutableStateOf<RowsSupportFragment?>(null) }
+			blank -> {
+				field.requestFocus()
+				waiting = false
+			}
 
-			AndroidFragment<RowsSupportFragment>(
-				modifier = Modifier
-					.focusGroup()
-					.focusRequester(resultFocusRequester)
-					.focusProperties {
-						onExit = {
-							val isFirstRowSelected = rowsSupportFragment?.selectedPosition?.let { it <= 0 } ?: false
-							if (requestedFocusDirection != FocusDirection.Up || !isFirstRowSelected) {
-								cancelFocusChange()
-							} else {
-								rowsSupportFragment?.selectedPosition = 0
-								rowsSupportFragment?.verticalGridView?.clearFocus()
-							}
-						}
-					}
-					.padding(top = 5.dp)
-					.fillMaxSize(),
-				maxLifecycle = Lifecycle.State.RESUMED,
-				onUpdate = { fragment ->
-					rowsSupportFragment = fragment
-					fragment.adapter = searchFragmentDelegate.rowsAdapter
-					fragment.onItemViewClickedListener = searchFragmentDelegate.onItemViewClickedListener
-					fragment.onItemViewSelectedListener = searchFragmentDelegate.onItemViewSelectedListener
-				}
-			)
+			else -> {
+				withFrameNanos { }
+				message.requestFocus()
+				waiting = false
+			}
 		}
 	}
+
+	Column {
+		MainToolbar(MainToolbarActiveButton.Search)
+
+		Row(
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			modifier = Modifier
+				.onFocusChanged { if (it.hasFocus) background.clearBackgrounds() }
+				.focusRestorer(field)
+				.focusGroup()
+				.padding(horizontal = 48.dp)
+		) {
+			if (rememberSpeechRecognizerAvailability()) {
+				SearchVoiceInput(onQueryChange = { change(typed(it)) }, onQuerySubmit = ::submit)
+			}
+
+			SearchTextInput(
+				query = query,
+				loading = state.loading,
+				onQueryChange = {
+					val new = it.text != query.text
+					change(it)
+					if (new) viewModel.searchDebounced(it.text)
+				},
+				onQuerySubmit = ::submit,
+				modifier = Modifier
+					.weight(1f)
+					.focusRequester(field),
+			)
+		}
+
+		// Holds the selection until there is something to select
+		Box(
+			Modifier
+				.size(1.dp)
+				.focusRequester(parking)
+				.focusProperties { canFocus = waiting }
+				.focusable()
+		)
+
+		when {
+			!blank && state.failed -> Message(
+				title = stringResource(R.string.betts_search_failed),
+				tip = stringResource(R.string.betts_search_failed_tip),
+				button = stringResource(R.string.betts_try_again),
+				focusRequester = message,
+				onClick = ::submit,
+			)
+
+			!blank && rows.isEmpty() && (state.loading || state.query.isEmpty()) || blank && newest == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				BettsLoading(Modifier.size(76.dp))
+			}
+
+			!blank && rows.isEmpty() -> Message(
+				title = stringResource(R.string.betts_nothing_found, state.query),
+				tip = stringResource(R.string.betts_nothing_found_tip),
+				button = stringResource(R.string.betts_change_search),
+				focusRequester = message,
+				onClick = { field.requestFocus() },
+			)
+
+			else -> key(shownFor) {
+				LazyColumn(
+					state = list,
+					contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp),
+					verticalArrangement = Arrangement.spacedBy(18.dp),
+					modifier = Modifier.fillMaxSize().focusGroup(),
+				) {
+					if (showRecent) item(key = "recent") {
+						Recent(
+							searches = recent,
+							onSearch = ::searchFor,
+							onClear = {
+								recentSearches.clear()
+								recent = emptyList()
+								waiting = true
+								parking.requestFocus()
+							},
+						)
+					}
+
+					items(rows, key = { it.name }) { row ->
+						BettsCards(
+							row = row,
+							select = select,
+							onSelected = {
+								select = null
+								waiting = false
+							},
+							onFocus = background::setBackground,
+							onOpen = { item, card ->
+								opened = card
+								if (!blank) recentSearches.add(state.query)
+								delegate.open(item)
+							},
+						)
+					}
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun Recent(searches: List<String>, onSearch: (String) -> Unit, onClear: () -> Unit) = Column {
+	BettsRowName(stringResource(R.string.betts_recent_searches))
+	LazyRow(
+		contentPadding = PaddingValues(horizontal = 48.dp),
+		horizontalArrangement = Arrangement.spacedBy(10.dp),
+		modifier = Modifier.focusRestorer().focusGroup(),
+	) {
+		items(searches) { search ->
+			Button(onClick = { onSearch(search) }) {
+				Icon(ImageVector.vectorResource(R.drawable.ic_time), contentDescription = null, modifier = Modifier.size(16.dp))
+				Spacer(Modifier.width(8.dp))
+				Text(search, maxLines = 1)
+			}
+		}
+		item { Button(onClick = onClear) { Text(stringResource(R.string.betts_clear), maxLines = 1) } }
+	}
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun Message(title: String, tip: String, button: String, focusRequester: FocusRequester, onClick: () -> Unit) = Column(
+	horizontalAlignment = Alignment.CenterHorizontally,
+	modifier = Modifier.fillMaxSize().padding(top = 64.dp),
+) {
+	Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.W600)
+	Spacer(Modifier.height(8.dp))
+	Text(tip, color = Color(0xB3FFFFFF), fontSize = 15.sp)
+	Spacer(Modifier.height(20.dp))
+	Button(onClick = onClick, modifier = Modifier.focusRequester(focusRequester)) { Text(button, fontWeight = FontWeight.W600) }
 }

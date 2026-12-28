@@ -281,6 +281,17 @@
     <string name="lbl_image_size">Image size</string>
     <string name="lbl_my_media">My media</string>
     <string name="pref_theme_dark">Dark</string>
+    <string name="betts_shows" translatable="false">Shows</string>
+    <string name="betts_search_hint" translatable="false">Movies, shows, people…</string>
+    <string name="betts_recent_searches" translatable="false">Recent searches</string>
+    <string name="betts_clear" translatable="false">Clear</string>
+    <string name="betts_just_added" translatable="false">Just added</string>
+    <string name="betts_nothing_found" translatable="false">Nothing found for “%1$s”</string>
+    <string name="betts_nothing_found_tip" translatable="false">Check the spelling, or try fewer words.</string>
+    <string name="betts_change_search" translatable="false">Change search</string>
+    <string name="betts_search_failed" translatable="false">Search isn’t working right now</string>
+    <string name="betts_search_failed_tip" translatable="false">The server didn’t answer. Try again in a moment.</string>
+    <string name="betts_try_again" translatable="false">Try again</string>
     <string name="betts_director" translatable="false">Director</string>
     <string name="betts_writer" translatable="false">Writer</string>
     <string name="betts_studio" translatable="false">Studio</string>
