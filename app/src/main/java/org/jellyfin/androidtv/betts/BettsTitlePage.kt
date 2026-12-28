@@ -33,7 +33,7 @@ import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.InfoRowCommunityRating
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.InfoRowCriticRating
-import org.jellyfin.androidtv.ui.composable.getResolutionName
+import org.jellyfin.androidtv.ui.composable.resolutionNameOrNull
 import org.jellyfin.androidtv.ui.itemdetail.MyDetailsOverviewRow
 import org.jellyfin.androidtv.util.dp
 import org.jellyfin.androidtv.util.getTimeFormatter
@@ -173,7 +173,7 @@ private fun name(stream: MediaStream) = stream.displayTitle ?: stream.title ?: s
 
 /** Short, because the names that come with files can be longer than the screen. */
 private fun picture(stream: MediaStream): String {
-	val size = stream.width?.let { width -> stream.height?.let { height -> getResolutionName(width, height, stream.isInterlaced) } }
+	val size = stream.width?.let { width -> stream.height?.let { height -> (resolutionNameOrNull(width, height, stream.isInterlaced) ?: "SD") } }
 	val range = when (stream.videoRangeType) {
 		VideoRangeType.HDR10 -> "HDR10"
 		VideoRangeType.HDR10_PLUS -> "HDR10+"
