@@ -37,6 +37,13 @@ fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 	}
 }
 
+/** For a list that moves the selection by itself: Left on the first card opens the menu. */
+fun BaseGridView.openMenuFromEdge() = setOnKeyInterceptListener { event ->
+	val focused = findFocus()?.takeIf { it != this }
+	if (event.action != KeyEvent.ACTION_DOWN || event.keyCode != KeyEvent.KEYCODE_DPAD_LEFT || focused == null) return@setOnKeyInterceptListener false
+	focused.isLeftmost(focused.focusSearch(View.FOCUS_LEFT)).also { if (it) BettsDrawer.openFromEdge() }
+}
+
 /** Moves the selection as usual, unless it would leave this list. */
 private fun BaseGridView.moveInside(direction: Int, onEdge: () -> Unit = {}): Boolean {
 	val focused = findFocus()?.takeIf { it != this } ?: return false
