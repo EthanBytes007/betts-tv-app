@@ -20,6 +20,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -290,13 +293,22 @@ private class GlowPainter(private val piece: BettsPiece.Glow) : Painter() {
 private val WIPE_EASING = CubicBezierEasing(0.3f, 0f, 0.15f, 1f)
 
 private class PicturePainter(private val piece: BettsPiece.Picture, private val image: ImageBitmap) : Painter() {
+	private val wave = if (piece.wave > 0f) BettsWave(image.asAndroidBitmap(), piece.wave) else null
+	private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) {
 		val faded = if (piece.fadeIn > 0f) (time / piece.fadeIn).coerceIn(0f, 1f) else 1f
 		val x = piece.box.x + piece.sway * sin(time / piece.every * TURN / 2f)
 		val shown = piece.wipe?.let { WIPE_EASING.transform(((time - it.wait) / it.seconds).coerceIn(0f, 1f)) } ?: 1f
 		if (shown <= 0f) return
 		scope.clipRect(left = -STAGE_WIDTH, right = if (shown < 1f) x + piece.box.width * shown else 2f * STAGE_WIDTH, top = -STAGE_HEIGHT, bottom = 2f * STAGE_HEIGHT) {
-			place(image, x, piece.box.y, piece.box.width, piece.box.height, piece.opacity.pulse(time, piece.every) * faded * strength)
+			val alpha = piece.opacity.pulse(time, piece.every) * faded * strength
+			if (wave == null) {
+				place(image, x, piece.box.y, piece.box.width, piece.box.height, alpha)
+			} else drawIntoCanvas { canvas ->
+				paint.alpha = (255 * alpha.coerceIn(0f, 1f)).roundToInt()
+				wave.draw(canvas.nativeCanvas, x, piece.box.y, piece.box.width, piece.box.height, time, paint)
+			}
 		}
 	}
 }

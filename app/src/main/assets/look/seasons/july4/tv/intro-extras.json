@@ -60,6 +60,29 @@
    ]
   },
   {
+   "type": "image",
+   "src": "scenery.webp",
+   "from": 1.72,
+   "seconds": 0.9,
+   "rise": 170,
+   "opacity": 1
+  },
+  {
+   "type": "image",
+   "src": "flag.webp",
+   "from": 1.72,
+   "seconds": 0.9,
+   "rise": 170,
+   "opacity": 1,
+   "box": [
+    134,
+    240,
+    400,
+    210.5
+   ],
+   "wave": 16
+  },
+  {
    "type": "burst",
    "src": [
     "item-1.webp",

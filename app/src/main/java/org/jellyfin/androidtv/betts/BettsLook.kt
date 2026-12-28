@@ -291,9 +291,9 @@ sealed interface BettsPiece {
 	/** Draws itself in from left to right. */
 	data class Wipe(val wait: Float, val seconds: Float)
 
-	data class Picture(val src: String, val box: Area, val opacity: Span, val every: Float, val sway: Float, val fadeIn: Float, val wipe: Wipe?) : BettsPiece {
+	data class Picture(val src: String, val box: Area, val opacity: Span, val every: Float, val sway: Float, val fadeIn: Float, val wipe: Wipe?, val wave: Float) : BettsPiece {
 		override val pictures get() = listOf(src)
-		override val moves get() = opacity.from != opacity.to || sway != 0f || fadeIn > 0f || wipe != null
+		override val moves get() = opacity.from != opacity.to || sway != 0f || fadeIn > 0f || wipe != null || wave > 0f
 	}
 
 	data class Blink(val src: List<String>, val box: Area, val every: Float) : BettsPiece {
@@ -352,7 +352,7 @@ sealed interface BettsPiece {
 			return when (json.text("type")) {
 				"gradient" -> Gradient(stops())
 				"glow" -> at().let { (x, y) -> Glow(x, y, number("size", 300f).coerceAtLeast(1f), stops(), span("opacity", 1f), every(8f)) }
-				"image" -> Picture(src(), box(), span("opacity", 1f), every(8f), number("sway", 0f), number("fadeIn", 0f), wipe())
+				"image" -> Picture(src(), box(), span("opacity", 1f), every(8f), number("sway", 0f), number("fadeIn", 0f), wipe(), number("wave", 0f))
 				"blink" -> Blink(json.getValue("src").jsonArray.map { it.jsonPrimitive.content }, box(), every(4f))
 				"fall" -> Fall(
 					count = (json.whole("count") ?: 40).coerceIn(1, 150),

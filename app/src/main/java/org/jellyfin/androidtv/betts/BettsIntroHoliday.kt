@@ -165,6 +165,7 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 		val seconds = effect.number("seconds")
 		val rise = effect.number("rise", 0f)
 		val most = effect.number("opacity", 1f)
+		val wave = effect.number("wave", 0f).takeIf { it > 0f }?.let { BettsWave(look, it) }
 		return { canvas, t ->
 			val u = 1f - (1f - part(t, start, start + seconds)).pow(3)
 			if (u > 0f) {
@@ -172,7 +173,8 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 				paint.alpha = opacity(u * most)
 				val top = box[1] + (1f - u) * rise
 				to.set(box[0], top, box[0] + box[2], top + box[3])
-				canvas.drawBitmap(look, null, to, paint)
+				if (wave != null) wave.draw(canvas, to.left, to.top, to.width(), to.height(), t, paint)
+				else canvas.drawBitmap(look, null, to, paint)
 			}
 		}
 	}
