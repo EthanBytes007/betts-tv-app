@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -240,12 +241,14 @@ private fun Entry(@DrawableRes icon: Int, name: String, here: Boolean, start: Bo
 	val requester = remember { FocusRequester() }
 	var selected by remember { mutableStateOf(false) }
 
-	if (start) LaunchedEffect(Unit) {
-		// The window takes a moment before it lets anything be selected
-		repeat(10) {
+	// Nothing can be selected until the menu's own window has the remote
+	val ready = LocalWindowInfo.current.isWindowFocused
+	if (start) LaunchedEffect(ready) {
+		if (!ready) return@LaunchedEffect
+		repeat(20) {
 			if (selected) return@LaunchedEffect
 			requester.requestFocus()
-			delay(40)
+			delay(50)
 		}
 	}
 
