@@ -9,10 +9,8 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.DisplayMetrics;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
-import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -33,15 +31,14 @@ import androidx.leanback.widget.RowPresenter;
 import androidx.lifecycle.Lifecycle;
 
 import org.jellyfin.androidtv.betts.BettsFocusKt;
-import org.jellyfin.androidtv.betts.BettsMenu;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.betts.BettsThemeMusic;
+import org.jellyfin.androidtv.betts.BettsTracks;
 import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.constant.CustomMessage;
 import org.jellyfin.androidtv.constant.QueryType;
 import org.jellyfin.androidtv.data.model.ChapterItemInfo;
 import org.jellyfin.androidtv.data.model.DataRefreshService;
-import org.jellyfin.androidtv.data.model.InfoItem;
 import org.jellyfin.androidtv.data.querying.GetAdditionalPartsRequest;
 import org.jellyfin.androidtv.data.querying.GetSpecialsRequest;
 import org.jellyfin.androidtv.data.querying.GetTrailersRequest;
@@ -49,7 +46,6 @@ import org.jellyfin.androidtv.data.repository.CustomMessageRepository;
 import org.jellyfin.androidtv.data.service.BackgroundService;
 import org.jellyfin.androidtv.databinding.FragmentFullDetailsBinding;
 import org.jellyfin.androidtv.preference.UserPreferences;
-import org.jellyfin.androidtv.preference.constant.ClockBehavior;
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel;
 import org.jellyfin.androidtv.ui.RecordPopup;
 import org.jellyfin.androidtv.ui.RecordingIndicatorView;
@@ -69,7 +65,6 @@ import org.jellyfin.androidtv.ui.presentation.InfoCardPresenter;
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.MyDetailsOverviewRowPresenter;
 import org.jellyfin.androidtv.util.CoroutineUtils;
-import org.jellyfin.androidtv.util.DateTimeExtensionsKt;
 import org.jellyfin.androidtv.util.ImageHelper;
 import org.jellyfin.androidtv.util.KeyProcessor;
 import org.jellyfin.androidtv.util.MarkdownRenderer;
@@ -110,7 +105,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     private int BUTTON_SIZE;
 
     TextUnderButton mResumeButton;
-    private TextUnderButton mVersionsButton;
     TextUnderButton mPrevButton;
     private TextUnderButton mRecordButton;
     private TextUnderButton mRecSeriesButton;
@@ -134,8 +128,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     private MyDetailsOverviewRow mDetailsOverviewRow;
     private CustomListRowPresenter mListRowPresenter;
 
-    private Handler mLoopHandler = new Handler();
-    private Runnable mClockLoop;
 
     BaseItemDto mBaseItem;
 
@@ -150,6 +142,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     private final Lazy<ItemLauncher> itemLauncher = inject(ItemLauncher.class);
     private final Lazy<KeyProcessor> keyProcessor = inject(KeyProcessor.class);
     final Lazy<PlaybackHelper> playbackHelper = inject(PlaybackHelper.class);
+    private final Lazy<BettsTracks> tracks = inject(BettsTracks.class);
     private final Lazy<BettsThemeMusic> themeMusic = inject(BettsThemeMusic.class);
     private final Lazy<ImageHelper> imageHelper = inject(ImageHelper.class);
     private final Lazy<InteractionTrackerViewModel> interactionTracker = inject(InteractionTrackerViewModel.class);
@@ -228,11 +221,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     public void onResume() {
         super.onResume();
 
-        ClockBehavior clockBehavior = userPreferences.getValue().get(UserPreferences.Companion.getClockBehavior());
-        if (clockBehavior == ClockBehavior.ALWAYS || clockBehavior == ClockBehavior.IN_MENUS) {
-            startClock();
-        }
-
         if (mBaseItem != null) {
             backgroundService.getValue().setBackground(mBaseItem);
             themeMusic.getValue().enter(mBaseItem);
@@ -261,6 +249,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                             if (item == null) return null;
 
                             mBaseItem = item;
+                            mDetailsOverviewRow.followServer(item);
+                            if (mDorPresenter.getViewHolder() != null) mDorPresenter.getViewHolder().updateTracks(mDetailsOverviewRow);
                             if (mResumeButton != null) {
                                 boolean resumeVisible = (mBaseItem.getType() == BaseItemKind.SERIES && !mBaseItem.getUserData().getPlayed()) || JavaCompat.getCanResume(mBaseItem);
                                 mResumeButton.setVisibility(resumeVisible ? View.VISIBLE : View.GONE);
@@ -288,14 +278,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     @Override
     public void onPause() {
         super.onPause();
-        stopClock();
         themeMusic.getValue().leave();
-    }
-
-    @Override
-    public void onStop() {
-        super.onStop();
-        stopClock();
     }
 
     @Override
@@ -312,32 +295,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         }
 
         return false;
-    }
-
-    private void startClock() {
-        mClockLoop = new Runnable() {
-            @Override
-            public void run() {
-                if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
-                // View holder may be null when the base item is still loading - this is a rare case
-                // which generally happens when the server is unresponsive
-                MyDetailsOverviewRowPresenter.ViewHolder viewholder = mDorPresenter.getViewHolder();
-                if (viewholder == null) return;
-
-                if (mBaseItem != null && ((mBaseItem.getRunTimeTicks() != null && mBaseItem.getRunTimeTicks() > 0) || mBaseItem.getRunTimeTicks() != null)) {
-                    viewholder.setInfoValue3(getEndTime());
-                    mLoopHandler.postDelayed(this, 15000);
-                }
-            }
-        };
-
-        mLoopHandler.postDelayed(mClockLoop, 15000);
-    }
-
-    private void stopClock() {
-        if (mLoopHandler != null && mClockLoop != null) {
-            mLoopHandler.removeCallbacks(mClockLoop);
-        }
     }
 
     private static BaseItemKind[] buttonTypes = new BaseItemKind[]{
@@ -422,7 +379,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
             // Figure image size
             Double aspect = imageHelper.getValue().getImageAspectRatio(item, false);
-            posterHeight = Utils.convertDpToPixel(requireContext(), aspect > 1 ? 200 : 320);
+            posterHeight = Utils.convertDpToPixel(requireContext(), aspect > 1 ? 200 : 360);
 
             mDetailsOverviewRow = new MyDetailsOverviewRow(item);
 
@@ -430,41 +387,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             String primaryImageUrl = imageHelper.getValue().getPrimaryImageUrl(mBaseItem, false, null, posterHeight);
 
             mDetailsOverviewRow.setSummary(item.getOverview());
-            switch (item.getType()) {
-                case PERSON:
-                case MUSIC_ARTIST:
-                    break;
-                default:
-
-                    BaseItemPerson director = BaseItemExtensionsKt.getFirstPerson(item, PersonKind.DIRECTOR);
-
-                    InfoItem firstRow;
-                    if (item.getType() == BaseItemKind.SERIES) {
-                        firstRow = new InfoItem(
-                                getString(R.string.lbl_seasons),
-                                String.format("%d", Utils.getSafeValue(item.getChildCount(), 0)));
-                    } else {
-                        firstRow = new InfoItem(
-                                getString(R.string.lbl_directed_by),
-                                director != null ? director.getName() : getString(R.string.lbl_bracket_unknown));
-                    }
-                    mDetailsOverviewRow.setInfoItem1(firstRow);
-
-                    if ((item.getRunTimeTicks() != null && item.getRunTimeTicks() > 0) || item.getRunTimeTicks() != null) {
-                        mDetailsOverviewRow.setInfoItem2(new InfoItem(getString(R.string.lbl_runs), getRunTime()));
-                        ClockBehavior clockBehavior = userPreferences.getValue().get(UserPreferences.Companion.getClockBehavior());
-                        if (clockBehavior == ClockBehavior.ALWAYS || clockBehavior == ClockBehavior.IN_MENUS) {
-                            mDetailsOverviewRow.setInfoItem3(new InfoItem(getString(R.string.lbl_ends), getEndTime()));
-                        } else {
-                            mDetailsOverviewRow.setInfoItem3(new InfoItem());
-                        }
-                    } else {
-                        mDetailsOverviewRow.setInfoItem2(new InfoItem());
-                        mDetailsOverviewRow.setInfoItem3(new InfoItem());
-                    }
-
-            }
-
+            mDetailsOverviewRow.setOnVersion(FullDetailsFragment.this::showVersion);
             mDetailsOverviewRow.setImageDrawable(primaryImageUrl);
 
             return mDetailsOverviewRow;
@@ -689,40 +612,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         mDorPresenter.getViewHolder().setTitle(title);
     }
 
-    private String getRunTime() {
-        Long runtime = Utils.getSafeValue(mBaseItem.getRunTimeTicks(), mBaseItem.getRunTimeTicks());
-
-        if (runtime == null || runtime <= 0) {
-            return "";
-        }
-
-        int totalMinutes = (int) Math.ceil((double) runtime / 600000000);
-
-        int hours = totalMinutes / 60;
-        int minutes = totalMinutes % 60;
-
-        if (hours > 0) {
-            return getString(R.string.runtime_hours_minutes, hours, minutes);
-        }
-
-        return getString(R.string.runtime_minutes, minutes);
-    }
-
-    private String getEndTime() {
-        if (mBaseItem != null && mBaseItem.getType() != BaseItemKind.MUSIC_ARTIST && mBaseItem.getType() != BaseItemKind.PERSON) {
-            Long runtime = Utils.getSafeValue(mBaseItem.getRunTimeTicks(), mBaseItem.getRunTimeTicks());
-            if (runtime != null && runtime > 0) {
-                LocalDateTime endTime = mBaseItem.getType() == BaseItemKind.PROGRAM && mBaseItem.getEndDate() != null ? mBaseItem.getEndDate() : LocalDateTime.now().plusNanos(runtime * 100);
-                if (JavaCompat.getCanResume(mBaseItem)) {
-                    endTime = LocalDateTime.now().plusNanos((runtime - mBaseItem.getUserData().getPlaybackPositionTicks()) * 100);
-                }
-                return DateTimeExtensionsKt.getTimeFormatter(getContext()).format(endTime);
-            }
-
-        }
-        return "";
-    }
-
     void addItemToQueue() {
         BaseItemDto baseItem = mBaseItem;
         if (baseItem.getType() == BaseItemKind.AUDIO || baseItem.getType() == BaseItemKind.MUSIC_ALBUM || baseItem.getType() == BaseItemKind.MUSIC_ARTIST) {
@@ -848,13 +737,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 mDetailsOverviewRow.addAction(imix);
             }
         }
-        //Video versions button
-        List<MediaSourceInfo> mediaSources = mDetailsOverviewRow.getItem().getMediaSources();
-        if (mediaSources != null && mediaSources.size() > 1) {
-            mVersionsButton = TextUnderButton.create(requireContext(), R.drawable.ic_guide, buttonSize, 0, getString(R.string.select_version), this::addVersionsMenu);
-            mDetailsOverviewRow.addAction(mVersionsButton);
-        }
-
         if (TrailerUtils.hasPlayableTrailers(requireContext(), mBaseItem)) {
             trailerButton = TextUnderButton.create(requireContext(), R.drawable.ic_trailer, buttonSize, 0, getString(R.string.lbl_play_trailers), new View.OnClickListener() {
                 @Override
@@ -1092,32 +974,20 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         }
     }
 
-    private void addVersionsMenu(View v) {
+    /** Another version was picked on the page. Every version is an item of its own on the server. */
+    private void showVersion(int index) {
         List<MediaSourceInfo> mediaSources = mDetailsOverviewRow.getItem().getMediaSources();
-        if (mediaSources == null || mediaSources.size() <= 1) return;
+        if (mediaSources == null || index < 0 || index >= mediaSources.size()) return;
 
-        BettsMenu menu = new BettsMenu(requireContext(), v, Gravity.END);
+        FullDetailsFragmentHelperKt.getItem(this, UUIDSerializerKt.toUUID(mediaSources.get(index).getId()), item -> {
+            if (item == null) return null;
 
-        for (int i = 0; i < mediaSources.size(); i++) {
-            menu.getMenu().add(Menu.NONE, i, Menu.NONE, mediaSources.get(i).getName());
-        }
-
-        menu.getMenu().setGroupCheckable(0, true, true);
-        menu.getMenu().getItem(mDetailsOverviewRow.getSelectedMediaSourceIndex()).setChecked(true);
-        menu.setOnMenuItemClickListener(menuItem -> {
-            FullDetailsFragmentHelperKt.getItem(this, UUIDSerializerKt.toUUID(mediaSources.get(menuItem.getItemId()).getId()), item -> {
-                if (item == null) return null;
-
-                mBaseItem = item;
-                mDetailsOverviewRow.setSelectedMediaSourceIndex(menuItem.getItemId());
-                mDorPresenter.getViewHolder().setItem(mDetailsOverviewRow);
-                if (mVersionsButton != null) mVersionsButton.requestFocus();
-                return null;
-            });
-            return true;
+            mBaseItem = item;
+            mDetailsOverviewRow.setSelectedMediaSourceIndex(index);
+            mDorPresenter.getViewHolder().setItem(mDetailsOverviewRow);
+            mDorPresenter.getViewHolder().focusTracks();
+            return null;
         });
-
-        menu.show();
     }
 
     int collapsedOptions = 0;
@@ -1229,6 +1099,9 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     return;
                 }
 
+                // Play what the page says it will
+                if (mDetailsOverviewRow != null && mBaseItem != null && item.getId().equals(mBaseItem.getId()) && mDetailsOverviewRow.getSource() != null)
+                    tracks.getValue().choose(item.getId(), mDetailsOverviewRow.getAudioIndex(), mDetailsOverviewRow.getSubtitleIndex());
                 interactionTracker.getValue().notifyStartSession(item, response);
                 KoinJavaComponent.<PlaybackLauncher>get(PlaybackLauncher.class).launch(getContext(), response, pos, false, 0, shuffle);
             }

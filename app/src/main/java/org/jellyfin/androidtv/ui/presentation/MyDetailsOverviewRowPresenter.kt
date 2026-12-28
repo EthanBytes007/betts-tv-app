@@ -6,9 +6,12 @@ import androidx.core.view.updateLayoutParams
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.leanback.widget.RowPresenter
+import androidx.compose.ui.platform.ComposeView
+import org.jellyfin.androidtv.betts.BettsTitleInfo
+import org.jellyfin.androidtv.betts.showTitleDetails
+import org.jellyfin.androidtv.betts.showTracks
 import org.jellyfin.androidtv.ui.DetailRowView
 import org.jellyfin.androidtv.ui.itemdetail.MyDetailsOverviewRow
-import org.jellyfin.androidtv.util.InfoLayoutHelper
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.sdk.model.api.BaseItemKind
 
@@ -30,29 +33,19 @@ class MyDetailsOverviewRowPresenter(
 				binding.fdSubtitle.text = listOf(number, row.item.name.orEmpty()).filter { it.isNotBlank() }.joinToString(": ")
 			}
 
-			InfoLayoutHelper.addInfoRow(view.context, row.item, row.item.mediaSources?.getOrNull(row.selectedMediaSourceIndex), binding.fdMainInfoRow, false)
-			binding.fdGenreRow.text = row.item.genres?.joinToString(", ")
-			binding.fdGenreRow.isVisible = !row.item.genres.isNullOrEmpty()
-
-			binding.infoTitle1.text = row.infoItem1?.label
-			binding.infoValue1.text = row.infoItem1?.value
-			binding.infoRow1.isVisible = !row.infoItem1?.value.isNullOrBlank()
-
-			binding.infoTitle2.text = row.infoItem2?.label
-			binding.infoValue2.text = row.infoItem2?.value
-			binding.infoRow2.isVisible = !row.infoItem2?.value.isNullOrBlank()
-
-			binding.infoTitle3.text = row.infoItem3?.label
-			binding.infoValue3.text = row.infoItem3?.value
-			binding.infoRow3.isVisible = !row.infoItem3?.value.isNullOrBlank()
+			val item = row.item
+			(binding.fdMainInfoRow.getChildAt(0) as? ComposeView ?: ComposeView(view.context).also { binding.fdMainInfoRow.addView(it) })
+				.setContent { BettsTitleInfo(item) }
+			binding.fdGenreRow.isVisible = false
+			binding.showTitleDetails(row)
 
 			// Posters are tall and episode thumbnails are wide
 			val aspect = row.item.primaryImageAspectRatio ?: if (row.item.type == BaseItemKind.EPISODE) 16.0 / 9.0 else 2.0 / 3.0
 			val context = view.context
 			binding.mainImage.isVisible = row.imageDrawable != null
 			binding.mainImage.updateLayoutParams {
-				width = if (aspect > 1.0) 300.dp(context) else (320 * aspect).toInt().dp(context)
-				height = if (aspect > 1.0) (300 / aspect).toInt().dp(context) else 320.dp(context)
+				width = if (aspect > 1.0) 300.dp(context) else (POSTER_HEIGHT * aspect).toInt().dp(context)
+				height = if (aspect > 1.0) (300 / aspect).toInt().dp(context) else POSTER_HEIGHT.dp(context)
 			}
 			binding.mainImage.load(row.imageDrawable, null, null, aspect, 0)
 
@@ -60,7 +53,6 @@ class MyDetailsOverviewRowPresenter(
 
 			if (row.item.type == BaseItemKind.PERSON) {
 				binding.fdSummaryText.maxLines = 9
-				binding.fdGenreRow.isVisible = false
 			}
 
 			binding.fdButtonRow.removeAllViews()
@@ -81,9 +73,19 @@ class MyDetailsOverviewRowPresenter(
 			binding.fdSummaryText.text = summary?.let { markdownRenderer.toMarkdownSpanned(it) }
 		}
 
-		fun setInfoValue3(text: String?) {
-			binding.infoValue3.text = text
+		/** The page came back into view after something was watched. */
+		fun updateTracks(row: MyDetailsOverviewRow) {
+			// Not while someone is on one of them
+			if (!binding.fdTracks.hasFocus()) binding.showTracks(row)
 		}
+
+		fun focusTracks() {
+			binding.fdTracks.requestFocus()
+		}
+	}
+
+	private companion object {
+		const val POSTER_HEIGHT = 360
 	}
 
 	var viewHolder: ViewHolder? = null

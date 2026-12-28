@@ -15,7 +15,13 @@ def clip(path): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "
 plot = "A made-up story for testing. Two friends follow a strange light over the hills and find more than they expected, with only one night to get home."
 for i, (t, a, b) in enumerate([("Paper Moons", "#274b8f", "#e08a5b"), ("The Long Harbor", "#0f5257", "#f2c14e"), ("Copper Sky", "#5a1a3c", "#f08a4b")]):
     d = f"{M}/movies/{t} (202{i+4})"; os.makedirs(d); clip(f"{d}/{t} (202{i+4}).mp4"); art(d, t, a, b, logo=i != 1)
-    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa><genre>Adventure</genre><genre>Mystery</genre><director>Dana Reyes</director>" + "".join(f"<actor><name>{n}</name><role>{r}</role></actor>" for n, r in (("Alex Kim", "Sam"), ("Jo Marsh", "Riley"), ("Lee Ortiz", "The Captain"))) + "</movie>")
+    open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa><genre>Adventure</genre><genre>Mystery</genre><director>Dana Reyes</director><credits>Noor Haddad</credits><credits>Sam Whitfield</credits><studio>Lantern Pictures</studio><tagline>One night. One light. No way home.</tagline><rating>7.4</rating><criticrating>91</criticrating>" + "".join(f"<actor><name>{n}</name><role>{r}</role></actor>" for n, r in (("Alex Kim", "Sam"), ("Jo Marsh", "Riley"), ("Lee Ortiz", "The Captain"))) + "</movie>")
+# One with more than one sound track, and one in two versions
+d = f"{M}/movies/Copper Sky (2026)"; f = f"{d}/Copper Sky (2026).mp4"
+run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=60", "-f", "lavfi", "-i", "sine=f=300:d=60", "-f", "lavfi", "-i", "sine=f=700:d=60", "-f", "lavfi", "-i", "sine=f=1200:d=60",
+    "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa",
+    "-metadata:s:a:2", "language=eng", "-metadata:s:a:2", "title=Commentary with the director", "-metadata:s:a:2", "handler_name=Commentary with the director", "-disposition:a:0", "default", "-disposition:a:2", "comment", f)
+clip(f"{M}/movies/Paper Moons (2024)/Paper Moons (2024) - Extended.mp4")
 import shutil
 for i, t in enumerate(["Amber Coast", "Blue Lantern", "Deep Water", "Glass Orchard", "Iron Tide", "North Road", "Quiet Engines", "River of Salt", "Silver Pines"]):
     d = f"{M}/movies/{t} ({2010+i})"; os.makedirs(d); shutil.copy(f"{M}/movies/Paper Moons (2024)/Paper Moons (2024).mp4", f"{d}/{t} ({2010+i}).mp4")

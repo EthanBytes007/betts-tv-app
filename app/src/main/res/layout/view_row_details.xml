@@ -12,8 +12,8 @@
 
     <org.jellyfin.androidtv.ui.AsyncImageView
         android:id="@+id/mainImage"
-        android:layout_width="213dp"
-        android:layout_height="320dp"
+        android:layout_width="240dp"
+        android:layout_height="360dp"
         android:layout_marginEnd="28dp"
         android:background="@drawable/betts_poster"
         android:elevation="16dp"
@@ -75,6 +75,26 @@
             android:clipChildren="false"
             android:orientation="horizontal" />
 
+        <!-- Picture, sound and subtitles -->
+        <LinearLayout
+            android:id="@+id/fdTracks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="-8dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/fdTagline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/white"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <org.jellyfin.androidtv.ui.ExpandableTextView
             android:id="@+id/fdSummaryText"
             android:layout_width="match_parent"
@@ -83,97 +103,16 @@
             android:alpha=".86"
             android:ellipsize="end"
             android:lineSpacingMultiplier="1.15"
-            android:maxLines="4"
+            android:maxLines="3"
             android:textColor="@color/white"
             android:textSize="15sp" />
 
+        <!-- Genres, director, writer and studio -->
         <LinearLayout
+            android:id="@+id/fdFacts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/infoRow1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="28dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/infoTitle1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:alpha=".6"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/infoValue1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxWidth="220dp"
-                    android:maxLines="1"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/infoRow2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="28dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/infoTitle2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:alpha=".6"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/infoValue2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxWidth="220dp"
-                    android:maxLines="1"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/infoRow3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="28dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/infoTitle3"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:alpha=".6"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/infoValue3"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxWidth="220dp"
-                    android:maxLines="1"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
+            android:layout_marginTop="8dp"
+            android:orientation="vertical" />
     </LinearLayout>
 </LinearLayout>

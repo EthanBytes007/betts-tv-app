@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.playback
 
 import android.content.Context
 import org.jellyfin.androidtv.betts.BettsThemeMusic
+import org.jellyfin.androidtv.betts.BettsTracks
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -21,6 +22,7 @@ class PlaybackLauncher(
 	private val navigationRepository: NavigationRepository,
 	private val userPreferences: UserPreferences,
 	private val themeMusic: BettsThemeMusic,
+	private val tracks: BettsTracks,
 ) {
 	private val BaseItemDto.supportsExternalPlayer
 		get() = when (type) {
@@ -47,6 +49,7 @@ class PlaybackLauncher(
 		shuffle: Boolean = false,
 	) {
 		themeMusic.playbackStarts()
+		tracks.playbackStarts()
 
 		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
 

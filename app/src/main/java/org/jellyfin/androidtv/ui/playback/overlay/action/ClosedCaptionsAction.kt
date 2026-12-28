@@ -5,6 +5,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Toast
 import org.jellyfin.androidtv.betts.BettsMenu
+import org.jellyfin.androidtv.betts.BettsTracks
+import org.koin.java.KoinJavaComponent.inject
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.playback.PlaybackController
 import org.jellyfin.androidtv.ui.playback.overlay.CustomPlaybackTransportControlGlue
@@ -18,6 +20,7 @@ class ClosedCaptionsAction(
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
 	private var popup: BettsMenu? = null
+	private val tracks by inject<BettsTracks>(BettsTracks::class.java)
 
 	init {
 		initializeWithIcon(R.drawable.ic_select_subtitle)
@@ -59,6 +62,7 @@ class ClosedCaptionsAction(
 				popup = null
 			}
 			setOnMenuItemClickListener { item ->
+				tracks.changeSubtitle(playbackController.currentlyPlayingItem?.id, item.itemId)
 				playbackController.setSubtitleIndex(item.itemId)
 				true
 			}

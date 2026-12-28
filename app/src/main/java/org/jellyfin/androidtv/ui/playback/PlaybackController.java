@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.betts.BettsTracks;
 import org.jellyfin.androidtv.data.compat.PlaybackException;
 import org.jellyfin.androidtv.data.compat.StreamInfo;
 import org.jellyfin.androidtv.data.compat.VideoOptions;
@@ -64,6 +65,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     private Lazy<PlaybackManager> playbackManager = inject(PlaybackManager.class);
     private Lazy<UserPreferences> userPreferences = inject(UserPreferences.class);
+    private final Lazy<BettsTracks> tracks = inject(BettsTracks.class);
     private Lazy<VideoQueueManager> videoQueueManager = inject(VideoQueueManager.class);
     private Lazy<ApiClient> api = inject(ApiClient.class);
     private Lazy<DataRefreshService> dataRefreshService = inject(DataRefreshService.class);
@@ -526,6 +528,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             internalOptions.setSubtitleStreamIndex(mCurrentOptions.getSubtitleStreamIndex());
             internalOptions.setAudioStreamIndex(mCurrentOptions.getAudioStreamIndex());
         }
+        // Picked on the title's page
+        if (forcedSubtitleIndex != null) tracks.getValue().changeSubtitle(item.getId(), forcedSubtitleIndex);
+        BettsTracks.Pick pick = tracks.getValue().forItem(item.getId());
+        if (pick != null && pick.getAudio() != null) internalOptions.setAudioStreamIndex(pick.getAudio());
+        if (pick != null && pick.getSubtitle() != null) internalOptions.setSubtitleStreamIndex(pick.getSubtitle());
         if (forcedSubtitleIndex != null) {
             internalOptions.setSubtitleStreamIndex(forcedSubtitleIndex);
         }
@@ -671,6 +678,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             // No saved preference, use server default
             mCurrentOptions.setSubtitleStreamIndex(defaultSubtitleIndex);
         }
+        BettsTracks.Pick pick = tracks.getValue().forItem(item.getId());
+        if (pick != null && pick.getSubtitle() != null) mCurrentOptions.setSubtitleStreamIndex(pick.getSubtitle());
         setDefaultAudioIndex(response);
         Timber.i("default audio index set to %s remote default %s", mDefaultAudioIndex, response.getMediaSource().getDefaultAudioStreamIndex());
         Timber.i("default sub index set to %s remote default %s", mCurrentOptions.getSubtitleStreamIndex(), response.getMediaSource().getDefaultSubtitleStreamIndex());
@@ -1262,7 +1271,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
             // if track switching is done without rebuilding the stream, mCurrentOptions is updated
             // otherwise, use the server default
-            if (mCurrentOptions.getAudioStreamIndex() != null) {
+            BettsTracks.Pick pick = tracks.getValue().forItem(getCurrentlyPlayingItem() != null ? getCurrentlyPlayingItem().getId() : null);
+            if (pick != null && pick.getAudio() != null) {
+                eligibleAudioTrack = pick.getAudio();
+                // The server was asked for this one, and sends no other
+                if (isTranscoding()) mCurrentOptions.setAudioStreamIndex(eligibleAudioTrack);
+                Timber.i("Audio %s was picked on the page", eligibleAudioTrack);
+            } else if (mCurrentOptions.getAudioStreamIndex() != null) {
                 eligibleAudioTrack = mCurrentOptions.getAudioStreamIndex();
             } else if (getCurrentMediaSource().getDefaultAudioStreamIndex() != null) {
                 eligibleAudioTrack = getCurrentMediaSource().getDefaultAudioStreamIndex();

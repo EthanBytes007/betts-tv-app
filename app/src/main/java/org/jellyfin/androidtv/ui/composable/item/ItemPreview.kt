@@ -2,9 +2,11 @@ package org.jellyfin.androidtv.ui.composable.item
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Dp
@@ -44,8 +46,12 @@ private fun ItemPreviewMetadata(
 	spacing: Dp,
 ) {
 	Column(
-		modifier = Modifier.padding(spacing),
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(spacing),
 		verticalArrangement = Arrangement.spacedBy(spacing),
+		// As on the website
+		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
 		title?.let { content ->
 			ProvideTextStyle(
