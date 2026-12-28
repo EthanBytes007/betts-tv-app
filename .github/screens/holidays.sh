@@ -12,9 +12,10 @@ key 3; sleep 4; adb shell am start -n $S >/dev/null; sleep 7; echo "STEP back fr
 ID=$(curl -s "http://127.0.0.1:8096/Items?recursive=true&includeItemTypes=Movie&limit=1&api_key=${API_KEY:-}" | grep -oE '"Id":"[0-9a-f]+"' | head -1 | cut -d'"' -f4); echo "item $ID"
 adb shell am force-stop $A; adb shell am start -a android.intent.action.SEARCH -n $S --es query night >/dev/null; sleep 14; echo "STEP a search from outside: $(on)"; key $OK; sleep 12; echo "STEP then: $(on)"; shot search-from-outside
 # Beta updates on, for the beta looks from GitHub
-adb shell am force-stop $A; sleep 3; U=$(adb shell stat -c %U /data/data/$A | tr -d '\r')
-adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><boolean name=\"beta\" value=\"true\" /></map>' > /data/data/$A/shared_prefs/betts_channel.xml; chown $U:$U /data/data/$A/shared_prefs/betts_channel.xml"
-start -n $S; key $OK; sleep 25; adb logcat -d | grep -E "Now using look|look" | tail -3 | cut -c1-160
+adb shell am force-stop $A; sleep 3; P=/data/data/$A/shared_prefs; U=$(adb shell stat -c %U /data/data/$A | tr -d '\r')
+printf '<?xml version="1.0" encoding="utf-8"?>\n<map>\n    <boolean name="beta" value="true" />\n</map>\n' > beta.xml
+adb push -q beta.xml $P/betts_channel.xml; adb shell "chown $U:$U $P/betts_channel.xml; chmod 660 $P/betts_channel.xml; restorecon -F $P/betts_channel.xml; ls -lZ $P/betts_channel.xml"
+start -n $S; key $OK; sleep 25; adb logcat -d | grep -iE "Now using look|looks from GitHub|look on GitHub" | tail -3 | cut -c1-200 | sed "s/^/STEP /"
 start -n $S; key $UP; sleep 1; shot star
 for h in newyear valentines stpatricks easter july4 halloween thanksgiving christmas orbit; do
   key $OK; sleep 7; shot "$h"
