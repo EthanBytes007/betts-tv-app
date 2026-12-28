@@ -11,9 +11,9 @@ start -n $S; echo "STEP opened again: $(on)"; shot asks; key $OK; sleep 10; echo
 key 3; sleep 4; adb shell am start -n $S >/dev/null; sleep 7; echo "STEP back from another app: $(on)"
 ID=$(curl -s "http://127.0.0.1:8096/Items?recursive=true&includeItemTypes=Movie&limit=1&api_key=${API_KEY:-}" | grep -oE '"Id":"[0-9a-f]+"' | head -1 | cut -d'"' -f4); echo "item $ID"
 adb shell am force-stop $A; adb shell am start -a android.intent.action.SEARCH -n $S --es query night >/dev/null; sleep 14; echo "STEP a search from outside: $(on)"; key $OK; sleep 12; echo "STEP then: $(on)"; shot search-from-outside
-start -n $S; key $UP $LEFT $LEFT $LEFT; sleep 1; shot star
+start -n $S; key $UP; sleep 1; shot star
 for h in newyear valentines stpatricks easter july4 halloween thanksgiving christmas orbit; do
   key $OK; sleep 7; shot "$h"
-  case $h in valentines|easter|halloween|thanksgiving) key $DOWN; key $OK; sleep 12; shot "$h-home"; key $DOWN; sleep 3; shot "$h-rows"; key $BACK; sleep 2; key $UP $LEFT $LEFT $OK; sleep 8; key $UP; sleep 1; key $LEFT $LEFT $LEFT; sleep 1;; esac
+  case $h in valentines|easter|halloween|thanksgiving) key $DOWN; key $OK; sleep 12; shot "$h-home"; key $DOWN; sleep 3; shot "$h-rows"; key $BACK; sleep 2; key $UP $LEFT $OK; sleep 8; key $UP; sleep 1;; esac
 done
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
