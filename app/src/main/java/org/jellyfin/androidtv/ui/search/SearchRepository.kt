@@ -6,6 +6,7 @@ import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
@@ -73,7 +74,12 @@ class SearchRepositoryImpl(
 		}
 
 		val result = withContext(Dispatchers.IO) {
-			apiClient.itemsApi.getItems(request).content
+			// The server only finds people when they are asked for separately
+			if (itemTypes.singleOrNull() == BaseItemKind.PERSON) {
+				apiClient.personsApi.getPersons(limit = QUERY_LIMIT, searchTerm = searchTerm, imageTypeLimit = 1).content
+			} else {
+				apiClient.itemsApi.getItems(request).content
+			}
 		}
 
 		Result.success(result.items)

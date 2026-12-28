@@ -32,8 +32,8 @@ field $DOWN
 clean; adb shell input text "zzqqx"; key $ENTER; sleep 6; where "nothing found"; shot nothing
 key $OK; sleep 2; where "change search"; clean; sleep 2; shot recent
 adb shell input text "night"; key $ENTER; sleep 6; where "night"; shot night
-adb shell svc wifi disable; adb shell svc data disable; field $UP; sleep 1; clean; adb shell input text "kim"; key $ENTER; sleep 25; where "no server"; shot failed
-adb shell svc wifi enable; adb shell svc data enable; sleep 12; key $OK; sleep 8; where "tried again"; shot people
+adb shell iptables -I OUTPUT -d 10.0.2.2 -p tcp --dport 8096 -j REJECT; field $UP; sleep 1; clean; adb shell input text "kim"; key $ENTER; sleep 25; where "no server"; shot failed
+adb shell iptables -D OUTPUT -d 10.0.2.2 -p tcp --dport 8096 -j REJECT; sleep 3; key $OK; sleep 8; where "tried again"; shot people
 key $OK; sleep 7; shot person; key $BACK; sleep 5; where "back on the person"
 field $UP; clean; key $DOWN; sleep 2; where "recent searches"; shot recents; key $OK; sleep 6; where "picked a recent one"; shot recent-picked
 field $UP; clean; key $DOWN; for i in 1 2 3 4 5 6; do key $RIGHT; done; where "clear"; key $RIGHT $RIGHT $OK; sleep 3; where "cleared"; shot cleared

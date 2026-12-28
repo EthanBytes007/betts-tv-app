@@ -77,7 +77,11 @@ fun SearchTextInput(
 				}
 				// Holding Up, or pressing it quickly, stops here instead of at the buttons above
 				val hurried = event.nativeKeyEvent.repeatCount > 0 || SystemClock.uptimeMillis() - arrivedAt < HOLD_MS
-				if (event.type == KeyEventType.KeyDown && !(hurried && direction == FocusDirection.Up)) focusManager.moveFocus(direction)
+				when {
+					event.type != KeyEventType.KeyDown -> Unit
+					hurried && direction == FocusDirection.Up -> arrivedAt = SystemClock.uptimeMillis()
+					else -> focusManager.moveFocus(direction)
+				}
 				true
 			},
 			value = query,
