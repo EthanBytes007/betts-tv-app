@@ -31,5 +31,5 @@ jobs:
       - name: Virtual TV
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          bash .github/screens/boot.sh
+          bash .github/screens/boot.sh || exit 1
           timeout 900 bash .github/screens/server.sh
