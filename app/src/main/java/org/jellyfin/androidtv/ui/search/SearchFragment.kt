@@ -276,14 +276,15 @@ private fun SearchPage(startQuery: String) {
 
 @Composable
 private fun Recent(searches: List<String>, onSearch: (String) -> Unit, onClear: () -> Unit) = Column {
+	val first = remember { FocusRequester() }
 	BettsRowName(stringResource(R.string.betts_recent_searches))
 	LazyRow(
 		contentPadding = PaddingValues(horizontal = 48.dp),
 		horizontalArrangement = Arrangement.spacedBy(10.dp),
-		modifier = Modifier.focusRestorer().focusGroup(),
+		modifier = Modifier.focusRestorer(first).focusGroup(),
 	) {
 		items(searches) { search ->
-			Button(onClick = { onSearch(search) }) {
+			Button(onClick = { onSearch(search) }, modifier = if (search == searches.first()) Modifier.focusRequester(first) else Modifier) {
 				Icon(ImageVector.vectorResource(R.drawable.ic_time), contentDescription = null, modifier = Modifier.size(16.dp))
 				Spacer(Modifier.width(8.dp))
 				Text(search, maxLines = 1)

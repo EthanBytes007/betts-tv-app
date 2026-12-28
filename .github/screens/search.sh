@@ -22,7 +22,7 @@ key $BACK; sleep 2; where "after one Back"; shot after-back
 if ! grep -q "Movies, shows, people" u.xml; then key $UP $UP $RIGHT $OK; sleep 6; key $DOWN; where "search again"; fi
 key $DOWN; sleep 2; where "down to just added"; shot just-added
 key $RIGHT $RIGHT $OK; sleep 8; shot opened-from-just-added; key $BACK; sleep 6; where "back on just added, third card"; shot back-on-just-added
-key $UP; sleep 2; where "up to the field"
+key $UP; sleep 2; where "up to the field"; shot field
 adb shell input text "a"; sleep 5; shot typing-a; key $ENTER; sleep 6; where "submitted a"; shot results-a
 key $RIGHT $RIGHT; where "third movie"; key $DOWN; sleep 2; where "next row"; shot row-2; key $DOWN; sleep 2; where "row 3"; shot row-3; key $DOWN; sleep 2; where "row 4"; shot row-4
 key $RIGHT; where "before opening"; key $OK; sleep 8; shot opened-result; key $BACK; sleep 6; where "back, same card"; shot back-on-results

@@ -22,9 +22,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -88,21 +91,29 @@ fun BettsCards(
 ) {
 	val start = remember { row.items.indexOfFirst { row.key(it) == select }.coerceAtLeast(0) }
 
+	val state = rememberLazyListState((start - 1).coerceAtLeast(0))
+	val first by remember { derivedStateOf { state.firstVisibleItemIndex } }
+	val entry = remember { FocusRequester() }
+
 	Column {
 		BettsRowName(row.name)
 		LazyRow(
-			state = rememberLazyListState((start - 1).coerceAtLeast(0)),
+			state = state,
 			contentPadding = PaddingValues(horizontal = 48.dp),
 			horizontalArrangement = Arrangement.spacedBy(14.dp),
-			modifier = Modifier.focusRestorer().focusGroup(),
+			modifier = Modifier.focusRestorer(entry).focusGroup(),
 		) {
-			itemsIndexed(row.items, key = { index, item -> "$index/${item.id}" }) { _, item ->
+			itemsIndexed(row.items, key = { index, item -> "$index/${item.id}" }) { index, item ->
 				val key = row.key(item)
-				BettsCard(item, selectNow = key == select, onSelected = onSelected, onFocus = { onFocus(item) }, onOpen = { onOpen(item, key) })
+				BettsCard(item, if (index == first) Modifier.focusRequester(entry) else Modifier, selectNow = key == select, onSelected = onSelected, onFocus = { onFocus(item) }, onOpen = { onOpen(item, key) })
 			}
 		}
 	}
 }
+
+private const val SELECT_TRIES = 30
+private const val SELECT_HELD = 6
+private const val SELECT_STEP_MS = 50L
 
 private val WIDE = setOf(BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.LIVE_TV_PROGRAM, BaseItemKind.PROGRAM, BaseItemKind.TV_PROGRAM, BaseItemKind.PHOTO)
 private val SQUARE = setOf(
@@ -113,13 +124,14 @@ private val ROUND = setOf(BaseItemKind.PERSON, BaseItemKind.MUSIC_ARTIST)
 
 @Suppress("MagicNumber")
 @Composable
-private fun BettsCard(item: BaseItemDto, selectNow: Boolean, onSelected: () -> Unit, onFocus: () -> Unit, onOpen: () -> Unit) {
+private fun BettsCard(item: BaseItemDto, modifier: Modifier, selectNow: Boolean, onSelected: () -> Unit, onFocus: () -> Unit, onOpen: () -> Unit) {
 	val api = koinInject<ApiClient>()
 	val context = LocalContext.current
 	val density = LocalDensity.current
 	val requester = remember { FocusRequester() }
 	val interactions = remember { MutableInteractionSource() }
 	val focused by interactions.collectIsFocusedAsState()
+	var isSelected by remember { mutableStateOf(false) }
 
 	val card = remember(item) { BaseItemDtoBaseRowItem(item) }
 	val image = remember(item) { card.getImage(ImageType.POSTER) }
@@ -132,19 +144,32 @@ private fun BettsCard(item: BaseItemDto, selectNow: Boolean, onSelected: () -> U
 
 	if (selectNow) {
 		LaunchedEffect(Unit) {
-			// It has to be on the screen first
-			withFrameNanos { }
-			requester.requestFocus()
+			// Coming back from another page, that page can take the selection along while it fades out
+			var held = 0
+			repeat(SELECT_TRIES) {
+				if (isSelected) held++ else {
+					held = 0
+					requester.requestFocus()
+				}
+				if (held >= SELECT_HELD) {
+					onSelected()
+					return@LaunchedEffect
+				}
+				delay(SELECT_STEP_MS)
+			}
 			onSelected()
 		}
 	}
 
 	Column(
 		horizontalAlignment = Alignment.CenterHorizontally,
-		modifier = Modifier
+		modifier = modifier
 			.width(size.width)
 			.focusRequester(requester)
-			.onFocusChanged { if (it.isFocused) onFocus() }
+			.onFocusChanged {
+				if (it.isFocused && !isSelected) onFocus()
+				isSelected = it.isFocused
+			}
 			.clickable(interactionSource = interactions, indication = null, onClick = onOpen),
 	) {
 		ItemCard(
