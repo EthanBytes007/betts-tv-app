@@ -52,8 +52,8 @@ sleep 4; shot theatre-home
 key $DOWN; sleep 3; shot theatre-rows
 key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode; key $RIGHT $RIGHT; sleep 1; shot theatre-episode-buttons
 # After a fresh start the banner's button should be selected, whichever loads first
-for try in 1 2 3 4 5 6 7 8; do
-  adb shell am force-stop tv.betts.app; adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 13; key $OK; sleep 9
+for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  adb shell am force-stop tv.betts.app; sleep 4; adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 13; key $OK; sleep 9
   adb exec-out screencap -p > f.png; light=$(convert f.png -crop 20x20+110+674 -resize 1x1 -colorspace Gray -format '%[fx:int(100*u)]' info:)
   if [ "$light" -gt 85 ]; then echo "SIGNIN start $try: banner selected"; else echo "SIGNIN start $try: NOT selected ($light)"; shot "start-$try"; fi
 done
