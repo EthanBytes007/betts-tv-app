@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalColorScheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
+import org.jellyfin.androidtv.ui.base.onSelectedRow
 
 /** True inside a row that has the selection. */
 val LocalRowSelected = compositionLocalOf { false }
