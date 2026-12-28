@@ -37,5 +37,5 @@ to Audio $DOWN; key $OK; sleep 1; key $DOWN $OK; sleep 1; play; tracks "commenta
 to Subtitles $DOWN; key $OK; sleep 1; key $UP $UP $UP $OK; sleep 1; play; shot no-subtitles; tracks "subtitles off"; back_to_page "page after off"
 to Subtitles $DOWN; key $DOWN; sleep 3; where cast; shot cast; key $DOWN; sleep 3; where similar; shot similar; key $BACK; sleep 5
 key $DOWN; key $LEFT; sleep 1; key $OK; sleep 7; shot versions; to Version $DOWN; key $OK; sleep 2; shot version-menu; key $DOWN $OK; sleep 4; where "after version"; shot version-picked
-play; back_to_page "page after the other version"
+play; shot version-playing; where "version playing"; adb logcat -d | grep -iE "Playback|MediaSource|player error|Exception" | cut -c1-220 | tail -12 | sed "s/^/STEP log /"; key $BACK; sleep 5; shot version-back; on_page && echo "STEP page after the other version shows: $(grep -oE 'content-desc="(Version|Audio|Video|Subtitles), [^"]*"' u.xml | tr "\n" " ")"; where "after version back"
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
