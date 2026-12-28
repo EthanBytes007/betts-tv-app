@@ -19,8 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
@@ -48,13 +55,23 @@ fun SearchTextInput(
 	modifier: Modifier = Modifier,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
+	val focusManager = LocalFocusManager.current
 	val focused by interactionSource.collectIsFocusedAsState()
 	val colors = JellyfinTheme.colorScheme
 	val (container, ink) = if (focused) colors.buttonFocused to colors.onButtonFocused else colors.button to colors.onButton
 
 	ProvideTextStyle(LocalTextStyle.current.copy(color = ink, fontSize = 18.sp)) {
 		BasicTextField(
-			modifier = modifier,
+			// The field only lets go by itself for some remotes, and not for the one on a phone
+			modifier = modifier.onPreviewKeyEvent { event ->
+				val direction = when (event.key) {
+					Key.DirectionUp -> FocusDirection.Up
+					Key.DirectionDown -> FocusDirection.Down
+					else -> return@onPreviewKeyEvent false
+				}
+				if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+				true
+			},
 			value = query,
 			singleLine = true,
 			interactionSource = interactionSource,
