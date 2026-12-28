@@ -205,7 +205,7 @@ fun BettsDrawerHost() {
 				item { ListSection(headingContent = { Text("Libraries") }) }
 				items(libraries, key = { it.id }) { library ->
 					Entry(iconOf(library), library.name.orEmpty(), here(library)) {
-						go(library.id.toString()) { navigation.navigateFromHome(ItemLauncherHelper.getUserViewDestination(library)) }
+						go(library.id.toString()) { navigation.navigateFromHome(ItemLauncherHelper.getWholeLibraryDestination(library)) }
 					}
 				}
 			}

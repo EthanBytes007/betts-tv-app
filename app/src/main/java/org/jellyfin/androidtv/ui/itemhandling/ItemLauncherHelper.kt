@@ -31,6 +31,12 @@ object ItemLauncherHelper {
 		}
 	}
 
+	/** Everything in a library, for the side menu. The overview that someone can turn on for a library is only for its card on the home screen. */
+	suspend fun getWholeLibraryDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
+		CollectionType.MOVIES, CollectionType.TVSHOWS -> Destinations.libraryBrowser(item, null)
+		else -> getUserViewDestination(item)
+	}
+
 	suspend fun getUserViewDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
 		CollectionType.MOVIES, CollectionType.TVSHOWS -> {
 			val preferencesRepository by KoinJavaComponent.inject<PreferencesRepository>(PreferencesRepository::class.java)
