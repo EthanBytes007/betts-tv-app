@@ -40,10 +40,14 @@ fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 private fun BaseGridView.moveInside(direction: Int, onEdge: () -> Unit = {}): Boolean {
 	val focused = findFocus()?.takeIf { it != this } ?: return false
 	val next = focused.focusSearch(direction)
-	if (next != null && next != focused && generateSequence(next.parent) { it.parent }.any { it === this }) {
+	// Leanback answers with something else in the list when there is nothing on that side
+	val atEdge = direction == View.FOCUS_LEFT && next != null && next.leftOnScreen() >= focused.leftOnScreen()
+	if (next != null && next != focused && !atEdge && generateSequence(next.parent) { it.parent }.any { it === this }) {
 		next.requestFocus(direction)
 	} else {
 		onEdge()
 	}
 	return true
 }
+
+private fun View.leftOnScreen() = IntArray(2).also(::getLocationOnScreen)[0]

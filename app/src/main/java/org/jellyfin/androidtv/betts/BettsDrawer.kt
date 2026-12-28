@@ -175,6 +175,8 @@ fun BettsDrawerHost() {
 		val colors = BettsLooks.colors
 		val current = remember { BettsDrawer.place.replace("-", "") }
 		fun here(library: BaseItemDto) = library.id.toString().replace("-", "") in current
+		// On a page without an entry of its own the selection starts at the top
+		val elsewhere = remember { current !in listOf(BettsDrawer.HOME, BettsDrawer.FAVORITES, BettsDrawer.SEARCH) && libraries.none(::here) }
 
 		LazyColumn(
 			state = rememberLazyListState(),
@@ -193,7 +195,7 @@ fun BettsDrawerHost() {
 				},
 		) {
 			item { BettsLogo(Modifier.padding(start = 12.dp, bottom = 16.dp).height(28.dp), home = true) }
-			item { Entry(R.drawable.ic_house, "Home", current == BettsDrawer.HOME) { go(BettsDrawer.HOME) { navigation.navigateHome() } } }
+			item { Entry(R.drawable.ic_house, "Home", current == BettsDrawer.HOME, start = elsewhere) { go(BettsDrawer.HOME) { navigation.navigateHome() } } }
 			item { Entry(R.drawable.ic_heart, "Favorites", current == BettsDrawer.FAVORITES) { go(BettsDrawer.FAVORITES) { navigation.navigateFromHome(Destinations.favorites) } } }
 			item { Entry(R.drawable.ic_search, "Search", current == BettsDrawer.SEARCH) { go(BettsDrawer.SEARCH) { navigation.navigateFromHome(Destinations.search()) } } }
 
@@ -231,14 +233,14 @@ fun BettsDrawerHost() {
 @Composable
 private fun Line() = Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
 
-/** [here] marks the page that is on the screen. The selection starts there. */
+/** [here] marks the page that is on the screen. The selection begins at [start]. */
 @Suppress("MagicNumber")
 @Composable
-private fun Entry(@DrawableRes icon: Int, name: String, here: Boolean, onClick: () -> Unit) {
+private fun Entry(@DrawableRes icon: Int, name: String, here: Boolean, start: Boolean = here, onClick: () -> Unit) {
 	val requester = remember { FocusRequester() }
 	var selected by remember { mutableStateOf(false) }
 
-	if (here) LaunchedEffect(Unit) {
+	if (start) LaunchedEffect(Unit) {
 		// The window takes a moment before it lets anything be selected
 		repeat(10) {
 			if (selected) return@LaunchedEffect

@@ -10,7 +10,7 @@ import re
 t=open('u.xml').read()
 for m in re.finditer(r'<node [^>]*focused=\"true\"[^>]*>',t):
     if 'ComposeView' in m[0]: continue
-    d=re.search(r'content-desc=\"([^\"]+)\"',m[0]); w=re.findall(r'text=\"([^\"]+)\"',t[m.start():m.start()+1800])[:1]
+    d=re.search(r'content-desc=\"([^\"]+)\"',m[0]); w=re.findall(r'text=\"([^\"]+)\"',t[m.start():m.start()+2500])[:1]
     print((d[1] if d else '')+' '+(w[0] if w else ''),re.search(r'bounds=\"([^\"]*)\"',m[0])[1],end='; ')")"; }
 for try in 1 2 3 4; do adb shell am force-stop $A; sleep 4; adb shell am start -n $S >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
@@ -24,8 +24,8 @@ key $LEFT; sleep 2; key $DOWN $OK; sleep 7; where "favorites, still empty"; shot
 key $UP; sleep 1; key $LEFT $LEFT $LEFT; sleep 1; where "at the menu button"; key $OK; sleep 2; where "menu from its button"; shot menu-favorites
 key $DOWN $DOWN; sleep 1; where "first library"; key $OK; sleep 7; where "library opened"; shot library
 key $RIGHT; sleep 1; key $LEFT; sleep 1; where "back at the first poster"; key $LEFT; sleep 2; where "menu from the library"; shot menu-library; key $BACK; sleep 2
-key $OK; sleep 7; where "title page"; key $RIGHT $RIGHT; sleep 1; key $OK; sleep 3; shot hearted; key $LEFT $LEFT; sleep 1; where "at Play"; key $LEFT; sleep 2; where "menu from the title page"; shot menu-title
-key $DOWN; sleep 1; where "one down"; key $BACK; sleep 1; key $LEFT; sleep 2; key $UP $UP; sleep 1; where "two up"; key $OK; sleep 8; where "favorites"; shot favorites
+key $OK; sleep 7; where "title page"; key $RIGHT $RIGHT; sleep 1; key $OK; sleep 3; shot hearted; key $LEFT; sleep 1; key $LEFT; sleep 1; where "at Play"; key $LEFT; sleep 2; where "menu from the title page"; shot menu-title
+key $DOWN; sleep 1; where "one down"; key $BACK; sleep 1; key $LEFT; sleep 2; key $DOWN; sleep 1; where "one down again"; key $OK; sleep 8; where "favorites"; shot favorites
 key $OK; sleep 7; shot favorite-opened; key $BACK; sleep 5; where "back on the favorite"
 key $LEFT; sleep 2; key $DOWN $DOWN $DOWN $OK; sleep 7; shot second-library; key $BACK; sleep 5; where "Back from a library goes home"; shot home-again
 key $LEFT; sleep 2; key $DOWN $DOWN $OK; sleep 7; key $BACK; sleep 2; where "search"; shot search

@@ -183,11 +183,14 @@ fun BettsBanner(
 	val title = state.current
 	val look = rememberBettsLook()
 	var detailsFocused by remember { mutableStateOf(false) }
+	// How many titles someone went forward themselves. Left goes back through those, and then opens the menu.
+	var ahead by remember { mutableIntStateOf(0) }
 
 	LaunchedEffect(state.index, state.count, active, detailsFocused) {
 		// Wait while someone is on "More info", so it doesn't open a different title
 		if (!active || detailsFocused || state.count < 2) return@LaunchedEffect
 		delay(BettsLooks.settings.bannerSeconds.seconds)
+		ahead = 0
 		state.move(1)
 	}
 
@@ -196,6 +199,7 @@ fun BettsBanner(
 
 	fun step(by: Int) {
 		focusRequester.requestFocus()
+		ahead += by
 		state.move(by)
 	}
 
@@ -223,8 +227,7 @@ fun BettsBanner(
 					modifier = Modifier
 						.focusRequester(focusRequester)
 						.onDirection(
-							// At the first title there is nothing further back but the menu
-							left = { if (state.index > 0) step(-1) else BettsDrawer.openFromEdge() },
+							left = { if (ahead > 0) step(-1) else BettsDrawer.openFromEdge() },
 							right = if (title?.playable == true) null else ({ step(1) }),
 							down = onDown,
 						),
