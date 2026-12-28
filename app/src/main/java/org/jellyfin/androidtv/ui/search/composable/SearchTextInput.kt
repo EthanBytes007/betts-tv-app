@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.search.composable
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -16,15 +17,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
@@ -44,6 +49,7 @@ import org.jellyfin.androidtv.ui.base.ProvideTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 
 private const val HINT_ALPHA = 0.7f
+private const val HOLD_MS = 600L
 
 /** Fills with the look's color when selected, like every button. */
 @Composable
@@ -55,6 +61,7 @@ fun SearchTextInput(
 	modifier: Modifier = Modifier,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
+	var arrivedAt by remember { mutableLongStateOf(0L) }
 	val focusManager = LocalFocusManager.current
 	val focused by interactionSource.collectIsFocusedAsState()
 	val colors = JellyfinTheme.colorScheme
@@ -63,13 +70,15 @@ fun SearchTextInput(
 	ProvideTextStyle(LocalTextStyle.current.copy(color = ink, fontSize = 18.sp)) {
 		BasicTextField(
 			// The field only lets go by itself for some remotes, and not for the one on a phone
-			modifier = modifier.onPreviewKeyEvent { event ->
+			modifier = modifier.onFocusChanged { if (it.isFocused) arrivedAt = SystemClock.uptimeMillis() }.onPreviewKeyEvent { event ->
 				val direction = when (event.key) {
 					Key.DirectionUp -> FocusDirection.Up
 					Key.DirectionDown -> FocusDirection.Down
 					else -> return@onPreviewKeyEvent false
 				}
-				if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+				// Holding Up, or pressing it quickly, stops here instead of at the buttons above
+				val hurried = event.nativeKeyEvent.repeatCount > 0 || SystemClock.uptimeMillis() - arrivedAt < HOLD_MS
+				if (event.type == KeyEventType.KeyDown && !(hurried && direction == FocusDirection.Up)) focusManager.moveFocus(direction)
 				true
 			},
 			value = query,

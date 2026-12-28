@@ -27,8 +27,8 @@ field $UP; where "up to the field"; shot field
 adb shell input text "e"; sleep 5; shot typing; key $ENTER; sleep 6; where "submitted e"; shot results
 key $RIGHT $RIGHT; where "third movie"; key $DOWN; sleep 2; where "next row"; shot row-2; key $DOWN; sleep 2; where "row 3"; shot row-3; key $DOWN; sleep 2; where "row 4"; shot row-4
 key $RIGHT; where "before opening"; key $OK; sleep 8; shot opened-result; key $BACK; sleep 6; where "back, same card"; shot back-on-results
-for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent $UP; done; sleep 3; where "quick ups"; shot top
-field $UP
+adb shell input keyevent $UP $UP $UP $UP $UP $UP; sleep 3; where "quick ups"; shot top
+field $DOWN
 clean; adb shell input text "zzqqx"; key $ENTER; sleep 6; where "nothing found"; shot nothing
 key $OK; sleep 2; where "change search"; clean; sleep 2; shot recent
 adb shell input text "night"; key $ENTER; sleep 6; where "night"; shot night
