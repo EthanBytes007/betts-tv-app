@@ -34,11 +34,12 @@ fun colorScheme(look: BettsPalette = BettsLooks.colors): ColorScheme = ColorSche
 	badge = Color(0xC71E1E20),
 	onBadge = Color.White,
 	listHeader = Tokens.Color.colorGrey50,
-	listOverline = Tokens.Color.colorGrey500,
+	listOverline = look.lamp,
 	listHeadline = Tokens.Color.colorGrey25,
 	listCaption = Tokens.Color.colorGrey200,
 	listButton = Color.Transparent,
-	listButtonFocused = look.blank,
+	listButtonFocused = look.accent,
+	onListButtonFocused = look.onAccent,
 	surface = look.surface,
 	scrim = Tokens.Color.colorBlack.copy(alpha = 0.67f),
 )
@@ -83,9 +84,21 @@ data class ColorScheme(
 	val listCaption: Color,
 	val listButton: Color,
 	val listButtonFocused: Color,
+	val onListButtonFocused: Color,
 
 	val surface: Color,
 	val scrim: Color,
+)
+
+/** For what's on a row that has the selection. */
+@Suppress("MagicNumber")
+fun ColorScheme.onSelectedRow() = copy(
+	listHeadline = onListButtonFocused,
+	listCaption = onListButtonFocused.copy(alpha = 0.72f),
+	listOverline = onListButtonFocused.copy(alpha = 0.72f),
+	selectionControl = onListButtonFocused.copy(alpha = 0.38f),
+	rangeControlBackground = onListButtonFocused.copy(alpha = 0.18f),
+	rangeControlKnob = onListButtonFocused,
 )
 
 // Worked out on every read, so new colors from the server show up straight away

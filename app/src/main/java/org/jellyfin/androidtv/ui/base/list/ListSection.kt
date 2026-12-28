@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv.ui.base.list
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 
 @Composable
@@ -21,8 +23,8 @@ fun ListSection(
 		leadingContent = leadingContent,
 		trailingContent = trailingContent,
 		footerContent = footerContent,
-		headingStyle = JellyfinTheme.typography.listHeader
-			.copy(color = JellyfinTheme.colorScheme.listHeader),
-		modifier = modifier,
+		headingStyle = if (overlineContent != null) JellyfinTheme.typography.listTitle.copy(color = JellyfinTheme.colorScheme.listHeader)
+		else JellyfinTheme.typography.listHeader.copy(color = JellyfinTheme.colorScheme.listCaption),
+		modifier = modifier.padding(top = if (overlineContent != null) 4.dp else 10.dp),
 	)
 }

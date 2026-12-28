@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.settings.composable
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -11,7 +12,8 @@ import org.jellyfin.design.Tokens
 @Composable
 fun SettingsColumn(content: LazyListScope.() -> Unit) = LazyColumn(
 	modifier = Modifier
-		.padding(Tokens.Space.spaceSm),
+		.padding(horizontal = Tokens.Space.spaceMd),
+	contentPadding = PaddingValues(vertical = Tokens.Space.spaceMd),
 	verticalArrangement = Arrangement.spacedBy(Tokens.Space.spaceXs),
 	content = content,
 )

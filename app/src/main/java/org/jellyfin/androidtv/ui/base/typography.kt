@@ -10,20 +10,25 @@ import androidx.compose.ui.unit.sp
 object TypographyDefaults {
 	val Default: TextStyle = TextStyle.Default
 
+	val ListTitle: TextStyle = Default.copy(
+		fontSize = 24.sp,
+		lineHeight = 30.sp,
+		fontWeight = FontWeight.W700,
+	)
 	val ListHeader: TextStyle = Default.copy(
-		fontSize = 15.sp,
-		lineHeight = 20.sp,
+		fontSize = 13.sp,
+		lineHeight = 18.sp,
 		fontWeight = FontWeight.W700,
 	)
 	val ListOverline: TextStyle = Default.copy(
 		fontSize = 10.sp,
 		lineHeight = 12.sp,
 		fontWeight = FontWeight.W600,
-		letterSpacing = 0.65.sp,
+		letterSpacing = 1.2.sp,
 	)
 	val ListHeadline: TextStyle = Default.copy(
 		fontSize = 14.sp,
-		lineHeight = 28.sp,
+		lineHeight = 20.sp,
 		fontWeight = FontWeight.W600,
 	)
 	val ListCaption: TextStyle = Default.copy(
@@ -43,6 +48,7 @@ object TypographyDefaults {
 @Immutable
 data class Typography(
 	val default: TextStyle = TypographyDefaults.Default,
+	val listTitle: TextStyle = TypographyDefaults.ListTitle,
 	val listHeader: TextStyle = TypographyDefaults.ListHeader,
 	val listOverline: TextStyle = TypographyDefaults.ListOverline,
 	val listHeadline: TextStyle = TypographyDefaults.ListHeadline,

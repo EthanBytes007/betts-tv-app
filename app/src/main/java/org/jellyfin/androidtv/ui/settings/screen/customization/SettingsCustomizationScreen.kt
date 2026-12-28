@@ -37,18 +37,7 @@ fun SettingsCustomizationScreen() {
 		item {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_customization)) },
-			)
-		}
-
-		item {
-			var appTheme by rememberPreference(userPreferences, UserPreferences.appTheme)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_app_theme)) },
-				captionContent = { Text(stringResource(appTheme.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_THEME) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_THEME)
+				headingContent = { Text("Appearance") },
 			)
 		}
 

@@ -24,7 +24,7 @@ fun SettingsTelemetryScreen() {
 		item {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_telemetry_category)) },
+				headingContent = { Text("Problem reports") },
 			)
 		}
 

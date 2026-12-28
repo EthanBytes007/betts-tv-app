@@ -8,7 +8,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,7 +18,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.LocalColorScheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
+
+/** True inside a row that has the selection. */
+val LocalRowSelected = compositionLocalOf { false }
 
 object ListControlDefaults {
 	@ReadOnlyComposable
@@ -55,6 +61,10 @@ fun ListControl(
 		else -> colors.containerColor
 	}
 
+	// Everything on a selected row is drawn in the color that reads well on it
+	val selected = enabled && (focused || pressed)
+	val scheme = JellyfinTheme.colorScheme.let { if (selected) it.onSelectedRow() else it }
+
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
@@ -62,15 +72,17 @@ fun ListControl(
 			.clip(LocalShapes.current.large)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {
-		ListItemContent(
-			headingContent = headingContent,
-			overlineContent = overlineContent,
-			captionContent = captionContent,
-			leadingContent = leadingContent,
-			trailingContent = trailingContent,
-			footerContent = footerContent,
-			headingStyle = JellyfinTheme.typography.listHeadline
-				.copy(color = JellyfinTheme.colorScheme.listHeadline),
-		)
+		CompositionLocalProvider(LocalColorScheme provides scheme, LocalRowSelected provides selected) {
+			ListItemContent(
+				headingContent = headingContent,
+				overlineContent = overlineContent,
+				captionContent = captionContent,
+				leadingContent = leadingContent,
+				trailingContent = trailingContent,
+				footerContent = footerContent,
+				headingStyle = JellyfinTheme.typography.listHeadline
+					.copy(color = scheme.listHeadline),
+			)
+		}
 	}
 }
