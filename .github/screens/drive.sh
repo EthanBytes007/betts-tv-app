@@ -31,8 +31,8 @@ key $DOWN; sleep 1; key $LEFT; sleep 2; shot menu; key $RIGHT; sleep 2; shot ban
 key $OK; sleep 9; shot playing
 key $DOWN; sleep 2; shot player-controls
 key $DOWN; sleep 1; shot player-play-button
-key $RIGHT $RIGHT $RIGHT; sleep 1; shot player-right-buttons; key $OK; sleep 2; shot player-menu
-key $BACK; sleep 1; key $UP $RIGHT $RIGHT; sleep 2; shot player-seeking; key $BACK $BACK; sleep 1
+key $RIGHT $RIGHT $RIGHT; shot player-right-buttons; key $OK; sleep 2; shot player-menu
+key $BACK; sleep 1; key $UP $LEFT; sleep 1; shot player-seeking; key $BACK $BACK; sleep 1
 key $BACK; sleep 5; shot returned
 key $RIGHT $OK; sleep 5; shot details
 key $RIGHT; sleep 1; shot details-round-button
