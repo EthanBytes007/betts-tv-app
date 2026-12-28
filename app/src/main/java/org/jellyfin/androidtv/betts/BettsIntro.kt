@@ -24,7 +24,7 @@ import java.io.IOException
 class BettsIntroShape(val path: String, val edge: Float)
 
 /** What the startup animation is drawn from. It comes with the look: see tv/README.md in betts-tv-theme. */
-class BettsIntroArt(
+data class BettsIntroArt(
 	val b: String,
 	val counter: BettsIntroShape,
 	val play: BettsIntroShape,
@@ -39,7 +39,19 @@ class BettsIntroArt(
 	val warmth: Int,
 	val startSound: String?,
 	val endSound: String?,
+	/** The logo's own color, which it has again when it lands. A holiday can change [accent] on the way there. */
+	val logoAccent: Int = accent,
+	val extras: BettsIntroExtras? = null,
 ) {
+	fun with(extras: BettsIntroExtras) = copy(
+		accent = extras.colors["accent"] ?: accent,
+		glow = extras.colors["glow"] ?: glow,
+		spark = extras.colors["spark"] ?: spark,
+		background = extras.colors["background"] ?: background,
+		warmth = extras.colors["warmth"] ?: warmth,
+		extras = extras,
+	)
+
 	companion object {
 		/** Null when the file has a mistake in it. The app then opens without the animation. */
 		@Suppress("MagicNumber")

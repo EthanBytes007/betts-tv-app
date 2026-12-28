@@ -198,7 +198,11 @@ object BettsLooks {
 	}
 
 	/** What the startup animation is drawn from, or null when it can't be read. */
-	fun introArt(): BettsIntroArt? = introFile("intro.json")?.let { BettsIntroArt.read(it.decodeToString()) }
+	fun introArt(): BettsIntroArt? {
+		val art = introFile("intro.json")?.let { BettsIntroArt.read(it.decodeToString()) } ?: return null
+		val extras = introFile("intro-extras.json")?.let { BettsIntroExtras.read(it.decodeToString(), ::introFile) }
+		return if (extras == null) art else art.with(extras)
+	}
 
 	/** Lets go of the pictures when the TV is short on memory. The ones on screen stay. */
 	fun forgetPictures() = pictures.evictAll()

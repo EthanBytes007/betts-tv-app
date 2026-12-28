@@ -226,6 +226,13 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		hole.op(edge, Path.Op.UNION)
 		op(hole, Path.Op.DIFFERENCE)
 	}
+	private val effects = art.extras?.let(::BettsIntroEffects)
+	private val beats = art.extras?.beats.orEmpty()
+	private val ring = art.extras?.ring?.takeIf { it.size > 1 }?.let { LinearGradient(-30f, 250f, 310f, 80f, it.toIntArray(), null, Shader.TileMode.CLAMP) }
+
+	/** The color of the logo's details: the holiday's own, and the usual one by the time it lands. */
+	private var accent = art.accent
+
 	private val outer = PathMeasure(outline, false)
 	private val inner = PathMeasure(counter, false)
 	private val piece = Path()
@@ -305,6 +312,12 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 			}
 		}
 
+		if (effects != null) canvas.withSave {
+			scale(width / 1920f, height / 1080f)
+			effects.draw(this, t, cover)
+		}
+
+		accent = if (art.accent == art.logoAccent || target == null) art.accent else BettsIntro.mix(art.accent, art.logoAccent, away)
 		val visible = (if (target == null) 1f - away else 1f) * (1f - fade)
 		if (visible <= 0f) return
 
@@ -342,9 +355,11 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 			else -> 1f
 		}
 
-		val haloStrength = (lamp * (.30f + .25f * exp(-(t - .29f).coerceAtLeast(0f) * 5f)) + .55f * hit) * (1f - away)
+		val beat = beats.maxOfOrNull { if (t < it) 0f else exp(-(t - it) * 7f) }?.times(1f - part(t, 1.6f, 1.8f)) ?: 0f
+
+		val haloStrength = (.35f * beat + lamp * (.30f + .25f * exp(-(t - .29f).coerceAtLeast(0f) * 5f)) + .55f * hit) * (1f - away)
 		if (haloStrength > .004f) canvas.withSave {
-			val size = 1f + .79f * hit
+			val size = (1f + .79f * hit) * (1f + .22f * beat)
 			scale(size, size, BX, BY)
 			picture.alpha = (255 * haloStrength.coerceAtMost(1f)).toInt()
 			drawBitmap(halo, null, haloBox, picture)
@@ -361,7 +376,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 		if (t > 2.72f && (pass <= 0f || pass >= 1f)) {
 			fill.color = art.lettersColor
 			canvas.drawPath(wholeE, fill)
-			fill.color = art.accent
+			fill.color = accent
 			canvas.drawCircle(art.dot[0] + art.lettersAt, art.dot[1], art.dot[2], fill)
 		} else if (t > 1.80f) {
 			val slide = art.lettersAt - (1f - part(t, 1.80f, 2.52f)).pow(4) * 1090f
@@ -373,7 +388,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 				drawPath(letters, fill)
 				val pop = part(t, 2.44f, 2.72f)
 				if (pop > 0f) {
-					fill.color = art.accent
+					fill.color = accent
 					drawCircle(art.dot[0], art.dot[1], art.dot[2] * overshoot(pop), fill)
 				}
 			}
@@ -414,7 +429,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 			val size = mix(.55f, 1f, overshoot(part(t, .18f, .55f)))
 			scale(size, size, BX, BY)
 			glow(this, play, art.play.edge, (.35f * lamp + hit).coerceAtMost(1f) * (1f - away))
-			line.color = alpha(art.accent, lamp)
+			line.color = alpha(accent, lamp)
 			line.strokeWidth = art.play.edge
 			fill.color = line.color
 			if (lamp == 1f) drawPath(play, line)
@@ -430,8 +445,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 				glow(this, back, 0f, shimmer)
 				if (behind) head(this, angle, sparkle)
 			}
-			fill.color = art.accent
-			canvas.drawPath(if (t > 1.9f) wholeBack else Path(back).apply { op(grown, Path.Op.DIFFERENCE) }, fill)
+			ring(canvas, if (t > 1.9f) wholeBack else Path(back).apply { op(grown, Path.Op.DIFFERENCE) }, away)
 		} else if (behind && sparkle > 0f) canvas.withSave {
 			clipOutPath(grown)
 			head(this, angle, sparkle)
@@ -439,8 +453,7 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 
 		// And the half in front
 		glow(canvas, front, 0f, shimmer)
-		fill.color = art.accent
-		canvas.drawPath(front, fill)
+		ring(canvas, front, away)
 		if (!behind) head(canvas, angle, sparkle)
 
 		for (spark in sparks) {
@@ -451,6 +464,20 @@ class BettsIntroDrawing(private val art: BettsIntroArt, private val width: Float
 			fill.color = alpha(art.glow, (1f - age / .85f) * .9f)
 			canvas.drawCircle(px + far * spark.speed, py + spark.drop * far - 14f * far + 70f * age * age, spark.size, fill)
 		}
+	}
+
+	private fun ring(canvas: Canvas, shape: Path, away: Float) {
+		if (ring != null && away < 1f) {
+			fill.color = art.lettersColor
+			fill.shader = ring
+			canvas.drawPath(shape, fill)
+			fill.shader = null
+			fill.color = alpha(art.logoAccent, away)
+			if (away <= 0f) return
+		} else {
+			fill.color = accent
+		}
+		canvas.drawPath(shape, fill)
 	}
 
 	/** Takes a shape out of what is on the current layer, with a little room around it. */

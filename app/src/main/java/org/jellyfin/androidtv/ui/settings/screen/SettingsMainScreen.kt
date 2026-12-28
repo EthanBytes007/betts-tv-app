@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -17,12 +18,14 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.betts.BettsSettingsIcon
+import org.jellyfin.androidtv.betts.quit
 import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -37,6 +40,8 @@ fun SettingsMainScreen() {
 
 	val api = koinInject<ApiClient>()
 	val name = BettsLooks.settings.name
+	val media = koinInject<MediaManager>()
+	val activity = LocalActivity.current
 
 	SettingsColumn {
 		item {
@@ -61,6 +66,18 @@ fun SettingsMainScreen() {
 		item { Page(R.drawable.ic_play, stringResource(R.string.pref_playback), "Video, sound, subtitles and what plays next", Routes.PLAYBACK) }
 		item { Page(R.drawable.ic_error, "Problem reports", "What this TV sends when something breaks", Routes.TELEMETRY) }
 		item { Page(R.drawable.ic_jellyfin, "About $name", "Version ${BuildConfig.VERSION_NAME} and updates", Routes.ABOUT) }
+		item {
+			ListButton(
+				leadingContent = { BettsSettingsIcon(R.drawable.ic_power) },
+				headingContent = { Text("Quit $name") },
+				captionContent = { Text("Closes the app completely, so it starts fresh next time") },
+				onClick = {
+					media.clearAudioQueue()
+					activity?.quit()
+				},
+				modifier = Modifier.focusKey("quit"),
+			)
+		}
 	}
 }
 
