@@ -173,17 +173,17 @@ object BettsIntro {
 		prepared = null
 	}
 
-	fun begin(home: Boolean) {
+	fun begin(home: Boolean, waits: Boolean = home) {
 		pending = false
 		prepared = null
 		running = true
 		logoInFlight = home
-		homeReady = !home
+		homeReady = !waits
 		target = null
 		holdUntil = 0L
 	}
 
-	/** The first titles are on the home screen. */
+	/** The screen underneath has something to show. */
 	fun homeIsReady() {
 		homeReady = true
 	}

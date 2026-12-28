@@ -29,14 +29,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.model.ConnectedState
+import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.betts.BettsIntro
 import org.jellyfin.androidtv.betts.BettsIntroView
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.betts.BettsScene
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.databinding.ActivityStartupBinding
@@ -67,6 +72,7 @@ class StartupActivity : FragmentActivity() {
 		const val EXTRA_ITEM_IS_USER_VIEW = "ItemIsUserView"
 		const val EXTRA_HIDE_SPLASH = "HideSplash"
 		private const val COVER_MS = 3_000L
+		private const val CONNECT_MS = 15_000L
 	}
 
 	private val startupViewModel: StartupViewModel by viewModel()
@@ -160,13 +166,30 @@ class StartupActivity : FragmentActivity() {
 				mediaManager.clearAudioQueue()
 
 				val server = startupViewModel.getLastServer()
-				if (server != null) showServer(server.id)
-				else showServerSelection()
+				// Connecting takes a moment, and the animation plays in the meantime
+				val connecting = if (server == null) lifecycleScope.async { connectToOwnServer() } else null
+				if (connecting == null && server != null) showServer(server.id)
 
-				if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) intro = BettsIntroView.show(this, home = false, ::uncover)
+				if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) intro = BettsIntroView.show(this, home = false, waits = connecting != null, onReady = ::uncover)
 				if (intro == null) uncover()
+
+				if (connecting != null) {
+					val found = connecting.await()
+					if (found != null) showServer(found) else showServerSelection()
+					BettsIntro.homeIsReady()
+				}
 			}
 		}.launchIn(lifecycleScope)
+
+	/** A new TV goes to the server named in settings.json. Null when there is none or it can't be reached. */
+	private suspend fun connectToOwnServer(): UUID? {
+		val address = BettsLooks.settings.server ?: return null
+		val answer = withTimeoutOrNull(CONNECT_MS) {
+			startupViewModel.addServer(address).first { it is ConnectedState || it is UnableToConnectState }
+		}
+		if (answer !is ConnectedState) Timber.w("Unable to connect to the server in settings.json: $answer")
+		return (answer as? ConnectedState)?.id
+	}
 
 	private fun uncover() {
 		(cover?.parent as? ViewGroup)?.removeView(cover)

@@ -110,6 +110,8 @@ data class BettsLook(
 
 data class BettsSettings(
 	val name: String = "Betts.TV",
+	/** Where a new TV connects by itself. Null asks for an address. */
+	val server: String? = null,
 	val bannerTitles: Int = 8,
 	val bannerSeconds: Int = 9,
 	val bannerRefreshMinutes: Int = 10,
@@ -165,6 +167,7 @@ private fun readSettings(json: JsonObject): BettsSettings {
 	val standard = BettsSettings()
 	return BettsSettings(
 		name = json.text("name") ?: standard.name,
+		server = json.text("server")?.trim()?.takeIf { it.isNotEmpty() },
 		bannerTitles = (banner.whole("titles") ?: standard.bannerTitles).coerceIn(1, 20),
 		bannerSeconds = (banner.whole("seconds") ?: standard.bannerSeconds).coerceIn(3, 120),
 		bannerRefreshMinutes = (banner.whole("refreshMinutes") ?: standard.bannerRefreshMinutes).coerceIn(1, 1440),

@@ -186,9 +186,9 @@ class BettsIntroView(
 
 	companion object {
 		/** Starts the animation over [activity]. [onReady] is the moment to build what is underneath. */
-		fun show(activity: ComponentActivity, home: Boolean, onReady: () -> Unit): BettsIntroView? {
+		fun show(activity: ComponentActivity, home: Boolean, waits: Boolean = home, onReady: () -> Unit): BettsIntroView? {
 			val (art, sound) = BettsIntro.prepare(activity) ?: return null
-			BettsIntro.begin(home)
+			BettsIntro.begin(home, waits)
 			return BettsIntroView(activity, art, sound, onReady).also { it.attach() }
 		}
 
