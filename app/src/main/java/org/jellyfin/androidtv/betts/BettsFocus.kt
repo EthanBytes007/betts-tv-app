@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import androidx.leanback.widget.BaseGridView
+import androidx.leanback.widget.HorizontalGridView
 
 /** How long the top row holds on after someone moved up to it. */
 private const val HOLD_MS = 600L
@@ -40,14 +41,19 @@ fun BaseGridView.keepSelectionInside(columns: Int = 1) {
 private fun BaseGridView.moveInside(direction: Int, onEdge: () -> Unit = {}): Boolean {
 	val focused = findFocus()?.takeIf { it != this } ?: return false
 	val next = focused.focusSearch(direction)
-	// Leanback answers with something else in the list when there is nothing on that side
-	val atEdge = direction == View.FOCUS_LEFT && next != null && next.leftOnScreen() >= focused.leftOnScreen()
+	val atEdge = direction == View.FOCUS_LEFT && focused.isLeftmost(next)
 	if (next != null && next != focused && !atEdge && generateSequence(next.parent) { it.parent }.any { it === this }) {
 		next.requestFocus(direction)
 	} else {
 		onEdge()
 	}
 	return true
+}
+
+/** Whether there is nothing further to the left. In that case Android can still answer with the row around it, or with something below. */
+private fun View.isLeftmost(next: View?): Boolean {
+	val row = generateSequence(parent) { it.parent }.firstOrNull { it is HorizontalGridView } as HorizontalGridView?
+	return if (row != null) row.selectedPosition <= 0 else next == null || next.leftOnScreen() >= leftOnScreen()
 }
 
 private fun View.leftOnScreen() = IntArray(2).also(::getLocationOnScreen)[0]
