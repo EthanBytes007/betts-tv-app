@@ -196,7 +196,7 @@ fun BettsDrawerHost() {
 				},
 		) {
 			item { BettsLogo(Modifier.padding(start = 12.dp, bottom = 16.dp).height(28.dp), home = true) }
-			item { Entry(R.drawable.ic_house, "Home", current == BettsDrawer.HOME, start = elsewhere) { go(BettsDrawer.HOME) { navigation.navigateHome() } } }
+			item { Entry(R.drawable.ic_house, "Home", current == BettsDrawer.HOME, start = current == BettsDrawer.HOME || elsewhere) { go(BettsDrawer.HOME) { navigation.navigateHome() } } }
 			item { Entry(R.drawable.ic_heart, "Favorites", current == BettsDrawer.FAVORITES) { go(BettsDrawer.FAVORITES) { navigation.navigateFromHome(Destinations.favorites) } } }
 			item { Entry(R.drawable.ic_search, "Search", current == BettsDrawer.SEARCH) { go(BettsDrawer.SEARCH) { navigation.navigateFromHome(Destinations.search()) } } }
 
