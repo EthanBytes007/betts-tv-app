@@ -16,6 +16,7 @@ import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.Text
@@ -70,8 +71,8 @@ fun SettingsAuthenticationAutoSignInScreen() {
 
 		item {
 			ListButton(
-				headingContent = { Text(stringResource(R.string.user_picker_last_user_title)) },
-				captionContent = { Text(stringResource(R.string.user_picker_last_user_summary)) },
+				headingContent = { Text(stringResource(if (BettsLooks.settings.askProfile) R.string.betts_ask_at_start else R.string.user_picker_last_user_title)) },
+				captionContent = { Text(stringResource(if (BettsLooks.settings.askProfile) R.string.betts_ask_at_start_summary else R.string.user_picker_last_user_summary)) },
 				trailingContent = { RadioButton(checked = autoLoginUserBehavior == UserSelectBehavior.LAST_USER) },
 				onClick = {
 					autoLoginUserBehavior = UserSelectBehavior.LAST_USER

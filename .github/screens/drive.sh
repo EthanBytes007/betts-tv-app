@@ -39,7 +39,7 @@ key $RIGHT; sleep 1; shot details-round-button
 key $DOWN; sleep 2; shot details-cast
 key $BACK; sleep 3; key $DOWN $DOWN; sleep 2; key $BACK; sleep 2; shot back-opens-banner
 key $UP $LEFT $OK; sleep 7; key $UP; sleep 1; key $OK; sleep 4; shot new-year-signin
-key $OK $OK; sleep 6; shot theatre-signin
+key $OK $OK $OK $OK $OK $OK $OK $OK; sleep 6; shot theatre-signin
 signin() { # from the star button: choose the first profile and see that the home screen opens
   adb logcat -c; adb shell input keyevent $DOWN; sleep 2; adb shell input keyevent $OK; sleep 7
   if adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity; then echo "SIGNIN $1 ok"; else
@@ -53,7 +53,7 @@ key $DOWN; sleep 3; shot theatre-rows
 key $DOWN $DOWN; sleep 1; key $OK; sleep 5; shot theatre-episode; key $RIGHT $RIGHT; sleep 1; shot theatre-episode-buttons
 # After a fresh start the banner's button should be selected, whichever loads first
 for try in 1 2 3 4 5 6 7 8; do
-  adb shell am force-stop tv.betts.app; adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 13
+  adb shell am force-stop tv.betts.app; adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 13; key $OK; sleep 9
   adb exec-out screencap -p > f.png; light=$(convert f.png -crop 20x20+110+674 -resize 1x1 -colorspace Gray -format '%[fx:int(100*u)]' info:)
   if [ "$light" -gt 85 ]; then echo "SIGNIN start $try: banner selected"; else echo "SIGNIN start $try: NOT selected ($light)"; shot "start-$try"; fi
 done

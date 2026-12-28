@@ -319,8 +319,8 @@ private class FallPainter(private val piece: BettsPiece.Fall, private val image:
 		val phase = random.nextFloat() * TURN
 	}
 
-	// The same every time, so it doesn't jump when a page is opened again
-	private val flakes = Random(24).let { random -> List(piece.count) { Flake(random) } }
+	// The same every time, so it doesn't jump when a page is opened again, but different for each picture
+	private val flakes = Random(24 + (piece.src?.hashCode() ?: 0)).let { random -> List(piece.count) { Flake(random) } }
 	private val margin = maxOf(piece.size.from, piece.size.to)
 
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) = flakes.forEach { flake ->

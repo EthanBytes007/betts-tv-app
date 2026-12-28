@@ -70,6 +70,26 @@ class BettsLookTests : FunSpec({
 		catalog.on(LocalDate.of(2027, 1, 1)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 2)).id shouldBe BettsCatalog.EVERYDAY
 		catalog.everyday.signIn shouldHaveSize 4
+		catalog.seasons shouldHaveSize 8
+		catalog.on(LocalDate.of(2027, 2, 14)).id shouldBe "valentines"
+		catalog.on(LocalDate.of(2027, 3, 17)).id shouldBe "stpatricks"
+		catalog.on(LocalDate.of(2027, 7, 4)).id shouldBe "july4"
+		catalog.on(LocalDate.of(2027, 10, 31)).id shouldBe "halloween"
+		// These move
+		catalog.on(LocalDate.of(2028, 4, 8)).id shouldBe BettsCatalog.EVERYDAY
+		catalog.on(LocalDate.of(2028, 4, 9)).id shouldBe "easter"
+		catalog.on(LocalDate.of(2028, 4, 16)).id shouldBe "easter"
+		catalog.on(LocalDate.of(2028, 4, 17)).id shouldBe BettsCatalog.EVERYDAY
+		catalog.on(LocalDate.of(2028, 11, 20)).id shouldBe "thanksgiving"
+		catalog.on(LocalDate.of(2028, 11, 25)).id shouldBe "thanksgiving"
+		catalog.on(LocalDate.of(2028, 11, 26)).id shouldBe BettsCatalog.EVERYDAY
+	}
+
+	test("Easter and Thanksgiving are on the right day") {
+		listOf(2027 to "2027-03-28", 2028 to "2028-04-16", 2030 to "2030-04-21", 2035 to "2035-03-25", 2038 to "2038-04-25")
+			.forEach { (year, day) -> BettsHoliday.EASTER.of(year) shouldBe LocalDate.parse(day) }
+		BettsHoliday.THANKSGIVING.of(2027) shouldBe LocalDate.of(2027, 11, 25)
+		BettsHoliday.THANKSGIVING.of(2029) shouldBe LocalDate.of(2029, 11, 22)
 	}
 
 	test("Server colors come from the theme's settings") {

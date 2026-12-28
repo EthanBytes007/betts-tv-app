@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
@@ -69,7 +70,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 				captionContent = {
 					when (autoLoginUserBehavior) {
 						UserSelectBehavior.DISABLED -> Text(stringResource(R.string.user_picker_disable_title))
-						UserSelectBehavior.LAST_USER -> Text(stringResource(R.string.user_picker_last_user_title))
+						UserSelectBehavior.LAST_USER -> Text(stringResource(if (BettsLooks.settings.askProfile) R.string.betts_ask_at_start else R.string.user_picker_last_user_title))
 						UserSelectBehavior.SPECIFIC_USER -> Text(autoLoginUser?.name ?: stringResource(R.string.loading))
 					}
 				},

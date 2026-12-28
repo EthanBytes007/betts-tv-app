@@ -15,7 +15,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.InputStream
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 
 /*
  * Everything that makes the app look like Betts.TV is data, kept in the betts-tv-theme repository.
@@ -68,9 +71,37 @@ data class BettsPalette(
 	}
 }
 
-/** First and last day as month * 100 + day, both included. */
-data class BettsDates(val from: Int, val to: Int) {
+/** A holiday on a different date each year. */
+@Suppress("MagicNumber")
+enum class BettsHoliday {
+	EASTER {
+		/** The calendar rule for the first Sunday after the first full moon of spring. */
+		override fun of(year: Int): LocalDate {
+			val a = year % 19
+			val b = year / 100
+			val c = year % 100
+			val d = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
+			val e = (32 + 2 * (b % 4) + 2 * (c / 4) - d - c % 4) % 7
+			val f = d + e - 7 * ((a + 11 * d + 22 * e) / 451) + 114
+			return LocalDate.of(year, f / 31, f % 31 + 1)
+		}
+	},
+	THANKSGIVING {
+		override fun of(year: Int): LocalDate = LocalDate.of(year, 11, 1).with(TemporalAdjusters.dayOfWeekInMonth(4, DayOfWeek.THURSDAY))
+	};
+
+	abstract fun of(year: Int): LocalDate
+}
+
+/** Days before and after a holiday that moves, both included. */
+data class BettsAround(val holiday: BettsHoliday, val from: Int, val to: Int) {
+	operator fun contains(date: LocalDate) = ChronoUnit.DAYS.between(holiday.of(date.year), date) in from..to
+}
+
+/** First and last day as month * 100 + day, both included. [around] wins over them. */
+data class BettsDates(val from: Int, val to: Int, val around: BettsAround? = null) {
 	operator fun contains(date: LocalDate): Boolean {
+		if (around != null) return date in around
 		@Suppress("MagicNumber")
 		val day = date.monthValue * 100 + date.dayOfMonth
 		// The second half is for holidays that cross New Year
@@ -112,6 +143,8 @@ data class BettsSettings(
 	val name: String = "Betts.TV",
 	/** Where a new TV connects by itself. Null asks for an address. */
 	val server: String? = null,
+	/** Whether everyone picks their profile each time the app starts. */
+	val askProfile: Boolean = true,
 	val bannerTitles: Int = 8,
 	val bannerSeconds: Int = 9,
 	val bannerRefreshMinutes: Int = 10,
@@ -167,6 +200,7 @@ private fun readSettings(json: JsonObject): BettsSettings {
 	val standard = BettsSettings()
 	return BettsSettings(
 		name = json.text("name") ?: standard.name,
+		askProfile = json["ask-profile"]?.jsonPrimitive?.booleanOrNull ?: standard.askProfile,
 		server = json.text("server")?.trim()?.takeIf { it.isNotEmpty() },
 		bannerTitles = (banner.whole("titles") ?: standard.bannerTitles).coerceIn(1, 20),
 		bannerSeconds = (banner.whole("seconds") ?: standard.bannerSeconds).coerceIn(3, 120),
@@ -187,7 +221,7 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 		name = json.text("name") ?: id.replace('-', ' ').replace('_', ' ').replaceFirstChar { it.uppercase() },
 		folder = folder,
 		version = files.version,
-		dates = season?.let { BettsDates(readDay(it.getValue("from")), readDay(it.getValue("to"))) },
+		dates = season?.let { BettsDates(readDay(it.getValue("from")), readDay(it.getValue("to")), readAround(it["around"]?.jsonObject)) },
 		on = season?.get("on")?.jsonPrimitive?.booleanOrNull ?: true,
 		greeting = season.text("greeting"),
 		countdown = json["countdown"]?.jsonPrimitive?.booleanOrNull ?: false,
@@ -212,6 +246,12 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 			requireNotNull(files.open(folder + name)) { "$folder$name is missing" }.close()
 		}
 	}
+}
+
+/** Null for a holiday this version of the app doesn't know, which uses its fixed dates instead. */
+private fun readAround(json: JsonObject?): BettsAround? {
+	val holiday = BettsHoliday.entries.firstOrNull { it.name.equals(json.text("day"), ignoreCase = true) } ?: return null
+	return BettsAround(holiday, json.whole("from") ?: 0, json.whole("to") ?: 0)
 }
 
 @Suppress("MagicNumber")

@@ -17,7 +17,7 @@ adb shell am start -n tv.betts.app/org.jellyfin.androidtv.ui.startup.StartupActi
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12; shot server
 key $RIGHT; sleep 1; shot profiles; key $OK; sleep 4; shot signin
 adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
-A=tv.betts.app; again() { adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; }
+A=tv.betts.app; again() { adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; adb shell input keyevent $OK; sleep 10; }
 picker() { key $UP; sleep 1; key $RIGHT $RIGHT $OK; sleep 3; [ -n "$1" ] && shot "$1"; key $DOWN $DOWN; sleep 1; key $OK; sleep 3; }
 picker settings; shot picker
 key $DOWN $OK; sleep 4; shot picked-everyday; key $BACK $BACK; sleep 3; shot everyday-home

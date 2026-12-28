@@ -281,6 +281,8 @@
     <string name="lbl_image_size">Image size</string>
     <string name="lbl_my_media">My media</string>
     <string name="pref_theme_dark">Dark</string>
+    <string name="betts_ask_at_start" translatable="false">Ask when the app starts</string>
+    <string name="betts_ask_at_start_summary" translatable="false">Everyone picks their profile</string>
     <string name="betts_shows" translatable="false">Shows</string>
     <string name="betts_search_hint" translatable="false">Movies, shows, people…</string>
     <string name="betts_recent_searches" translatable="false">Recent searches</string>

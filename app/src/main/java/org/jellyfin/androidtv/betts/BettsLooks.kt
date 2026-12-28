@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -55,6 +56,8 @@ object BettsLooks {
 	private const val PICTURE_BYTES = 12 * 1024 * 1024
 	private const val KEEP_BYTES = 3 * 1024 * 1024
 	private const val CHECK_AGAIN_MS = 300_000L
+	private const val SETTINGS_WAIT_MS = 2_000L
+	private const val SETTINGS_STEP_MS = 10L
 
 	private lateinit var root: File
 	private lateinit var bundled: BettsFiles
@@ -92,6 +95,13 @@ object BettsLooks {
 	val scheduled: BettsLook? get() = catalog?.on(today)
 
 	val settings get() = catalog?.settings ?: BettsSettings()
+
+	/** The settings, also when the app is only just starting and hasn't read them yet. */
+	suspend fun awaitSettings(): BettsSettings {
+		withTimeoutOrNull(SETTINGS_WAIT_MS) { while (catalog == null) delay(SETTINGS_STEP_MS) }
+		return settings
+	}
+
 	/** For the screens written in Java. */
 	val progressColor: Int get() = colors.lamp.toArgb()
 
