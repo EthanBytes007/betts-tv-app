@@ -191,6 +191,7 @@ object BettsLooks {
 	fun introFile(name: String): ByteArray? = try {
 		val source = if (now().version == files.version) files else bundled
 		(source.open(now().folder + name) ?: source.open(EVERYDAY_FOLDER + name) ?: bundled.open(EVERYDAY_FOLDER + name))?.use { it.readBytes() }
+			.also { Timber.i("$name for ${now().folder}: ${it?.contentHashCode()}") }
 	} catch (err: IOException) {
 		Timber.w(err, "Unable to read $name")
 		null
