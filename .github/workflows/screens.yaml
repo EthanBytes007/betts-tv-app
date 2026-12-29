@@ -11,6 +11,9 @@ on:
       script:
         description: What to try, from .github/screens
         default: drive.sh
+      jellyfin:
+        description: Version of the Jellyfin server
+        default: "10.11.11"
 
 permissions:
   actions: read
@@ -23,6 +26,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       SCRIPT: ${{ inputs.script }}
+      JELLYFIN: ${{ inputs.jellyfin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: gh run download "${{ inputs.run_id }}" -n betts-tv -D out
