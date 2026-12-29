@@ -187,7 +187,8 @@ end sub
 ' ---------- Choosing ----------
 
 sub onSelected()
-    card = cardAt(m.rows)
+    spot = m.rows.rowItemSelected
+    card = m.rows.content.getChild(spot[0]).getChild(spot[1])
     if card = invalid then return
     if card.kind <> "Program" then
         if card.kind = "TvChannel" then watch(card.itemId) else openCard(card)
