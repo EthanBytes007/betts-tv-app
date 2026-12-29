@@ -380,7 +380,9 @@ sub onPosition()
     place = m.video.position
     if place > 0 and m.video.state = "playing" then m.moved = true
     if m.osd.visible then drawTime()
-    if place > 0 and m.busy.text <> "" and m.failed <> true and m.video.state = "playing" then m.busy.text = ""
+    ' The picture moves, so nothing is loading, whatever the player says
+    if place > 0 and place <> m.lastPlace and m.busy.text <> "" and m.failed <> true then m.busy.text = ""
+    m.lastPlace = place
     ' Intros can be skipped
     found = invalid
     for each segment in m.segments

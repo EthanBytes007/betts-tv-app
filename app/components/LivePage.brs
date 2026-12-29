@@ -242,6 +242,7 @@ end sub
 sub onAct()
     act = m.acts[m.picker.chosen]
     closePicker()
+    if act <> "watch" then toast("One moment...")
     if act = "watch" then
         watch(m.card.info)
     else if act = "cancel" then
