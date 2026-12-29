@@ -4,7 +4,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Seconds until the next New Year. Zero or less on January 1st, counting away from midnight. */
+/** Seconds until the next New Year. Zero or less in January, counting away from midnight. */
 fun secondsToNewYear(now: LocalDateTime): Float {
 	val target = LocalDate.of(newYearFor(now), 1, 1).atStartOfDay()
 	return Duration.between(now, target).toMillis() / 1000f
@@ -12,7 +12,7 @@ fun secondsToNewYear(now: LocalDateTime): Float {
 
 /** The year being counted down to, or the one that has just begun. */
 fun newYearFor(now: LocalDateTime): Int =
-	if (now.monthValue == 1 && now.dayOfMonth == 1) now.year else now.year + 1
+	if (now.monthValue == 1) now.year else now.year + 1
 
 fun newYearCountdown(now: LocalDateTime): String {
 	val left = kotlin.math.ceil(secondsToNewYear(now)).toInt()

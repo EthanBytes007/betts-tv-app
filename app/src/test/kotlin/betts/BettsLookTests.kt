@@ -69,7 +69,8 @@ class BettsLookTests : FunSpec({
 		catalog.on(LocalDate.of(2026, 12, 30)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2026, 12, 31)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 1)).id shouldBe "newyear"
-		catalog.on(LocalDate.of(2027, 1, 2)).id shouldBe BettsCatalog.EVERYDAY
+		catalog.on(LocalDate.of(2027, 1, 4)).id shouldBe "newyear"
+		catalog.on(LocalDate.of(2027, 1, 5)).id shouldBe BettsCatalog.EVERYDAY
 		catalog.everyday.signIn shouldHaveSize 5
 		catalog.seasons shouldHaveSize 8
 		catalog.on(LocalDate.of(2027, 2, 14)).id shouldBe "valentines"
@@ -108,6 +109,7 @@ class BettsLookTests : FunSpec({
 		newYearCountdown(LocalDateTime.of(2026, 12, 30, 0, 0)) shouldBe "2d 0h 00m 00s until 2027"
 		newYearCountdown(LocalDateTime.of(2026, 12, 31, 20, 30)) shouldBe "3h 30m 00s until 2027"
 		newYearCountdown(LocalDateTime.of(2027, 1, 1, 0, 0)) shouldBe "Welcome to 2027"
+		newYearCountdown(LocalDateTime.of(2027, 1, 4, 23, 59)) shouldBe "Welcome to 2027"
 	}
 
 	test("Update information is read, and can't point somewhere else") {
