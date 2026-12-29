@@ -65,7 +65,8 @@ class BettsLookTests : FunSpec({
 		val catalog = BettsCatalog.read(FolderFiles(folder, "bundled"))
 		catalog.on(LocalDate.of(2026, 11, 30)).id shouldBe BettsCatalog.EVERYDAY
 		catalog.on(LocalDate.of(2026, 12, 1)).id shouldBe "christmas"
-		catalog.on(LocalDate.of(2026, 12, 30)).id shouldBe "christmas"
+		catalog.on(LocalDate.of(2026, 12, 29)).id shouldBe "christmas"
+		catalog.on(LocalDate.of(2026, 12, 30)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2026, 12, 31)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 1)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 2)).id shouldBe BettsCatalog.EVERYDAY
@@ -104,6 +105,7 @@ class BettsLookTests : FunSpec({
 
 	test("Countdown reads correctly around midnight") {
 		newYearCountdown(LocalDateTime.of(2026, 12, 31, 23, 59, 50)) shouldBe "00m 10s until 2027"
+		newYearCountdown(LocalDateTime.of(2026, 12, 30, 0, 0)) shouldBe "2d 0h 00m 00s until 2027"
 		newYearCountdown(LocalDateTime.of(2026, 12, 31, 20, 30)) shouldBe "3h 30m 00s until 2027"
 		newYearCountdown(LocalDateTime.of(2027, 1, 1, 0, 0)) shouldBe "Welcome to 2027"
 	}
