@@ -3,7 +3,7 @@ views = [v["Name"] for v in call("/UserViews?userId=" + ME, K)["Items"]]; here =
 def library(name):  # from "My media" on the home screen
     global here
     to = views.index(name); key(*(["right"] * (to - here) if to > here else ["left"] * (here - to))); here = to; wait(.5); key("select"); wait(5)
-def home(times): [(key("back"), wait(1.5)) for _ in range(times)]; wait(1.5)
+def home(times): [(key("back"), wait(2.2)) for _ in range(times)]; wait(2)
 print("STEP views", views)
 library("Clips"); shot("clips"); key("select"); wait(6); shot("clip-title"); key("down"); wait(1); shot("clip-rows"); key("up"); wait(1)
 key("select"); wait(8); key("right"); wait(.3); shot("preview"); wait(3); key("down"); wait(.3); key("right", "right", "right", "right", "right", "right"); key("left"); wait(.4); shot("player-buttons"); key("select"); wait(1); shot("chapters"); key("back"); wait(.5); key("play"); wait(1); key("back"); wait(4)
