@@ -8,7 +8,7 @@ The star at the top of the sign-in screen steps through the looks.
 
 ## Install
 
-On the TV, open **Downloader** and enter `raw.githubusercontent.com/EthanBytes007/betts-tv-app/apk/betts-tv.apk`. It is always the newest version.
+On the TV, open **Downloader** and enter `raw.githubusercontent.com/EthanBytes007/betts-tv-app/apk/betts-tv.apk` or  `download.betts.tv`. It is always the newest version.
 
 ## Publish a version
 
