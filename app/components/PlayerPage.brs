@@ -972,11 +972,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     if not m.osd.visible then
         if key = "OK" then
-            if m.top.findNode("skip").visible then
+            if m.top.findNode("skip").visible and m.segment <> invalid then
                 m.video.seek = m.segment.ends
                 m.top.findNode("skip").visible = false
             else
                 m.row = "buttons"
+                ' OK can come before the controls were ever shown
+                if m.buttons = invalid then drawButtons()
                 for i = 0 to m.buttons.count() - 1
                     if m.buttons[i].id = "pause" then m.at = i
                 end for
