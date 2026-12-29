@@ -52,7 +52,7 @@ with sync_playwright() as p:
     # Quick Connect, approved from "a phone"
     key("down", "select"); wait(1.5); key("down", "select"); wait(4); shot("code")
     print("STEP code", CODE.get("Code")); call("/QuickConnect/Authorize?code=" + CODE["Code"] + "&userId=" + ME, K, method="POST"); wait(10); shot("home"); print("STEP session", session())
-    key("down"); wait(2); shot("rows"); key("select"); wait(5); shot("library"); key("right", "right", "right"); wait(.6); key("select"); wait(5); shot("title")
+    key("down"); wait(2); key(*["right"] * [v["Name"] for v in call("/UserViews?userId=" + ME, K)["Items"]].index("Documentaries")); wait(1); shot("rows"); key("select"); wait(5); shot("library"); key("right", "right", "right"); wait(.6); key("select"); wait(5); shot("title")
     key("select"); wait(9); shot("playing"); print("STEP session", session()); key("select"); wait(1.5); shot("controls")
     key("right", "right", "right", "right", "right", "select"); wait(1); shot("quality"); key("down", "down", "down", "down", "select"); wait(20); shot("converted"); print("STEP session", session()); key("play"); wait(2); key("back"); wait(4); shot("resume"); print("STEP watched", [x for x in place("") if x[1] or x[2]])
     key("back"); wait(1.5); key("back"); wait(3); shot("home2")

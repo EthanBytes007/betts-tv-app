@@ -1,5 +1,5 @@
 # Run by real.py: the pages that need the extra media of more.py
-views = [v["Name"] for v in call("/UserViews?userId=" + ME, K)["Items"]]; here = 0
+views = [v["Name"] for v in call("/UserViews?userId=" + ME, K)["Items"]]; here = views.index("Documentaries")
 def library(name):  # from "My media" on the home screen
     global here
     to = views.index(name); key(*(["right"] * (to - here) if to > here else ["left"] * (here - to))); here = to; wait(.5); key("select"); wait(5)

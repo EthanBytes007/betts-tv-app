@@ -7,6 +7,7 @@ def call(method, path, body=None):
     with u.urlopen(r, timeout=60) as f: t = f.read(); return json.loads(t) if t else None
 if sys.argv[1:] == ["channel"]:  # a channel that never ends
     class H(http.server.BaseHTTPRequestHandler):
+        def do_HEAD(s): s.send_response(200); s.send_header("Content-Type", "video/mp2t"); s.end_headers()
         def do_GET(s):
             s.send_response(200); s.send_header("Content-Type", "video/mp2t"); s.end_headers()
             f = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24", "-f", "lavfi", "-i", "sine=f=500", "-c:v", "libx264", "-preset", "ultrafast", "-g", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
@@ -36,7 +37,9 @@ call("POST", "/LiveTv/TunerHosts", {"Type": "m3u", "Url": "/media/tv/channels.m3
 call("POST", "/LiveTv/ListingProviders?validateListings=false", {"Type": "xmltv", "Path": "/media/tv/guide.xml", "EnableAllTuners": True})
 for t in call("GET", "/ScheduledTasks"):
     if t["Key"] == "RefreshGuide": call("POST", f"/ScheduledTasks/Running/{t['Id']}")
-for _ in range(40):
+time.sleep(8); call("POST", "/Library/Refresh")
+for i in range(90):
+    if i % 30 == 29: call("POST", "/Library/Refresh")
     songs = call("GET", f"/Items?recursive=true&includeItemTypes=Audio&userId={ME}")["Items"]; clip = call("GET", f"/Items?recursive=true&includeItemTypes=Movie&searchTerm=Glass%20River&userId={ME}&fields=Trickplay,Chapters")["Items"]
     channels = call("GET", f"/LiveTv/Channels?userId={ME}")["TotalRecordCount"]; programs = call("GET", f"/LiveTv/Programs?userId={ME}")["TotalRecordCount"]
     if len(songs) == 8 and clip and clip[0].get("Trickplay") and channels == 2 and programs: break
