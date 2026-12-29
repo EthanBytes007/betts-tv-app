@@ -48,8 +48,9 @@ who = call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": "te
 c = call("GET", "/System/Configuration", token=k); c["QuickConnectAvailable"] = False; c["ServerName"] = "Test Server"; call("POST", "/System/Configuration", c, k)
 for n, folder, kind in (("Documentaries", "movies", "movies"), ("Kids Shows", "shows", "tvshows")):
     call("POST", f"/Library/VirtualFolders?name={urllib.parse.quote(n)}&collectionType={kind}&refreshLibrary=true", {"LibraryOptions": {"EnableInternetProviders": False, "TypeOptions": [], "PathInfos": [{"Path": f"/media/{folder}"}]}}, k)
-for _ in range(60):
+for wait in range(60):
     n = call("GET", "/Items/Counts", token=k)
+    if wait % 12 == 11 and not n["MovieCount"]: print("still empty, scanning again"); call("POST", "/Library/Refresh", token=k)   # seen on a new 12.4
     if n["MovieCount"] == 12 and n["EpisodeCount"] == 3: break
     time.sleep(3)
 call("POST", "/System/Configuration/branding", {"LoginDisclaimer": "", "SplashscreenEnabled": False, "CustomCss": ":root { --tv-accent: #c9f7d0; --tv-on-accent: #06200c; --tv-lamp: #5fe08a; }"}, k)
