@@ -5,6 +5,7 @@ sub init()
     m.mode = "guide"
     m.channels = []
     m.acts = []
+    m.timers = {}
 end sub
 
 sub begin()
@@ -65,6 +66,8 @@ end sub
 
 sub load()
     if m.mode = "guide" then
+        ' What is planned already comes first, because the guide itself doesn't always say it
+        m.timersAsk = api("/LiveTv/Timers", "onTimers")
         m.asked = api(userPath("/LiveTv/Channels?limit=100&addCurrentProgram=true&enableFavoriteSorting=true&enableImageTypes=Primary&imageTypeLimit=1"), "onChannels")
     else if m.mode = "recordings" then
         m.asked = api(userPath("/LiveTv/Recordings?limit=100" + cardFields()), "onRecordings")
@@ -79,6 +82,13 @@ function isoAt(ahead as integer) as string
     time.fromSeconds(time.asSeconds() + ahead)
     return time.toISOString()
 end function
+
+sub onTimers(event as object)
+    m.timers = {}
+    for each timer in listOf(event.getData().data)
+        if said(timer.ProgramId) <> "" and said(timer.Status) <> "Cancelled" then m.timers[timer.ProgramId] = timer
+    end for
+end sub
 
 sub onChannels(event as object)
     answer = event.getData()
@@ -130,6 +140,9 @@ sub onPrograms(event as object)
                 if card.picture = "" and tagOf(channel, "Primary") <> "" and airing then card.picture = imageUrl(channel.Id, "Primary", tagOf(channel, "Primary"), 448, 252)
                 timer = said(program.TimerId)
                 series = said(program.SeriesTimerId)
+                planned = m.timers[program.Id]
+                if timer = "" and planned <> invalid then timer = said(planned.Id)
+                if series = "" and planned <> invalid then series = said(planned.SeriesTimerId)
                 if timer <> "" then card.line2 = "Recording   " + card.line2
                 card.addFields({ airing: airing, timer: timer, seriesTimer: series, isSeries: program.IsSeries = true, info: channel.Id })
                 row.appendChild(card)
