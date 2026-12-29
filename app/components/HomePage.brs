@@ -75,7 +75,7 @@ end sub
 ' ---------- Loading ----------
 
 sub load()
-    if m.waiting > 0 then return
+    if m.waiting > 0 or not m.top.visible then return ' coming back here loads it too
     m.waiting = 1
     m.asked = [api(userPath("/UserViews"), "onViews")]
 end sub
@@ -237,7 +237,7 @@ sub build()
         m.top.findNode("empty").text = "There is nothing here yet."
         m.top.findNode("empty").visible = true
     end if
-    fillRows(m.rows, rows, m.shape, not first)
+    fillRows(m.rows, rows, m.shape, not first and m.place = "rows")
     buildSlides()
     if first then
         if m.slides.count() = 0 then m.place = "rows"
@@ -383,6 +383,7 @@ sub onLogo()
 end sub
 
 sub art()
+    if not m.top.visible then return
     if m.slides.count() = 0 then
         m.global.bettsApp.callFunc("backdrop", "", 0, false, true)
         return
@@ -461,7 +462,7 @@ end sub
 sub restart()
     timer = m.top.findNode("turn")
     timer.control = "stop"
-    if m.place <> "rows" and m.slides.count() > 1 then timer.control = "start"
+    if m.top.visible and m.place <> "rows" and m.slides.count() > 1 then timer.control = "start"
 end sub
 
 sub onTurn()
@@ -533,6 +534,7 @@ sub giveFocus()
 end sub
 
 sub rowArt()
+    if not m.top.visible then return
     uri = ""
     spot = m.rows.rowItemFocused
     if spot <> invalid and spot.count() = 2 and m.rows.content <> invalid then

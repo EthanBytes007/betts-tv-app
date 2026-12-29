@@ -26,6 +26,7 @@ sub begin()
         bettsPrefs: {},
         bettsMusic: { on: false, tunes: [], at: 0, playing: false, seconds: 0, repeat: "off" },
         bettsLibraries: [],
+        bettsPlayer: m.top.findNode("music"),
         bettsSession: { server: "", token: "", userId: "", userName: "", deviceId: info.getChannelClientId(), device: info.getModelDisplayName() }
     })
     m.global.bettsApi.control = "RUN"
@@ -196,6 +197,7 @@ function goBack() as boolean
     if m.stack.count() <= 1 then return false
     page = m.stack.pop().node
     page.callFunc("hidden")
+    page.visible = false ' answers that still come in leave the screen alone
     m.pages.removeChild(page)
     under = m.stack.peek().node
     under.visible = true
@@ -215,6 +217,7 @@ sub goHome()
     while m.stack.count() > 1
         page = m.stack.pop().node
         page.callFunc("hidden")
+        page.visible = false ' answers that still come in leave the screen alone
         m.pages.removeChild(page)
     end while
     under = m.stack.peek().node
@@ -229,6 +232,7 @@ sub replaceAll(name as string, args as object)
     while m.stack.count() > 0
         page = m.stack.pop().node
         page.callFunc("hidden")
+        page.visible = false ' answers that still come in leave the screen alone
         m.pages.removeChild(page)
     end while
     go(name, args)
@@ -389,7 +393,7 @@ sub onSong(event as object)
     songs = listOf(answer.data)
     if songs.count() = 0 then return
     content = CreateObject("roSGNode", "ContentNode")
-    content.url = session().server + "/Audio/" + songs[0].Id + "/universal?userId=" + session().userId + "&deviceId=" + session().deviceId + "&container=mp3&audioCodec=mp3&transcodingContainer=mp3&transcodingProtocol=http&ApiKey=" + session().token
+    content.url = songUrl(songs[0].Id)
     content.streamFormat = "mp3"
     m.song.setCertificatesFile("common:/certs/ca-bundle.crt")
     m.song.content = content
@@ -482,7 +486,7 @@ end sub
 sub tellMusic()
     seconds = 0
     if m.tunes.count() > 0 then seconds = m.tunes[m.tune].seconds
-    m.global.bettsMusic = { on: m.tunes.count() > 0, tunes: m.tunes, at: m.tune, playing: m.music.state <> "paused", seconds: seconds, repeat: saved3("repeat", "off"), node: m.music }
+    m.global.bettsMusic = { on: m.tunes.count() > 0, tunes: m.tunes, at: m.tune, playing: m.music.state <> "paused", seconds: seconds, repeat: saved3("repeat", "off") }
 end sub
 
 sub playMusic(tunes as object, at as integer)
@@ -503,13 +507,18 @@ sub addMusic(tunes as object)
     notice(iff(tunes.count() = 1, "Added to the queue", tunes.count().toStr() + " songs added to the queue"))
 end sub
 
+function songUrl(id as string) as string
+    return session().server + "/Audio/" + id + "/stream.mp3?audioCodec=mp3&audioBitRate=320000&maxAudioChannels=2&deviceId=" + session().deviceId + "&ApiKey=" + session().token
+end function
+
 sub startTune(at as integer)
+    if at < 0 or at >= m.tunes.count() then return
     reportMusic("Stopped")
     m.tune = at
     tune = m.tunes[at]
     content = CreateObject("roSGNode", "ContentNode")
     ' Anything that isn't MP3 is converted by the server, so every Roku can play it
-    content.url = session().server + "/Audio/" + tune.id + "/universal?userId=" + session().userId + "&deviceId=" + session().deviceId + "&container=mp3&audioCodec=mp3&transcodingContainer=mp3&transcodingProtocol=http&maxStreamingBitrate=320000&ApiKey=" + session().token
+    content.url = songUrl(tune.id)
     content.streamFormat = "mp3"
     content.title = tune.title
     m.music.control = "stop"
@@ -560,7 +569,8 @@ sub reportMusic(what as string)
     if m.tuneFrom = "" or m.tune >= m.tunes.count() then return
     path = "/Sessions/Playing"
     if what <> "" then path += "/" + what
-    where& = int(m.music.position * 1000)
+    where& = 0 ' a new song: the player still has the position of the last one
+    if what <> "" then where& = int(m.music.position * 1000)
     api(path, "", "POST", { "ItemId": m.tuneFrom, "PositionTicks": where& * 10000&, "IsPaused": m.music.state = "paused", "CanSeek": true, "PlayMethod": "DirectStream" })
 end sub
 
@@ -577,7 +587,7 @@ sub musicDo(what as string, nth = 0 as integer)
             startTune(0)
         end if
     else if what = "restart" or (what = "before" and (m.music.position > 5 or m.tune = 0)) then
-        m.music.seek = 0
+        startTune(m.tune) ' a converted song can't be wound back
     else if what = "before" then
         startTune(m.tune - 1)
     else if what = "to" then

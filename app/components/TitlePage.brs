@@ -52,7 +52,7 @@ sub onLook()
 end sub
 
 sub showArt()
-    if m.item <> invalid then m.global.bettsApp.callFunc("backdrop", backdropUrl(m.item), 0.66, false)
+    if m.item <> invalid and m.top.visible then m.global.bettsApp.callFunc("backdrop", backdropUrl(m.item), 0.66, false)
 end sub
 
 sub song()

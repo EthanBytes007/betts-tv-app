@@ -19,6 +19,7 @@
         <MarkupList id="list" translation="[680, 178]" itemSize="[1144, 82]" itemSpacing="[0, 6]" numRows="10" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus" />
         <Label id="empty" width="1144" translation="[680, 460]" horizAlign="center" />
         <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />
+        <Timer id="leave" duration="0.1" />
         <Timer id="tick" duration="1" repeat="true" />
     </children>
 </component>

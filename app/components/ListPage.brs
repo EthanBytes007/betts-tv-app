@@ -22,6 +22,7 @@ sub begin()
     m.top.findNode("tick").observeField("fire", "onTick")
     m.top.findNode("tick").control = "start"
     m.top.observeField("focusedChild", "light")
+    m.top.findNode("leave").observeField("fire", "onLeave")
     if m.queue then
         m.global.observeField("bettsMusic", "drawQueue")
         drawQueue()
@@ -33,8 +34,15 @@ sub begin()
     backgroundPicture()
 end sub
 
+' The music is over. Only when this page is the one on the screen: a movie may be in front of it.
+sub onLeave()
+    if m.top.visible and not m.global.bettsMusic.on then m.global.bettsApp.callFunc("goBack")
+end sub
+
 sub shown()
     backgroundPicture()
+    m.top.findNode("tick").control = "start"
+    if m.queue and not m.global.bettsMusic.on then m.top.findNode("leave").control = "start"
 end sub
 
 sub hidden()
@@ -46,6 +54,7 @@ sub onLook()
 end sub
 
 sub backgroundPicture()
+    if not m.top.visible then return
     uri = ""
     if m.item <> invalid then uri = backdropUrl(m.item)
     m.global.bettsApp.callFunc("backdrop", uri, 0.78, false)
@@ -125,8 +134,8 @@ end sub
 sub drawQueue()
     music = m.global.bettsMusic
     if not music.on then
-        m.global.unobserveField("bettsMusic")
-        m.global.bettsApp.callFunc("goBack")
+        ' Not right away: this runs in the middle of what the app was doing
+        if m.top.visible then m.top.findNode("leave").control = "start"
         return
     end if
     tune = music.tunes[music.at]
@@ -167,14 +176,15 @@ end sub
 sub onTick()
     m.top.findNode("clock").text = clockText()
     music = m.global.bettsMusic
-    if not m.queue or not music.on or music.node = invalid then return
+    if not m.queue or not music.on then return
+    player = m.global.bettsPlayer
     total = music.seconds
-    if total <= 0 then total = music.node.duration
+    if total <= 0 then total = player.duration
     if total <= 0 then return
-    share = music.node.position / total
+    share = player.position / total
     if share > 1 then share = 1
     m.top.findNode("done").width = 480 * share
-    m.top.findNode("time").text = timeText(music.node.position) + " / " + timeText(total)
+    m.top.findNode("time").text = timeText(player.position) + " / " + timeText(total)
 end sub
 
 ' ---------- The buttons ----------
