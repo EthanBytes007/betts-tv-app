@@ -3,24 +3,23 @@ name: Jellyfin 12 test
 on:
   push:
     branches: [roku]
-    paths: [".github/workflows/jf12.yaml", "jf12/empty.py"]
+    paths: [".github/workflows/jf12.yaml", "jf12/**"]
 
 permissions:
   contents: read
 
 jobs:
-  empty:
+  upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
-      fail-fast: false
       matrix:
         jellyfin: ["12.4", "10.11.11"]
-        go: [1, 2, 3, 4]
     env:
       JELLYFIN: ${{ matrix.jellyfin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
-          python3 test/server.py && python3 jf12/empty.py
+          pip install -q playwright pillow && playwright install chromium >/dev/null
+          python3 test/server.py && python3 -u jf12/logo.py
