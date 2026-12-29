@@ -48,7 +48,7 @@ with sync_playwright() as p:
         i = call("/Items?recursive=true&includeItemTypes=Movie,Episode&userId=" + ME + "&fields=Path&searchTerm=" + name.replace(" ", "%20"), K)["Items"]
         return [(x["Name"], x["UserData"]["PlaybackPositionTicks"] // 10**7, x["UserData"]["Played"], x["UserData"]["IsFavorite"]) for x in i]
     def session(): return [(s.get("Client"), s.get("ApplicationVersion"), s.get("DeviceName"), (s.get("NowPlayingItem") or {}).get("Name"), s.get("PlayState", {}).get("PlayMethod"), (s.get("TranscodingInfo") or {}).get("TranscodeReasons")) for s in call("/Sessions", K) if s.get("Client") != "check"]
-    g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/merged.zip')"); wait(1.6); shot("intro"); wait(1.5); shot("intro2"); wait(9); shot("welcome")
+    g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/starter.zip')"); wait(1.6); shot("intro"); wait(1.5); shot("intro2"); wait(9); shot("welcome")
     # Quick Connect, approved from "a phone"
     key("down", "select"); wait(1.5); key("down", "select"); wait(4); shot("code")
     print("STEP code", CODE.get("Code")); call("/QuickConnect/Authorize?code=" + CODE["Code"] + "&userId=" + ME, K, method="POST"); wait(10); shot("home"); print("STEP session", session())
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     key("back"); wait(1.5); key("back"); wait(3); shot("home2")
     print("STEP asked", len(asked), "refused", bad); print(*sorted({re.sub(r"[0-9a-f]{32}|[0-9a-f-]{36}", "*", x.split("?")[0]) for x in asked}), sep="\n")
     # Open it again: now the startup animation is there
-    g.goto("about:blank"); g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/merged.zip')")
+    g.goto("about:blank"); g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/starter.zip')")
     for i in range(10): wait(.8); shot("open-again")
     wait(6); shot("welcome-back"); key("select"); wait(6); shot("home-again")
     b.close()

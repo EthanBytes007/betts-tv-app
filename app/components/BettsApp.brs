@@ -121,6 +121,7 @@ sub startIntro(film as string)
     m.intro.observeField("state", "onIntro")
     m.intro.content = content
     m.intro.visible = true
+    m.top.findNode("cover").visible = true ' until the first picture is there
     limit = m.top.findNode("introLimit")
     limit.observeField("fire", "endIntro")
     limit.control = "start"
@@ -140,6 +141,7 @@ sub endIntro()
     m.intro.unobserveField("state")
     m.intro.control = "stop"
     m.intro.visible = false
+    m.top.findNode("cover").visible = false
     m.intro.content = invalid
     focusPage()
 end sub

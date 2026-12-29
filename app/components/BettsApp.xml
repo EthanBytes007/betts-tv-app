@@ -34,6 +34,7 @@
         <Group id="decorTop" />
         <Group id="layers" />
         <Group id="toast" opacity="0" translation="[0, 960]" />
+        <Rectangle id="cover" width="1920" height="1080" color="#0b0b0e" visible="false" />
         <Video id="intro" width="1920" height="1080" visible="false" enableUI="false" />
         <Audio id="song" />
         <Animation id="swap" duration="0.6" easeFunction="outQuad"><FloatFieldInterpolator id="swapIn" key="[0, 1]" keyValue="[0, 1]" /><FloatFieldInterpolator id="swapOut" key="[0, 1]" keyValue="[1, 0]" /></Animation>
