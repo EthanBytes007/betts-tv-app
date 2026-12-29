@@ -17,6 +17,7 @@ import org.acra.sender.ReportSenderException
 import org.acra.sender.ReportSenderFactory
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.bettsWithoutKeys
 import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.util.appendCodeBlock
 import org.jellyfin.androidtv.util.appendItem
@@ -69,7 +70,7 @@ object TelemetryService {
 			val connection = URL(url).openConnection() as HttpURLConnection
 			// Add authorization
 			val clientName = buildString {
-				append("Jellyfin for Android TV")
+				append("Betts.TV")
 				if (BuildConfig.DEBUG) append(" (debug)")
 			}
 			val authorization = AuthorizationHeaderBuilder.buildHeader(
@@ -84,7 +85,7 @@ object TelemetryService {
 			connection.requestMethod = "POST"
 			connection.doOutput = true
 			connection.outputStream.apply {
-				write(errorContent.toReport().toByteArray())
+				write(bettsWithoutKeys(errorContent.toReport(), token).toByteArray())
 				flush()
 				close()
 			}
@@ -97,9 +98,9 @@ object TelemetryService {
 		private fun CrashReportData.toReport(): String = buildMarkdown {
 			// Header
 			appendLine("---")
-			appendLine("client: Jellyfin for Android TV")
+			appendLine("client: Betts.TV")
 			appendLine("client_version: ${BuildConfig.VERSION_NAME}")
-			appendLine("client_repository: https://github.com/jellyfin/jellyfin-androidtv")
+			appendLine("client_repository: https://github.com/EthanBytes007/betts-tv-app")
 			appendLine("type: crash_report")
 			appendLine("format: markdown")
 			appendLine("---")
