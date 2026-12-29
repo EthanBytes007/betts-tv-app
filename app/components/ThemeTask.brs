@@ -70,6 +70,7 @@ sub work()
     if have then film = kept
     m.top.result = { base: base, look: current, looks: names, settings: found.settings, film: film }
     if not have then
+        port = CreateObject("roMessagePort") ' late answers from above must not be taken for the film
         request = askFor(current.folder + "intro.mp4", port)
         temporary = "tmp:/intro.mp4"
         if request.asyncGetToFile(temporary) then

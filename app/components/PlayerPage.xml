@@ -22,6 +22,7 @@
             <Rectangle id="loaded" translation="[96, 872]" height="10" color="#ffffff66" />
             <Rectangle id="line" translation="[96, 872]" height="10" />
             <Poster id="knob" width="30" height="30" translation="[96, 862]" />
+            <Group id="preview" visible="false"><Poster id="sheet" /></Group>
             <Group id="buttons" />
             <Label id="time" translation="[560, 942]" /><Label id="ends" translation="[860, 942]" />
             <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />

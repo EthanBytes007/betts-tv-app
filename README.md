@@ -8,4 +8,4 @@ To undo a version, point `live/roku.json` at an older zip. TVs that joined the b
 
 `tools/art.py` draws the pictures and films of each holiday look from the theme repository into `live/looks/`.
 
-Tests: each push that touches `test/` runs the app in a simulator against a throwaway Jellyfin of the version our server has (`test/server.py`). It uses the starter and the app named in `live/roku.json`, exactly as published (`test/teach.py` first teaches the simulator two things a Roku does by itself). Playing on a real Roku, its speed and its memory are not tested by this.
+Tests: each push that touches `test/` runs the app in a simulator against a throwaway Jellyfin of the version our server has (`test/server.py`). It uses the starter and the app named in `live/roku-beta.json`, exactly as published (`test/teach.py` first teaches the simulator two things a Roku does by itself). Playing on a real Roku, its speed and its memory are not tested by this.

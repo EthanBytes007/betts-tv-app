@@ -23,10 +23,12 @@ sub begin()
         icon = "folder"
         if library.kind = "movies" then icon = "movie"
         if library.kind = "tvshows" then icon = "tv"
-        if library.kind = "music" then icon = "album"
+        icons = { music: "album", livetv: "tv_guide", homevideos: "photo", photos: "photo", trailers: "trailer", musicvideos: "clapperboard", boxsets: "grid", playlists: "next_up" }
+        if icons[library.kind] <> invalid then icon = icons[library.kind]
         entry(library.id, library.name, icon, library)
     end for
     rule()
+    if m.global.bettsMusic.on then entry("music", "Now playing", "album")
     entry("profile", "Switch profile", "switch_users")
     entry("settings", "Settings", "settings")
     at = said(m.top.args.at)
@@ -62,7 +64,7 @@ sub light()
         item = m.entries[i]
         on = i = m.at
         item.plate.visible = on
-        ink = "#ffffff"
+        ink = iff(item.id = said(m.top.args.at), tone("lamp"), "#ffffff")
         if on then ink = tone("on-accent")
         item.icon.blendColor = ink
         item.label.color = ink
@@ -76,12 +78,15 @@ end sub
 sub choose(item as object)
     app = m.global.bettsApp
     m.top.done = true
+    if item.id = said(m.top.args.at) then return ' already there
     if item.id = "home" then
         app.callFunc("goHome")
     else if item.id = "settings" then
         app.callFunc("showSettings")
     else if item.id = "profile" then
         app.callFunc("signOut")
+    else if item.id = "music" then
+        openPage("ListPage", { kind: "queue" })
     else if item.id = "favorites" then
         app.callFunc("goHome")
         openPage("FavoritesPage")
@@ -90,7 +95,7 @@ sub choose(item as object)
         openPage("SearchPage")
     else
         app.callFunc("goHome")
-        openPage("LibraryPage", { id: item.id, name: item.library.name, kind: item.library.kind })
+        openPage(iff(item.library.kind = "livetv", "LivePage", "LibraryPage"), { id: item.id, name: item.library.name, kind: item.library.kind })
     end if
 end sub
 

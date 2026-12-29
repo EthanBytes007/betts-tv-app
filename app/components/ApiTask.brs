@@ -57,8 +57,13 @@ sub send(ask as object, port as object, waiting as object, clock as object)
         started = request.asyncGetToString()
     else
         request.setRequest(ask.method)
-        request.addHeader("Content-Type", "application/json")
-        started = request.asyncPostFromString(ask.body)
+        if ask.extra.text <> invalid then ' a problem report
+            request.addHeader("Content-Type", "text/plain")
+            started = request.asyncPostFromString(ask.extra.text)
+        else
+            request.addHeader("Content-Type", "application/json")
+            started = request.asyncPostFromString(ask.body)
+        end if
     end if
     limit = 20000
     if ask.extra.limit <> invalid then limit = ask.extra.limit

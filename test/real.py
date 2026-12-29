@@ -17,7 +17,7 @@ me = call("/Users/AuthenticateByName", body={"Username": "tester", "Pw": "test12
 def files(r):
     a = r.request.url.split("?")[0]
     if "/roku/live/" in a and os.path.exists(LIVE + a.split("/roku/live/")[1]):
-        f = LIVE + a.split("/roku/live/")[1]; return r.fulfill(body=open(f, "rb").read(), headers=CORS, content_type=mimetypes.guess_type(f)[0] or "application/octet-stream")
+        f = LIVE + a.split("/roku/live/")[1].replace("roku.json", "roku-beta.json"); return r.fulfill(body=open(f, "rb").read(), headers=CORS, content_type=mimetypes.guess_type(f)[0] or "application/octet-stream")
     try: body = u.urlopen(a, timeout=20).read()
     except Exception as e: print("  missing", a, e); return r.fulfill(status=404, headers=CORS, body="")
     if a.endswith("settings.json"): d = json.loads(body); d["server"] = "127.0.0.1:8096"; body = json.dumps(d).encode()
@@ -57,6 +57,7 @@ with sync_playwright() as p:
     key("right", "right", "right", "right", "right", "select"); wait(1); shot("quality"); key("down", "down", "down", "down", "select"); wait(20); shot("converted"); print("STEP session", session()); key("play"); wait(2); key("back"); wait(4); shot("resume"); print("STEP watched", [x for x in place("") if x[1] or x[2]])
     key("back"); wait(1.5); key("back"); wait(3); shot("home2")
     print("STEP asked", len(asked), "refused", bad); print(*sorted({re.sub(r"[0-9a-f]{32}|[0-9a-f-]{36}", "*", x.split("?")[0]) for x in asked}), sep="\n")
+    if sys.argv[1:] == ["more"]: exec(open(HERE + "/more_steps.py").read())
     # Open it again: now the startup animation is there
     g.goto("about:blank"); g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/starter.zip')")
     for i in range(10): wait(.8); shot("open-again")

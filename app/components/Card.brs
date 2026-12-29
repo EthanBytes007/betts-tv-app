@@ -21,14 +21,15 @@ sub onContent()
     m.top.findNode("whole").translation = [card.margin, card.margin]
     h = w * 1.5
     if card.shape = "wide" or card.shape = "folder" then h = w * 0.5625
-    if card.shape = "person" then h = w
+    if card.shape = "person" or card.shape = "square" then h = w
+    if card.shape = "word" then h = 74
     if m.dressed <> card.shape + w.toStr() then dressFor(card.shape, w, h)
 
     m.title.text = card.title
     m.line2.text = card.line2
     m.picture.uri = card.picture
     m.icon.uri = asset("images/i-" + card.icon.replace("_", "-") + ".png")
-    m.icon.visible = true
+    m.icon.visible = card.shape <> "word"
 
     going = card.progress > 0
     m.top.findNode("line").visible = going
@@ -59,7 +60,9 @@ sub dressFor(shape as string, w as float, h as float)
         m.ring.uri = asset("images/circle-ring.png")
     else
         under.uri = asset("images/r14.9.png")
-        if shape = "poster" then mask.maskUri = asset("images/mask-poster.png") else mask.maskUri = asset("images/mask-wide.png")
+        name = "wide"
+        if shape = "poster" or shape = "square" then name = shape
+        mask.maskUri = asset("images/mask-" + name + ".png")
         m.ring.uri = asset("images/ring22.9.png")
     end if
     under.blendColor = tone("surface")
@@ -109,6 +112,7 @@ sub dressFor(shape as string, w as float, h as float)
         if shape = "wide" or shape = "folder" then label.horizAlign = "left" else label.horizAlign = "center"
     end for
     m.title.translation = [0, h + 18]
+    if shape = "word" then m.title.translation = [0, 20]
     m.line2.translation = [0, h + 52]
 end sub
 

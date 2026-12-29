@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PhotoPage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="PhotoPage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="#000000" />
+        <Poster id="one" width="1920" height="1080" loadDisplayMode="scaleToFit" opacity="0" /><Poster id="two" width="1920" height="1080" loadDisplayMode="scaleToFit" opacity="0" />
+        <Label id="words" width="1920" translation="[0, 1000]" horizAlign="center" />
+        <Timer id="turn" duration="8" repeat="true" />
+        <Animation id="swap" duration="0.5"><FloatFieldInterpolator id="in" key="[0, 1]" keyValue="[0, 1]" /><FloatFieldInterpolator id="out" key="[0, 1]" keyValue="[1, 0]" /></Animation>
+    </children>
+</component>

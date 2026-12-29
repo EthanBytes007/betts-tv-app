@@ -19,8 +19,9 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
           python3 test/server.py
+          python3 test/more.py
       - name: Simulator
         run: |
           cd test; npm install --no-save --ignore-scripts --silent brs-engine@2.7.3 brs-scenegraph@0.7.3 brs-node@2.7.3; pip install -q playwright pillow
           mkdir -p www/lib www/assets; cp node_modules/brs-engine/lib/brs.{api,worker}.js www/lib/; cp node_modules/brs-node/assets/common.zip www/assets/; cp node_modules/brs-scenegraph/lib/brs-sg.js www/lib/
-          cp ../live/betts-tv-starter.zip www/starter.zip; python3 teach.py www ../live; timeout 600 python3 real.py
+          cp ../live/betts-tv-starter.zip www/starter.zip; python3 teach.py www ../live; timeout 900 python3 real.py more

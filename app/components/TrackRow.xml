@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="TrackRow" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContent" />
+        <field id="width" type="float" onChange="onContent" />
+        <field id="height" type="float" />
+        <field id="itemHasFocus" type="boolean" onChange="onFocus" />
+        <field id="listHasFocus" type="boolean" onChange="onFocus" />
+        <field id="gridHasFocus" type="boolean" onChange="onFocus" />
+    </interface>
+    <script type="text/brightscript" uri="TrackRow.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Poster id="plate" visible="false" />
+        <Label id="number" width="70" horizAlign="center" /><Label id="title" /><Label id="artist" /><Label id="length" width="130" horizAlign="right" />
+        <Poster id="heart" width="26" height="26" visible="false" />
+    </children>
+</component>

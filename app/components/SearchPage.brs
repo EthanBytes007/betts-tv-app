@@ -1,7 +1,8 @@
 ' Search: letters on the left, or by voice, and what was found on the right.
 sub init()
     m.place = "keys"
-    m.kinds = [["Movie", "Movies", "poster"], ["Series", "Shows", "poster"], ["Episode", "Episodes", "wide"], ["Person", "People", "person"], ["BoxSet", "Collections", "poster"]]
+    m.kinds = [["Movie", "Movies"], ["Series", "Shows"], ["Person", "People"], ["Episode", "Episodes"], ["BoxSet", "Collections"], ["Video", "Videos"], ["LiveTvProgram", "Programs"], ["LiveTvChannel", "Channels"], ["Playlist", "Playlists"], ["MusicArtist", "Artists"], ["MusicAlbum", "Albums"], ["Audio", "Songs"], ["PhotoAlbum", "Photo albums"], ["Photo", "Photos"]]
+    m.lately = []
     m.run = 0
 end sub
 
@@ -65,7 +66,7 @@ sub search()
     words = m.keys.text.trim()
     if words = "" then
         m.waiting = 1
-        m.asks.push(api(userPath("/Items/Latest?limit=20&includeItemTypes=Movie,Episode" + cardFields()), "onFound", "GET", invalid, m.run.toStr() + "|Just added"))
+        m.asks.push(api(userPath("/Items?recursive=true&limit=15&sortBy=DateCreated&sortOrder=Descending&enableTotalRecordCount=false&includeItemTypes=Movie,Series" + cardFields()), "onFound", "GET", invalid, m.run.toStr() + "|Just added"))
         return
     end if
     m.waiting = m.kinds.count()
@@ -86,6 +87,17 @@ sub onFound(event as object)
     rows = []
     shapes = []
     if m.found["Just added"] <> invalid then
+        words = recent()
+        if words.count() > 0 then
+            row = CreateObject("roSGNode", "ContentNode")
+            row.title = "Recent searches"
+            for each word in words
+                row.appendChild(cardOf({ Id: word, Name: word, Type: "Search" }, "word"))
+            end for
+            row.appendChild(cardOf({ Id: "", Name: "Clear", Type: "Search" }, "word"))
+            rows.push(row)
+            shapes.push("word")
+        end if
         if m.found["Just added"].count() > 0 then
             rows.push(rowOf("Just added", m.found["Just added"], "poster"))
             shapes.push("poster")
@@ -99,8 +111,8 @@ sub onFound(event as object)
                         person.PrimaryImageTag = tagOf(person, "Primary")
                     end for
                 end if
-                rows.push(rowOf(kind[1], items, kind[2]))
-                shapes.push(kind[2])
+                rows.push(rowOf(kind[1], items, shapeOf(items[0].Type)))
+                shapes.push(shapeOf(items[0].Type))
             end if
         end for
     end if
@@ -114,7 +126,36 @@ end sub
 
 sub onSelected()
     spot = m.rows.rowItemSelected
-    openCard(m.rows.content.getChild(spot[0]).getChild(spot[1]))
+    card = m.rows.content.getChild(spot[0]).getChild(spot[1])
+    if card.kind = "Search" then
+        if card.itemId = "" then
+            save("searches-" + session().userId, "")
+            search()
+        else
+            m.keys.text = card.itemId
+        end if
+        m.place = "keys"
+        giveFocus()
+        return
+    end if
+    remember(m.keys.text.trim())
+    openCard(card)
+end sub
+
+' What someone looked for lately, everyone their own list, the newest first
+function recent() as object
+    list = parseJson(saved("searches-" + session().userId, "[]"))
+    if type(list) = "roArray" then return list
+    return []
+end function
+
+sub remember(words as string)
+    if words = "" then return
+    list = [words]
+    for each word in recent()
+        if lcase(word) <> lcase(words) and list.count() < 6 then list.push(word)
+    end for
+    save("searches-" + session().userId, formatJson(list))
 end sub
 
 sub onBar()
@@ -158,6 +199,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
             m.place = "keys"
         else if key = "up" then
             m.place = "bar"
+        else if key = "options" then
+            cardMenu(cardAt(m.rows))
+            return true
+        else if key = "play" then
+            playCard(cardAt(m.rows))
+            return true
         else
             return false
         end if

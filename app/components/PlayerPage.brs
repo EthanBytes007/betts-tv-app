@@ -17,6 +17,13 @@ sub init()
     m.leaving = false
     m.most = 0
     m.quality = 0
+    m.queue = []        ' more to play after this: a shuffled show, the parts of a movie, channels
+    m.queueAt = 0
+    m.quiet = 0         ' this many of them follow each other without asking
+    m.live = false
+    m.speed = 1.0
+    m.alone = 0         ' episodes that started by themselves since the last press of a button
+    m.aloneSince = CreateObject("roDateTime").asSeconds()
 end sub
 
 sub begin()
@@ -24,6 +31,15 @@ sub begin()
     if args.audio <> invalid then m.audio = args.audio
     if args.subtitle <> invalid then m.subtitle = args.subtitle
     if args.start = true then m.start = 0
+    if number(args.at) > 0 then m.start = number(args.at)
+    if type(args.queue) = "roArray" then m.queue = args.queue
+    if args.from <> invalid then m.queueAt = args.from
+    m.wanted = said(args.source)
+    prefs = m.global.bettsPrefs
+    m.ahead = number(prefs.skipForwardLength) / 1000
+    if m.ahead < 1 then m.ahead = 30
+    m.back = number(prefs.skipBackLength) / 1000
+    if m.back < 1 then m.back = 10
     m.video = m.top.findNode("video")
     m.video.setCertificatesFile("common:/certs/ca-bundle.crt")
     m.video.notificationInterval = 0.5
@@ -60,7 +76,7 @@ sub begin()
     if m.quality < 0 or m.quality >= m.rates.count() then m.quality = 0
     m.global.bettsApp.callFunc("backdrop", "", 0, false)
     m.global.bettsApp.callFunc("themeSong", invalid)
-    playItem(args.id)
+    if m.queue.count() > 0 then playItem(m.queue[m.queueAt]) else playItem(args.id)
 end sub
 
 sub shown()
@@ -79,6 +95,10 @@ sub hidden()
     if m.captions <> "" then m.video.globalCaptionMode = m.captions
 end sub
 
+sub closeLive()
+    if m.source <> invalid and said(m.source.LiveStreamId) <> "" then api("/LiveStreams/Close?liveStreamId=" + m.source.LiveStreamId.encodeUriComponent(), "", "POST", {})
+end sub
+
 ' ---------- Starting ----------
 
 sub playItem(id as string)
@@ -90,44 +110,104 @@ sub playItem(id as string)
     m.triedConverting = false
     m.nextShown = false
     m.nextRefused = false
+    m.failed = false
+    m.picksRead = false
     m.top.findNode("upnext").visible = false
     m.top.findNode("skip").visible = false
     m.busy.text = "Loading..."
-    m.asked = api(userPath("/Items/" + id), "onItem")
-    m.segmentAsk = api("/MediaSegments/" + id + "?includeSegmentTypes=Intro&includeSegmentTypes=Outro&includeSegmentTypes=Recap&includeSegmentTypes=Preview", "onSegments")
+    m.asked = api(userPath("/Items/" + id), "onItem", "GET", invalid, id)
+    m.segmentAsk = api("/MediaSegments/" + id + "?includeSegmentTypes=Intro&includeSegmentTypes=Outro&includeSegmentTypes=Recap&includeSegmentTypes=Preview&includeSegmentTypes=Commercial", "onSegments", "GET", invalid, id)
 end sub
 
 sub onItem(event as object)
     answer = event.getData()
-    if m.leaving then return
+    if m.leaving or answer.tag <> m.id then return
     if not answer.ok then
         fail("This title can't be played right now.")
         return
     end if
     m.item = answer.data
+    m.live = m.item.Type = "TvChannel" or m.item.Type = "Program"
     m.length = number(m.item.RunTimeTicks) / 10000000
+    if m.live then m.length = 0
     if m.start < 0 then
         m.start = 0
         if m.item.UserData <> invalid then m.start = number(m.item.UserData.PlaybackPositionTicks) / 10000000
+        if m.start > 0 then m.start -= saved3("rewind", "0").toInt()
+        if m.start < 0 then m.start = 0
     end if
     m.top.findNode("series").text = said(m.item.SeriesName)
     if m.item.Type = "Episode" then
         m.top.findNode("name").text = joined([episodeNumber(m.item), m.item.Name], " - ")
-        m.nextAsk = api(userPath("/Shows/" + m.item.SeriesId + "/Episodes?limit=2&startItemId=" + m.item.Id + "&isMissing=false" + cardFields()), "onNext")
     else
         m.top.findNode("name").text = said(m.item.Name)
     end if
+    if m.live and m.item.CurrentProgram <> invalid then
+        m.top.findNode("series").text = joined([m.item.ChannelNumber, m.item.Name], "  ")
+        m.top.findNode("name").text = said(m.item.CurrentProgram.Name)
+    end if
+    if m.queue.count() = 0 and number(m.item.PartCount) > 1 then
+        m.partsAsk = api(userPath("/Videos/" + m.id + "/AdditionalParts"), "onParts", "GET", invalid, m.id)
+    else if m.queue.count() = 0 and m.item.Type = "Movie" and m.start = 0 and saved3("prerolls", "on") <> "off" then
+        ' Trailers or a clip that the server wants to show before a movie
+        m.introsAsk = api(userPath("/Items/" + m.id + "/Intros"), "onIntros", "GET", invalid, m.id, { limit: 3000 })
+        return
+    end if
+    findNext()
     askSource()
+end sub
+
+sub onIntros(event as object)
+    answer = event.getData()
+    if m.leaving or answer.tag <> m.id then return
+    clips = listOf(answer.data)
+    if clips.count() = 0 then
+        findNext()
+        askSource()
+        return
+    end if
+    movie = m.id
+    for each clip in clips
+        m.queue.push(clip.Id)
+    end for
+    m.queue.push(movie)
+    m.quiet = clips.count()
+    playItem(m.queue[0])
+end sub
+
+sub onParts(event as object)
+    answer = event.getData()
+    if answer.tag <> m.id or m.queue.count() > 0 then return
+    m.queue = [m.id]
+    for each piece in listOf(answer.data)
+        m.queue.push(piece.Id)
+    end for
+    m.quiet = m.queue.count() - 1
+    findNext()
+end sub
+
+sub findNext()
+    m.next = invalid
+    if m.queueAt < m.queue.count() - 1 then
+        m.nextAsk = api(userPath("/Items/" + m.queue[m.queueAt + 1]), "onNext", "GET", invalid, m.id)
+    else if m.item.Type = "Episode" and m.queue.count() = 0 and said(m.item.SeriesId) <> "" and saved3("nextepisode", "on") <> "off" then
+        m.nextAsk = api(userPath("/Shows/" + m.item.SeriesId + "/Episodes?limit=2&startItemId=" + m.item.Id + "&isMissing=false" + cardFields()), "onNext", "GET", invalid, m.id)
+    end if
 end sub
 
 sub onSegments(event as object)
     answer = event.getData()
-    if answer.ok then m.segments = listOf(answer.data)
+    if answer.ok and answer.tag = m.id then m.segments = listOf(answer.data)
 end sub
 
 sub onNext(event as object)
-    items = listOf(event.getData().data)
-    if items.count() > 1 then m.next = items[1]
+    answer = event.getData()
+    if answer.tag <> m.id or not answer.ok or answer.data = invalid then return
+    if answer.data.Items = invalid then
+        m.next = answer.data
+    else if answer.data.Items.count() > 1 then
+        m.next = answer.data.Items[1]
+    end if
     drawButtons()
 end sub
 
@@ -144,12 +224,14 @@ sub askSource()
         "AllowVideoStreamCopy": true
         "AllowAudioStreamCopy": true
         "AutoOpenLiveStream": true
+        "AlwaysBurnInSubtitleWhenTranscoding": saved3("burn", "off") = "on"
         "DeviceProfile": deviceProfile(most)
     }
     if m.audio >= 0 then body["AudioStreamIndex"] = m.audio
     if m.subtitle > -2 then body["SubtitleStreamIndex"] = m.subtitle
     if m.source <> invalid and m.source.Id <> invalid then body["MediaSourceId"] = m.source.Id
-    m.sourceAsk = api(userPath("/Items/" + m.id + "/PlaybackInfo"), "onSource", "POST", body, "", { limit: 40000 })
+    if m.source = invalid and m.wanted <> "" then body["MediaSourceId"] = m.wanted
+    m.sourceAsk = api(userPath("/Items/" + m.id + "/PlaybackInfo"), "onSource", "POST", body, m.id, { limit: 40000 })
 end sub
 
 function toTicks(seconds as double) as longinteger
@@ -159,7 +241,7 @@ end function
 
 sub onSource(event as object)
     answer = event.getData()
-    if m.leaving then return
+    if m.leaving or answer.tag <> m.id then return
     sources = invalid
     if answer.ok and answer.data <> invalid then sources = answer.data.MediaSources
     if sources = invalid or sources.count() = 0 then
@@ -204,6 +286,7 @@ sub onSource(event as object)
             if stream.Index = chosen then m.trackNow = address
         end if
     end for
+    if m.live then content.live = true
     if tracks.count() > 0 then content.SubtitleTracks = tracks
     if m.trackNow <> "" then content.SubtitleConfig = { TrackName: m.trackNow }
     if m.start > 0 then content.PlayStart = int(m.start)
@@ -257,6 +340,7 @@ sub onState()
         else
             send("/Sessions/Playing/Progress")
         end if
+        if m.speed <> 1 then m.video.setField("playbackSpeed", m.speed)
         restartHide()
     else if state = "paused" then
         send("/Sessions/Playing/Progress")
@@ -276,10 +360,12 @@ sub onState()
         if not m.reported or m.failed = true then return ' it never played: this isn't the end
         finishReport()
         if m.next <> invalid then
-            if m.nextRefused = true then
+            if m.queueAt < m.quiet then
+                goOn()
+            else if m.nextRefused = true then
                 leave()
-            else if m.nextShown = true then
-                playNext()
+            else if m.nextShown = true or saved3("nextcard", "large") = "off" then
+                goOn()
             else
                 offerNext()
             end if
@@ -302,7 +388,8 @@ sub onPosition()
         ends = number(segment.EndTicks) / 10000000
         if place >= starts and place < ends - 1 then found = { kind: segment.Type, ends: ends, id: said(segment.Id) }
     end for
-    mode = saved2("skip", "ask")
+    mode = "off"
+    if found <> invalid then mode = segmentMode(found.kind)
     if found = invalid or mode = "off" then
         if m.segment <> invalid then
             m.segment = invalid
@@ -310,23 +397,22 @@ sub onPosition()
         end if
     else if m.segment = invalid or m.segment.id <> found.id then
         m.segment = found
-        if found.kind = "Outro" and m.next <> invalid then
+        if found.kind = "Outro" and m.next <> invalid and saved3("nextcard", "large") <> "off" and m.queueAt >= m.quiet then
             offerNext()
-        else if mode = "auto" and found.kind <> "Outro" then
+        else if mode = "auto" then
             m.video.seek = found.ends
         else
             drawSkip(found.kind)
         end if
     end if
     ' Without a mark for the credits: half a minute before the end
-    if m.next <> invalid and m.length > 300 and place > m.length - 30 and m.nextShown <> true and m.nextRefused <> true then offerNext()
+    if m.next <> invalid and m.queueAt >= m.quiet and saved3("nextcard", "large") <> "off" and m.length > 300 and place > m.length - 30 and m.nextShown <> true and m.nextRefused <> true then offerNext()
 end sub
 
-' Asked twice a second, so not from the storage each time
-function saved2(name as string, standard as string) as string
-    if m.kept = invalid then m.kept = {}
-    if m.kept[name] = invalid then m.kept[name] = saved(name, standard)
-    return m.kept[name]
+' What to do with an intro, recap and so on: ask, auto or off
+function segmentMode(kind as string) as string
+    kind = lcase(kind)
+    return saved3("skip-" + kind, iff(kind = "preview" or kind = "commercial", "off", "ask"))
 end function
 
 sub send(path as string)
@@ -340,10 +426,11 @@ sub send(path as string)
         "PlaySessionId": m.session
         "PositionTicks": toTicks(at)
         "PlayMethod": m.method
-        "CanSeek": true
+        "CanSeek": not m.live
         "IsPaused": m.video.state = "paused"
         "IsMuted": false
     }
+    if said(m.source.LiveStreamId) <> "" then body["LiveStreamId"] = m.source.LiveStreamId
     if m.audioNow >= 0 then body["AudioStreamIndex"] = m.audioNow
     if m.subtitleNow >= -1 then body["SubtitleStreamIndex"] = m.subtitleNow
     api(path, "", "POST", body)
@@ -359,6 +446,7 @@ sub finishReport()
         m.reported = false
         send("/Sessions/Playing/Stopped")
     end if
+    closeLive()
     if m.method = "Transcode" then api("/Videos/ActiveEncodings?deviceId=" + session().deviceId + "&playSessionId=" + m.session, "", "DELETE", {})
 end sub
 
@@ -370,7 +458,7 @@ end sub
 ' ---------- Skipping, and what comes next ----------
 
 sub drawSkip(kind as string)
-    names = { intro: "Skip intro", outro: "Skip credits", recap: "Skip recap", preview: "Skip preview" }
+    names = { intro: "Skip intro", outro: "Skip credits", recap: "Skip recap", preview: "Skip preview", commercial: "Skip ads" }
     words = names[lcase(kind)]
     if words = invalid then words = "Skip"
     group = m.top.findNode("skip")
@@ -390,18 +478,24 @@ sub offerNext()
     m.top.findNode("skip").visible = false
     group = m.top.findNode("upnext")
     group.removeChildrenIndex(group.getChildCount(), 0)
-    addShape(group, "r32", 1140, 560, 700, 420, tone("surface"))
-    addLabel(group, "Next up", 26, true, 1180, 592, tone("lamp"))
-    addLabel(group, joined([episodeNumber(m.next), m.next.Name], " - "), 34, true, 1180, 632, "#ffffff", 620)
-    mask = group.createChild("MaskGroup")
-    mask.maskUri = asset("images/mask-wide.png")
-    mask.maskSize = [288, 162]
-    mask.translation = [1180, 700]
-    picture = addPicture(mask, wideUrl(m.next, 448, 252), 0, 0, 288, 162)
-    picture.loadDisplayMode = "scaleToZoom"
-    overview = addLabel(group, said(m.next.Overview), 24, false, 1494, 700, "#c9c9d2", 310)
-    overview.wrap = true
-    overview.maxLines = 4
+    small = saved3("nextcard", "large") = "small"
+    y = iff(small, 170, 0)
+    addShape(group, "r32", 1140, 560 + y, 700, 420 - y, tone("surface"))
+    addLabel(group, "Next up", 26, true, 1180, 592 + y, tone("lamp"))
+    name = said(m.next.Name)
+    if m.next.Type = "Episode" then name = joined([episodeNumber(m.next), m.next.Name], " - ")
+    addLabel(group, name, 34, true, 1180, 632 + y, "#ffffff", 620)
+    if not small then
+        mask = group.createChild("MaskGroup")
+        mask.maskUri = asset("images/mask-wide.png")
+        mask.maskSize = [288, 162]
+        mask.translation = [1180, 700]
+        picture = addPicture(mask, wideUrl(m.next, 448, 252), 0, 0, 288, 162)
+        picture.loadDisplayMode = "scaleToZoom"
+        overview = addLabel(group, said(m.next.Overview), 24, false, 1494, 700, "#c9c9d2", 310)
+        overview.wrap = true
+        overview.maxLines = 4
+    end if
     m.nextLabels = []
     for i = 0 to 1
         plate = addShape(group, "r39", 1180 + i * 330, 884, 306, 74, "#ffffff")
@@ -414,7 +508,8 @@ sub offerNext()
     m.nextLabels[1].label.text = "Stay here"
     m.nextAt = 0
     m.auto = session().settings = invalid or session().settings.EnableNextEpisodeAutoPlay <> false
-    m.rest = 15
+    m.rest = saved3("nexttime", "7").toInt()
+    if m.rest = 0 then m.auto = false
     lightNext()
     group.visible = true
     if m.auto then m.top.findNode("count").control = "start"
@@ -434,7 +529,7 @@ end sub
 sub onCount()
     if m.video.state = "paused" then return
     m.rest -= 1
-    if m.rest <= 0 then playNext() else lightNext()
+    if m.rest <= 0 then goOn() else lightNext()
 end sub
 
 sub refuseNext()
@@ -442,6 +537,33 @@ sub refuseNext()
     m.top.findNode("count").control = "stop"
     m.top.findNode("upnext").visible = false
     if m.video.state = "finished" then leave()
+end sub
+
+' The next one starts by itself, unless nobody has touched the remote for long
+sub goOn()
+    m.top.findNode("count").control = "stop"
+    limits = { short: [2, 3600], normal: [3, 5400], long: [5, 9000], verylong: [8, 14400] }
+    limit = limits[saved3("still", "off")]
+    m.alone += 1
+    if limit <> invalid and m.queueAt >= m.quiet and (m.alone >= limit[0] or CreateObject("roDateTime").asSeconds() - m.aloneSince >= limit[1]) then
+        m.top.findNode("upnext").visible = false
+        if m.video.state = "playing" then m.video.control = "pause"
+        askDialog("Are you still watching?", ["Next: " + said(m.next.Name)], ["Continue watching", "Stop"], "onStill")
+        return
+    end if
+    playNext()
+end sub
+
+sub onStill()
+    on = m.dialog.buttonSelected = 0
+    touched()
+    closeAsk()
+    if on then playNext() else leave()
+end sub
+
+sub touched()
+    m.alone = 0
+    m.aloneSince = CreateObject("roDateTime").asSeconds()
 end sub
 
 sub playNext()
@@ -452,13 +574,26 @@ sub playNext()
     m.audio = -1
     m.subtitle = -2
     m.source = invalid
+    m.wanted = ""
     m.converting = false
+    if m.queueAt < m.queue.count() - 1 then m.queueAt += 1
     playItem(m.next.Id)
 end sub
 
 sub playBefore()
     ' Early in an episode this goes to the one before, later to its start
-    if m.video.position > 20 or m.item.Type <> "Episode" then
+    if m.queueAt > 0 and (m.live or m.video.position <= 20) then
+        m.queueAt -= 1
+        finishReport()
+        m.video.control = "stop"
+        m.start = 0
+        m.source = invalid
+        m.converting = false
+        playItem(m.queue[m.queueAt])
+        return
+    end if
+    if m.live then return
+    if m.video.position > 20 or m.item.Type <> "Episode" or m.queue.count() > 0 then
         m.video.seek = 0
         return
     end if
@@ -486,11 +621,12 @@ sub drawButtons()
     group = m.top.findNode("buttons")
     group.removeChildrenIndex(group.getChildCount(), 0)
     m.buttons = []
-    left = [["rewind", "rewind"], ["pause", "pause"], ["forward", "fast-forward"]]
-    if m.item.Type = "Episode" then
-        left = [["before", "previous"], ["rewind", "rewind"], ["pause", "pause"], ["forward", "fast-forward"]]
-        if m.next <> invalid then left.push(["next", "next"])
-    end if
+    left = []
+    if m.item.Type = "Episode" or m.queue.count() > 1 then left.push(["before", "previous"])
+    if not m.live then left.push(["rewind", "rewind"])
+    left.push(["pause", "pause"])
+    if not m.live then left.push(["forward", "fast-forward"])
+    if m.next <> invalid then left.push(["next", "next"])
     x = 84
     for each entry in left
         roundButton(group, entry[0], entry[1], x)
@@ -509,6 +645,9 @@ sub drawButtons()
         if subtitles > 0 then right.push(["subtitle", "select-subtitle"])
         if audios > 1 then right.push(["audio", "select-audio"])
     end if
+    if type(m.item.Chapters) = "roArray" and m.item.Chapters.count() > 1 then right.push(["chapter", "select-chapter"])
+    ' Not every Roku can play faster or slower
+    if m.video.hasField("playbackSpeed") and not m.live then right.push(["speed", "playback-speed"])
     right.push(["quality", "select-quality"])
     x = 1836 - right.count() * 90
     for each entry in right
@@ -556,6 +695,7 @@ end sub
 
 sub hideOsd()
     m.osd.visible = false
+    m.top.findNode("preview").visible = false
     m.top.findNode("hide").control = "stop"
 end sub
 
@@ -570,6 +710,15 @@ sub onHide()
 end sub
 
 sub drawTime()
+    if m.live then
+        m.top.findNode("time").text = "Live"
+        words = ""
+        if m.item.CurrentProgram <> invalid then words = programTime(m.item.CurrentProgram)
+        m.top.findNode("ends").text = words
+        m.top.findNode("knob").visible = false
+        return
+    end if
+    m.top.findNode("knob").visible = true
     place = m.video.position
     if m.target >= 0 then place = m.target
     total = m.length
@@ -580,11 +729,50 @@ sub drawTime()
     m.top.findNode("line").width = 1728 * share
     m.top.findNode("knob").translation = [96 + 1728 * share - 15, 862]
     m.top.findNode("time").text = timeText(place) + " / " + timeText(total)
-    m.top.findNode("ends").text = "Ends at " + clockText(int(total - place) + 1)
+    if saved3("clock", "on") <> "off" then m.top.findNode("ends").text = "Ends at " + clockText(int((total - place) / m.speed) + 1)
+    if m.target >= 0 then drawPreview(place, share)
+end sub
+
+' A small picture of the place, when the server has made them (Trickplay)
+sub drawPreview(place as float, share as float)
+    if not m.picksRead then
+        m.picksRead = true
+        m.picks = invalid
+        all = m.item.Trickplay
+        if type(all) = "roAssociativeArray" and m.source <> invalid and type(all[m.source.Id]) = "roAssociativeArray" then
+            for each wide in all[m.source.Id]
+                sheet = all[m.source.Id][wide]
+                if m.picks = invalid or abs(number(sheet.Width) - 320) < abs(m.picks.Width - 320) then m.picks = sheet
+            end for
+        end if
+    end if
+    if m.picks = invalid or number(m.picks.Interval) = 0 then return
+    nth = int(place * 1000 / m.picks.Interval)
+    if nth >= m.picks.ThumbnailCount then nth = m.picks.ThumbnailCount - 1
+    tiles = m.picks.TileWidth * m.picks.TileHeight
+    size = 400 / m.picks.Width
+    high = m.picks.Height * size
+    group = m.top.findNode("preview")
+    x = 96 + 1728 * share - 200
+    if x < 96 then x = 96
+    if x > 1424 then x = 1424
+    group.translation = [x, 700 - high]
+    group.clippingRect = [0, 0, 400, high]
+    sheet = m.top.findNode("sheet")
+    sheet.width = 400 * m.picks.TileWidth
+    sheet.height = high * m.picks.TileHeight
+    sheet.uri = session().server + "/Videos/" + m.id + "/Trickplay/" + m.picks.Width.toStr() + "/" + (nth \ tiles).toStr() + ".jpg?mediaSourceId=" + m.source.Id + "&ApiKey=" + session().token
+    inside = nth mod tiles
+    sheet.translation = [-400 * (inside mod m.picks.TileWidth), -high * (inside \ m.picks.TileWidth)]
+    group.visible = true
 end sub
 
 ' Holding an arrow adds up, and the picture follows when it stops
 sub nudge(by as float)
+    if m.live then
+        showOsd()
+        return
+    end if
     total = m.length
     if m.video.duration > 0 then total = m.video.duration
     if m.target < 0 then m.target = m.video.position
@@ -598,6 +786,7 @@ sub nudge(by as float)
 end sub
 
 sub onSeek()
+    m.top.findNode("preview").visible = false
     if m.target < 0 then return
     m.video.seek = m.target
     m.target = -1
@@ -611,11 +800,29 @@ end sub
 sub useButton()
     id = m.buttons[m.at].id
     if id = "pause" then togglePause()
-    if id = "rewind" then nudge(-10)
-    if id = "forward" then nudge(30)
+    if id = "rewind" then nudge(-m.back)
+    if id = "forward" then nudge(m.ahead)
     if id = "next" and m.next <> invalid then playNext()
     if id = "before" then playBefore()
-    if id = "quality" then
+    if id = "chapter" then
+        options = []
+        chapters = m.item.Chapters
+        now = -1
+        for i = 0 to chapters.count() - 1
+            if number(chapters[i].StartPositionTicks) / 10000000 <= m.video.position + 0.5 then now = i
+        end for
+        for i = 0 to chapters.count() - 1
+            options.push({ text: timeText(number(chapters[i].StartPositionTicks) / 10000000) + "  " + said(chapters[i].Name), on: i = now })
+        end for
+        pickFrom("Chapters", options, "onChapter")
+    else if id = "speed" then
+        m.speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+        options = []
+        for each speed in m.speeds
+            options.push({ text: iff(speed = 1, "Normal", speed.toStr() + "x"), on: speed = m.speed })
+        end for
+        pickFrom("Speed", options, "onSpeed")
+    else if id = "quality" then
         options = []
         for i = 0 to m.rates.count() - 1
             options.push({ text: m.rates[i].text, on: i = m.quality })
@@ -640,6 +847,21 @@ sub useButton()
         end for
         if id = "audio" then pickFrom("Audio", options, "onAudio") else pickFrom("Subtitles", options, "onSubtitle")
     end if
+end sub
+
+sub onChapter()
+    at = number(m.item.Chapters[m.picker.chosen].StartPositionTicks) / 10000000
+    closePicker()
+    m.video.seek = at
+end sub
+
+sub onSpeed()
+    m.speed = m.speeds[m.picker.chosen]
+    closePicker()
+    ' Some Rokus only take a new speed after a pause
+    m.video.control = "pause"
+    m.video.setField("playbackSpeed", m.speed)
+    m.video.control = "resume"
 end sub
 
 sub again()
@@ -714,6 +936,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    touched()
     if m.item = invalid or m.failed = true then
         if key = "back" then leave()
         return true
@@ -736,13 +959,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
         togglePause()
         return true
     else if key = "fastforward" then
-        nudge(30)
+        nudge(m.ahead)
         return true
     else if key = "rewind" then
-        nudge(-10)
+        nudge(-m.back)
         return true
     else if key = "replay" then
-        nudge(-10)
+        nudge(-m.back)
         return true
     end if
     if not m.osd.visible then
@@ -759,10 +982,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
             end if
         else if key = "left" then
             m.row = "line"
-            nudge(-10)
+            nudge(-m.back)
         else if key = "right" then
             m.row = "line"
-            nudge(30)
+            nudge(m.ahead)
         else if key = "up" or key = "down" then
             m.row = "line"
             showOsd()
@@ -785,8 +1008,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
     else if key = "down" then
         m.row = "buttons"
     else if m.row = "line" then
-        if key = "left" then nudge(-10)
-        if key = "right" then nudge(30)
+        if key = "left" then nudge(-m.back)
+        if key = "right" then nudge(m.ahead)
         if key = "OK" then togglePause()
     else
         if key = "left" and m.at > 0 then m.at -= 1
@@ -802,6 +1025,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 end function
 
 sub giveFocus()
+    if m.dialog <> invalid then return
     if m.picker <> invalid then
         m.picker.setFocus(true)
         return

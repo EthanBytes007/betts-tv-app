@@ -27,7 +27,7 @@ def nine(name, r, border=0):  # stretches in the middle; the black dots outside 
 for name, r in (('r8', 8), ('r14', 14), ('r20', 20), ('r39', 39), ('r32', 32)): nine(name, r)
 nine('ring18', 18, 5); nine('ring22', 22, 5); nine('line14', 14, 2)
 def full(name, w, h, r): shape(w, h, lambda g, k: g.rounded_rectangle((0, 0, w * k - 1, h * k - 1), r * k, fill=(255, 255, 255, 255))).save(IMG + name + '.png')
-full('mask-poster', 220, 330, 14); full('mask-wide', 448, 252, 14); full('mask-big', 480, 720, 18)
+full('mask-poster', 220, 330, 14); full('mask-wide', 448, 252, 14); full('mask-big', 480, 720, 18); full('mask-square', 240, 240, 14); full('mask-cover', 480, 480, 18)
 shape(256, 256, lambda g, k: g.ellipse((0, 0, 256 * k - 1, 256 * k - 1), fill=(255, 255, 255, 255))).save(IMG + 'circle.png')
 shape(256, 256, lambda g, k: g.ellipse((3 * k, 3 * k, 253 * k, 253 * k), outline=(255, 255, 255, 255), width=6 * k)).save(IMG + 'circle-ring.png')
 def fade(name, w, h, alpha):
@@ -53,7 +53,7 @@ def svg(name):
         sw = re.search(r'strokeWidth="([\d.]+)"', p); filled = 'fillColor' in p and 'fillColor="@android:color/transparent"' not in p and 'fillColor="#00000000"' not in p
         parts += f'<path d="{d[1]}" fill="{"#fff" if filled else "none"}" fill-rule="{"evenodd" if "evenOdd" in p else "nonzero"}"' + (f' stroke="#fff" stroke-width="{sw[1]}"' if sw else '') + '/>'
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vw} {vh}" width="72" height="72">{parts}</svg>'
-ICONS = 'menu user house heart search settings folder movie tv switch_users play pause rewind fast_forward next previous select_subtitle select_audio select_quality check sort jump_letter unwatch power palette info flask masks trash user_add house_edit microphone adjust album select_chapter star update next_up logout'.split()
+ICONS = 'menu user house heart search settings folder movie tv switch_users play pause rewind fast_forward next previous select_subtitle select_audio select_quality check sort jump_letter unwatch power palette info flask masks trash user_add house_edit microphone adjust album select_chapter star update next_up logout shuffle trailer playback_speed photo grid mix add error more artist record record_series tv_guide loop previous_episode time calendar filter clapperboard watch lightbulb'.split()
 
 # ---------- Looks ----------
 def argb(c): return c if len(c) == 7 else 'rgba(%d,%d,%d,%.3f)' % (int(c[3:5], 16), int(c[5:7], 16), int(c[7:9], 16), int(c[1:3], 16) / 255)
@@ -72,7 +72,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=THEME)); threading.Thread(target=server.serve_forever, daemon=True).start()
 AT = f'http://127.0.0.1:{server.server_port}/'
 seasons = json.load(open(THEME + '/seasons.json'))['seasons']
-want = sys.argv[3:] or ['everyday'] + [s['id'] for s in seasons]
+want = [a for a in sys.argv[3:] if a != 'icons'] if len(sys.argv) > 3 else ['everyday'] + [s['id'] for s in seasons]  # 'icons' alone leaves the looks as they are
 def small(im, path):  # fewer colors, much smaller files
     im.quantize(256, method=Image.FASTOCTREE, dither=Image.NONE).save(path, optimize=True) if im.mode != 'RGBA' else im.save(path, optimize=True)
 

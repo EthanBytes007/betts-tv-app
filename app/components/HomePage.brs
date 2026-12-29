@@ -44,7 +44,6 @@ sub begin()
     m.top.findNode("later").observeField("fire", "load")
     m.top.findNode("fresh").control = "start"
     m.top.observeField("focusedChild", "light")
-    m.global.addFields({ bettsLibraries: [] })
     seconds = number(bannerSetting("seconds", 9))
     if seconds >= 3 then m.top.findNode("turn").duration = seconds
     load()
@@ -70,7 +69,7 @@ end sub
 
 sub onLook()
     m.bar.look = m.top.look
-    show(0)
+    buildSlides() ' a holiday can have a slide of its own
 end sub
 
 ' ---------- Loading ----------
@@ -98,7 +97,7 @@ sub onViews(event as object)
     libraries = []
     for each view in listOf(answer.data)
         kind = said(view.CollectionType)
-        if kind = "" or kind = "movies" or kind = "tvshows" or kind = "boxsets" or kind = "homevideos" or kind = "musicvideos" then
+        if kind <> "books" then
             m.views.push(view)
             libraries.push({ id: view.Id, name: view.Name, kind: kind })
         end if
@@ -114,17 +113,67 @@ sub onViews(event as object)
     end if
     ' All at once
     m.asked = []
-    m.waiting = 2
-    m.asked.push(api(userPath("/UserItems/Resume?limit=24&mediaTypes=Video" + cardFields()), "onFound", "GET", invalid, "resume"))
-    m.asked.push(api(userPath("/Shows/NextUp?limit=24&enableResumable=false" + cardFields()), "onFound", "GET", invalid, "nextup"))
+    m.sections = sectionsOf()
+    m.waiting = 0
+    for each section in m.sections
+        path = ""
+        if section = "resume" then path = "/UserItems/Resume?limit=24&mediaTypes=Video"
+        if section = "resumeaudio" then path = "/UserItems/Resume?limit=24&mediaTypes=Audio"
+        if section = "nextup" then
+            path = "/Shows/NextUp?limit=24&enableResumable=false"
+            days = saved3("nextdays", "0").toInt()
+            if days > 0 then
+                since = CreateObject("roDateTime")
+                since.fromSeconds(since.asSeconds() - days * 86400)
+                path += "&nextUpDateCutoff=" + left(since.toISOString(), 10)
+            end if
+        end if
+        if section = "livetv" and hasLive() then path = "/LiveTv/Programs/Recommended?isAiring=true&limit=20"
+        if section = "activerecordings" and hasLive() then path = "/LiveTv/Recordings?limit=20"
+        if path <> "" then want(path + cardFields(), section)
+    end for
+    ' The showcase needs the newest titles, also when the rows don't
     for each view in m.views
         kind = said(view.CollectionType)
-        if hiddenOnes[view.Id] <> true and (kind = "" or kind = "movies" or kind = "tvshows") then
-            m.waiting += 1
-            m.asked.push(api(userPath("/Items/Latest?limit=16&includeItemTypes=Movie,Episode&parentId=" + view.Id + cardFields() + ",DateCreated,DateLastMediaAdded"), "onFound", "GET", invalid, view.Id))
+        if hiddenOnes[view.Id] <> true then
+            if kind = "" or kind = "movies" or kind = "tvshows" then
+                want("/Items/Latest?limit=16&includeItemTypes=Movie,Episode&parentId=" + view.Id + cardFields() + ",DateCreated,DateLastMediaAdded", view.Id)
+            else if kind = "music" or kind = "homevideos" or kind = "musicvideos" then
+                want("/Items/Latest?limit=16&parentId=" + view.Id + cardFields(), view.Id)
+            end if
         end if
     end for
+    if m.waiting = 0 then build()
 end sub
+
+sub want(path as string, name as string)
+    m.waiting += 1
+    m.asked.push(api(userPath(path), "onFound", "GET", invalid, name))
+end sub
+
+function hasLive() as boolean
+    for each view in m.views
+        if said(view.CollectionType) = "livetv" then return true
+    end for
+    return false
+end function
+
+' The rows in the order that someone chose, on the website or here
+function sectionsOf() as object
+    usual = ["smalllibrarytiles", "resume", "resumeaudio", "resumebook", "livetv", "nextup", "latestmedia", "none", "none", "none"]
+    list = []
+    seen = {}
+    for i = 0 to usual.count() - 1
+        section = lcase(said(m.global.bettsPrefs["homesection" + i.toStr()]))
+        if section = "" then section = usual[i]
+        if section = "librarybuttons" then section = "smalllibrarytiles"
+        if section <> "none" and seen[section] <> true then
+            seen[section] = true
+            list.push(section)
+        end if
+    end for
+    return list
+end function
 
 sub onFound(event as object)
     answer = event.getData()
@@ -138,10 +187,14 @@ end sub
 
 sub build()
     signature = ""
+    for each view in m.views
+        signature += view.Id + said(view.Name)
+    end for
+    signature += m.sections.join(",") + saved3("marks") + saved3("thumbs") + iff(m.global.bettsMusic.on, "music", "")
     for each name in m.found
         signature += name
         for each item in m.found[name]
-            signature += item.Id
+            signature += said(item.Id)
             if item.UserData <> invalid then signature += said(item.UserData.PlayedPercentage) + said(item.UserData.Played) + said(item.UserData.UnplayedItemCount) + said(item.UserData.IsFavorite)
         end for
     end for
@@ -152,23 +205,39 @@ sub build()
 
     rows = []
     m.shape = []
-    addRow(rows, "My media", m.views, "folder")
-    addRow(rows, "Continue watching", m.found.resume, "wide")
-    addRow(rows, "Next up", m.found.nextup, "wide")
-    for each view in m.views
-        addRow(rows, "Recently added in " + view.Name, m.found[view.Id], "poster")
+    if m.global.bettsMusic.on then
+        tune = m.global.bettsMusic.tunes[m.global.bettsMusic.at]
+        row = CreateObject("roSGNode", "ContentNode")
+        row.title = "Now playing"
+        card = cardOf({ Id: tune.id, Name: tune.title, Type: "NowPlaying" }, "square")
+        card.line2 = tune.artist
+        card.picture = tune.picture
+        row.appendChild(card)
+        rows.push(row)
+        m.shape.push("square")
+    end if
+    for each section in m.sections
+        if section = "smalllibrarytiles" then addRow(rows, "My media", m.views, "folder")
+        if section = "resume" then addRow(rows, "Continue watching", m.found.resume, "wide")
+        if section = "resumeaudio" then addRow(rows, "Continue listening", m.found.resumeaudio, "square")
+        if section = "nextup" then addRow(rows, "Next up", m.found.nextup, "wide")
+        if section = "livetv" then addRow(rows, "On now", m.found.livetv, "wide")
+        if section = "activerecordings" then addRow(rows, "Recordings", m.found.activerecordings, "wide")
+        if section = "latestmedia" then
+            for each view in m.views
+                kind = said(view.CollectionType)
+                shape = "poster"
+                if kind = "music" then shape = "square"
+                if kind = "homevideos" or kind = "musicvideos" then shape = "wide"
+                addRow(rows, "Recently added in " + view.Name, m.found[view.Id], shape)
+            end for
+        end if
     end for
     if rows.count() = 0 then
         m.top.findNode("empty").text = "There is nothing here yet."
         m.top.findNode("empty").visible = true
     end if
-    spot = m.rows.rowItemFocused
-    fillRows(m.rows, rows, m.shape)
-    if not first and spot <> invalid and spot.count() = 2 and spot[0] >= 0 and spot[0] < rows.count() then
-        column = spot[1]
-        if column >= rows[spot[0]].getChildCount() then column = rows[spot[0]].getChildCount() - 1
-        m.rows.jumpToRowItem = [spot[0], column]
-    end if
+    fillRows(m.rows, rows, m.shape, not first)
     buildSlides()
     if first then
         if m.slides.count() = 0 then m.place = "rows"
@@ -197,7 +266,8 @@ sub buildSlides()
     all = []
     for each view in m.views
         items = m.found[view.Id]
-        if items <> invalid then
+        kind = said(view.CollectionType)
+        if items <> invalid and (kind = "" or kind = "movies" or kind = "tvshows") then
             for each item in items
                 all.push({ when: whenOf(item), item: item, library: view.Name })
             end for
@@ -530,9 +600,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
             showPlace()
             return true
         else if key = "play" then
-            spot = m.rows.rowItemFocused
-            card = m.rows.content.getChild(spot[0]).getChild(spot[1])
-            if card.kind = "Movie" or card.kind = "Episode" then openPage("PlayerPage", { id: card.itemId })
+            playCard(cardAt(m.rows))
+            return true
+        else if key = "options" then
+            cardMenu(cardAt(m.rows))
             return true
         end if
         return false

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="LivePage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="LivePage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Label id="name" translation="[96, 58]" />
+        <Group id="tools" />
+        <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />
+        <Group clippingRect="[0, 150, 1920, 930]"><RowList id="rows" translation="[0, 180]" numRows="3" /></Group>
+        <Label id="empty" width="1920" translation="[0, 500]" horizAlign="center" />
+        <Timer id="tick" duration="5" repeat="true" />
+        <Timer id="fresh" duration="300" repeat="true" />
+    </children>
+</component>

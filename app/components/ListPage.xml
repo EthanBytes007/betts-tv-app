@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ListPage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="ListPage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Group id="cover" translation="[96, 178]" />
+        <Label id="name" translation="[96, 690]" width="520" wrap="true" maxLines="2" lineSpacing="2" />
+        <Label id="meta" translation="[96, 790]" width="520" />
+        <Group id="line" translation="[96, 838]" visible="false"><Rectangle id="track" width="480" height="8" color="#ffffff44" /><Rectangle id="done" height="8" /><Label id="time" width="480" translation="[0, 16]" /></Group>
+        <Group id="buttons" translation="[96, 900]" />
+        <MarkupList id="list" translation="[680, 178]" itemSize="[1144, 82]" itemSpacing="[0, 6]" numRows="10" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus" />
+        <Label id="empty" width="1144" translation="[680, 460]" horizAlign="center" />
+        <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />
+        <Timer id="tick" duration="1" repeat="true" />
+    </children>
+</component>

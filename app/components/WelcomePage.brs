@@ -296,7 +296,7 @@ end sub
 
 sub enter(person as object)
     m.person = person
-    if said(person.token) <> "" then
+    if said(person.token) <> "" and saved3("always", "off") <> "on" then
         say("Welcome back, " + person.name)
         m.check = api("/Users/Me", "onCheck", "GET", invalid, "", { token: person.token })
     else if person.open = true then
@@ -332,9 +332,13 @@ sub onSignedIn(event as object)
     end if
     say("")
     if answer.code = 401 then
-        toast("That name or password isn't right.")
+        toast("Wrong username or password. Check capital letters and try again.")
+    else if answer.code = 403 then
+        toast("The server blocked this sign-in. The account may be disabled or not allowed on this network.")
+    else if answer.code < 100 then
+        toast("Couldn't reach the server. Check that it's on.")
     else
-        toast("Signing in didn't work. The server answered " + answer.code.toStr() + ".")
+        toast("The server had a problem signing you in (error " + answer.code.toStr() + "). Check the server log.")
     end if
 end sub
 
@@ -357,7 +361,7 @@ sub welcome(user as object, token as string)
     save("last", user.Id)
     settings = user.Configuration
     if settings = invalid then settings = {}
-    m.global.bettsApp.callFunc("signedIn", { token: token, userId: user.Id, userName: user.Name, tag: said(user.PrimaryImageTag), settings: settings })
+    m.global.bettsApp.callFunc("signedIn", { token: token, userId: user.Id, userName: user.Name, tag: said(user.PrimaryImageTag), settings: settings, admin: user.Policy <> invalid and user.Policy.IsAdministrator = true })
 end sub
 
 ' ---------- Dialogs ----------

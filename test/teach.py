@@ -1,7 +1,7 @@
 """The simulator (2.7.3) starts background work without the downloaded app and doesn't know libpkg:/. A Roku does both.
 This teaches a copy of it the same, so the starter and the app can be tried exactly as they are published."""
 import json, sys
-www, live = sys.argv[1:3]; url = json.load(open(live + "/roku.json"))["app"]
+www, live = sys.argv[1:3]; url = json.load(open(live + "/roku-beta.json"))["app"]
 def patch(name, pairs):
     f = f"{www}/lib/{name}"; s = open(f).read()
     for a, b in pairs:

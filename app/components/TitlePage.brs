@@ -8,6 +8,8 @@ sub init()
     m.subtitle = -2
     m.lists = {}
     m.next = invalid
+    m.version = 0
+    m.before = invalid
 end sub
 
 sub begin()
@@ -77,6 +79,7 @@ sub onItem(event as object)
         loadNext()
     end if
     draw()
+    if first and m.top.isInFocusChain() then giveFocus()
 end sub
 
 ' ---------- The top of the page ----------
@@ -86,7 +89,7 @@ sub draw()
     poster = m.top.findNode("poster")
     if poster.getChildCount() = 0 then
         addShape(poster, "r20", 0, 0, 480, 720, tone("surface"))
-        addIcon(poster, "movie", 176, 296, 128, "#ffffff55")
+        addIcon(poster, iff(item.Type = "Person", "user", "movie"), 176, 296, 128, "#ffffff55")
         mask = poster.createChild("MaskGroup")
         mask.maskUri = asset("images/mask-big.png")
         mask.maskSize = [480, 720]
@@ -106,7 +109,15 @@ sub draw()
     y = 268
     line = []
     if item.Type = "Episode" then line.push(episodeNumber(item))
-    line.push(yearsOf(item))
+    if item.Type = "Person" then
+        if said(item.PremiereDate) <> "" then line.push("Born " + dateText(item.PremiereDate))
+        if said(item.EndDate) <> "" then line.push("Died " + dateText(item.EndDate))
+        if type(item.ProductionLocations) = "roArray" and item.ProductionLocations.count() > 0 then line.push(item.ProductionLocations[0])
+    else if item.Type = "Episode" and said(item.PremiereDate) <> "" then
+        line.push(dateText(item.PremiereDate))
+    else
+        line.push(yearsOf(item))
+    end if
     if item.Type = "Movie" or item.Type = "Episode" or item.Type = "Video" then line.push(lengthOf(item.RunTimeTicks))
     for each word in line
         if said(word) <> "" then x += addLabel(words, said(word), 30, true, x, y, "#e8e8ee").boundingRect().width + 30
@@ -122,36 +133,85 @@ sub draw()
         stars = int(number(item.CommunityRating) * 10 + 0.5) / 10
         x += 42 + addLabel(words, stars.toStr(), 30, true, x + 42, y, "#e8e8ee").boundingRect().width + 30
     end if
-    if item.Type = "Movie" or item.Type = "Episode" or item.Type = "Video" then
+    if number(item.CriticRating) > 0 then
+        addIcon(words, "heart", x, y + 4, 28, iff(item.CriticRating >= 60, "#5fd068", "#e06a5a"))
+        x += 38 + addLabel(words, int(item.CriticRating).toStr() + "%", 30, true, x + 38, y, "#e8e8ee").boundingRect().width + 30
+    end if
+    if (item.Type = "Movie" or item.Type = "Episode" or item.Type = "Video") and saved3("clock", "on") <> "off" then
         rest = (number(item.RunTimeTicks) - position()) / 10000000
         if rest > 60 then addLabel(words, "Ends " + clockText(int(rest)), 30, true, x, y, "#e8e8ee")
     end if
 
     y = 466
     source = firstSource()
+    facts = []
     if source <> invalid then
-        for each entry in [["Video", videoText(source)], ["Audio", streamText(source, "Audio", m.audio)], ["Subtitles", streamText(source, "Subtitle", m.subtitle)]]
-            if entry[1] <> "" then
-                addLabel(words, entry[0], 27, false, 632, y, "#a9a9b4")
-                addLabel(words, entry[1], 27, false, 806, y, "#e8e8ee", 1000)
-                y += 46
-            end if
-        end for
-        y += 14
-    else if item.Genres <> invalid and item.Genres.count() > 0 then
-        addLabel(words, item.Genres.join(", "), 28, false, 632, y, "#a9a9b4", 1190)
-        y += 56
+        if item.MediaSources.count() > 1 then facts.push(["Version", said(source.Name)])
+        facts.push(["Video", videoText(source)])
+        facts.push(["Audio", streamText(source, "Audio", m.audio)])
+        facts.push(["Subtitles", streamText(source, "Subtitle", m.subtitle)])
+        y = drawFacts(words, facts, y, 27, 44) + 12
     end if
     if item.Type = "Series" and m.next <> invalid then
         addLabel(words, "Next: " + joined([episodeNumber(m.next), m.next.Name], " - "), 28, true, 632, y, "#e8e8ee", 1190)
-        y += 52
+        y += 50
     end if
+    if type(item.Taglines) = "roArray" and item.Taglines.count() > 0 and said(item.Taglines[0]) <> "" then
+        addLabel(words, item.Taglines[0], 28, true, 632, y, "#ffffff", 1190)
+        y += 46
+    end if
+    facts = []
+    if item.Type <> "Person" then
+        if item.Type = "Series" then facts.push(["Seasons", item.ChildCount])
+        if type(item.Genres) = "roArray" then facts.push(["Genres", item.Genres.join(", ")])
+        facts.push(["Director", peopleOf("Director")])
+        facts.push(["Writer", peopleOf("Writer")])
+        studios = []
+        if type(item.Studios) = "roArray" then
+            for each studio in item.Studios
+                studios.push(studio.Name)
+            end for
+        end if
+        facts.push(["Studio", studios.join(", ")])
+    end if
+    kept = []
+    for each fact in facts
+        if said(fact[1]) <> "" then kept.push(fact)
+    end for
+    ' The description gets at least two lines, the facts what is left
+    while kept.count() > 0 and 886 - y - kept.count() * 36 < 90
+        kept.pop()
+    end while
     overview = addLabel(words, said(item.Overview), 28, false, 632, y, "#e8e8ee", 1190)
     overview.wrap = true
     overview.lineSpacing = 8
-    overview.maxLines = int((880 - y) / 42)
+    overview.maxLines = int((886 - y - kept.count() * 36) / 42)
+    if overview.maxLines > 8 then overview.maxLines = 8
+    if said(item.Overview) <> "" then y += overview.boundingRect().height + 24
+    drawFacts(words, kept, y, 24, 36)
     drawButtons()
 end sub
+
+function drawFacts(group as object, facts as object, y as float, size as integer, high as integer) as float
+    for each fact in facts
+        if said(fact[1]) <> "" then
+            addLabel(group, fact[0], size, false, 632, y, "#a9a9b4")
+            addLabel(group, said(fact[1]), size, false, 806, y, "#e8e8ee", 1010)
+            y += high
+        end if
+    end for
+    return y
+end function
+
+function peopleOf(job as string) as string
+    names = []
+    if m.item.People <> invalid then
+        for each person in m.item.People
+            if person.Type = job and names.count() < 4 then names.push(person.Name)
+        end for
+    end if
+    return names.join(", ")
+end function
 
 function yearsOf(item as object) as string
     year = said(item.ProductionYear)
@@ -169,7 +229,8 @@ end function
 
 function firstSource() as dynamic
     if m.item.MediaSources = invalid or m.item.MediaSources.count() = 0 then return invalid
-    return m.item.MediaSources[0]
+    if m.version >= m.item.MediaSources.count() then m.version = 0
+    return m.item.MediaSources[m.version]
 end function
 
 function streamsOf(source as object, kind as string) as object
@@ -236,17 +297,34 @@ sub drawButtons()
         end if
         wideButton("play", words)
     end if
+    list = [] ' in the order of the Android app; what doesn't fit goes under "More"
     source = firstSource()
     if playable and source <> invalid then
-        if streamsOf(source, "Audio").count() > 1 then roundButton("audio", "select-audio", "Audio", false)
-        if streamsOf(source, "Subtitle").count() > 0 then roundButton("subtitle", "select-subtitle", "Subtitles", false)
+        if item.MediaSources.count() > 1 then list.push(["version", "filter", "Version", false])
+        if streamsOf(source, "Audio").count() > 1 then list.push(["audio", "select-audio", "Audio", false])
+        if streamsOf(source, "Subtitle").count() > 0 then list.push(["subtitle", "select-subtitle", "Subtitles", false])
     end if
+    if item.Type = "Series" or item.Type = "Season" then list.push(["shuffle", "shuffle", "Shuffle all", false])
+    if number(item.LocalTrailerCount) > 0 then list.push(["trailer", "trailer", "Trailer", false])
     user = item.UserData
     if user = invalid then user = {}
-    roundButton("watched", "check", "Watched", user.Played = true)
-    roundButton("heart", "heart", "Favorite", user.IsFavorite = true)
-    if said(item.SeriesId) <> "" then roundButton("series", "tv", "Go to show", false)
-    roundButton("home", "house", "Home", false)
+    if item.Type <> "Person" then list.push(["watched", "check", "Watched", user.Played = true])
+    list.push(["heart", "heart", "Favorite", user.IsFavorite = true])
+    if m.before <> invalid then list.push(["before", "previous-episode", "Previous episode", false])
+    if said(item.SeriesId) <> "" then list.push(["series", "tv", "Go to show", false])
+    if len(said(item.Overview)) > 150 then list.push(["info", "info", "Full description", false])
+    if item.CanDelete = true then list.push(["delete", "trash", "Delete", false])
+    list.push(["home", "house", "Home", false])
+    room = int((1192 - m.x) / 108)
+    m.rest = []
+    while list.count() > room
+        if m.rest.count() = 0 then room -= 1
+        m.rest.unshift(list.pop())
+    end while
+    for each entry in list
+        roundButton(entry[0], entry[1], entry[2], entry[3])
+    end for
+    if m.rest.count() > 0 then roundButton("more", "more", "More", false)
     if m.at >= m.buttons.count() then m.at = 0
     light()
 end sub
@@ -277,7 +355,7 @@ sub roundButton(id as string, icon as string, words as string, active as boolean
     node.translation = [m.x, 0]
     plate = addPicture(node, asset("images/circle.png"), 0, 0, 88, 88, "#ffffff")
     picture = addIcon(node, icon, 23, 23, 42)
-    label = addLabel(node, words, 22, false, -56, 94, "#ffffff", 200)
+    label = addLabel(node, words, 22, false, -66, 94, "#ffffff", 220)
     label.horizAlign = "center"
     m.buttons.push({ id: id, plate: plate, icon: picture, label: label, active: active, wide: false })
     m.x += 108
@@ -319,6 +397,15 @@ sub loadRows()
     else if item.Type = "Episode" and said(item.SeasonId) <> "" then
         m.asks.push(api(userPath("/Shows/" + item.SeriesId + "/Episodes?seasonId=" + item.SeasonId + cardFields()), "onList", "GET", invalid, "episodes"))
     end if
+    if item.Type = "Person" then
+        for each entry in [["Movie", "movies"], ["Series", "shows"], ["Episode", "appearances"]]
+            m.asks.push(api(userPath("/Items?recursive=true&limit=100&sortBy=ProductionYear,SortName&sortOrder=Descending&enableTotalRecordCount=false&includeItemTypes=" + entry[0] + "&personIds=" + item.Id + cardFields()), "onList", "GET", invalid, entry[1]))
+        end for
+    end if
+    if number(item.PartCount) > 1 then m.asks.push(api(userPath("/Videos/" + item.Id + "/AdditionalParts"), "onList", "GET", invalid, "parts"))
+    if number(item.SpecialFeatureCount) > 0 then m.asks.push(api(userPath("/Items/" + item.Id + "/SpecialFeatures"), "onList", "GET", invalid, "specials"))
+    if number(item.LocalTrailerCount) > 1 then m.asks.push(api(userPath("/Items/" + item.Id + "/LocalTrailers"), "onList", "GET", invalid, "trailers"))
+    if item.Type = "Series" then m.asks.push(api(userPath("/Shows/Upcoming?limit=20&parentId=" + item.Id + cardFields()), "onList", "GET", invalid, "upcoming"))
     if item.Type = "Movie" or item.Type = "Series" then m.asks.push(api(userPath("/Items/" + item.Id + "/Similar?limit=16" + cardFields()), "onList", "GET", invalid, "similar"))
     fill()
 end sub
@@ -345,6 +432,12 @@ sub onList(event as object)
         return
     end if
     m.lists[answer.tag] = items
+    if answer.tag = "episodes" and m.item.Type = "Episode" then
+        for i = 1 to items.count() - 1
+            if items[i].Id = m.item.Id then m.before = items[i - 1]
+        end for
+        if m.before <> invalid then drawButtons()
+    end if
     if answer.tag = "episodes" and m.item.Type = "Season" then
         found = invalid
         for each episode in items
@@ -364,50 +457,73 @@ end sub
 sub setNext(episode as object)
     m.next = episode
     draw()
+    if m.item.Type = "Series" then fill()
 end sub
 
 sub fill()
     rows = []
     shapes = []
-    if m.lists.seasons <> invalid and m.lists.seasons.count() > 0 then
-        row = rowOf("Seasons", m.lists.seasons, "poster")
+    add(rows, shapes, "Movies", m.lists.movies, "poster")
+    add(rows, shapes, "Shows", m.lists.shows, "poster")
+    add(rows, shapes, "Episodes", m.lists.appearances, "wide")
+    if m.item.Type = "Series" and m.next <> invalid then add(rows, shapes, "Next up", [m.next], "wide")
+    if add(rows, shapes, "Seasons", m.lists.seasons, "poster") then
+        row = rows.peek()
         for i = 0 to row.getChildCount() - 1
+            row.getChild(i).title = said(m.lists.seasons[i].Name)
             row.getChild(i).line2 = ""
         end for
-        rows.push(row)
-        shapes.push("poster")
     end if
-    if m.lists.episodes <> invalid and m.lists.episodes.count() > 0 then
-        name = "Episodes"
-        if m.item.Type = "Episode" then name = "More from this season"
-        row = rowOf(name, m.lists.episodes, "wide")
+    if add(rows, shapes, iff(m.item.Type = "Episode", "More from this season", "Episodes"), m.lists.episodes, "wide") then
+        row = rows.peek()
         for i = 0 to row.getChildCount() - 1
             episode = m.lists.episodes[i]
             row.getChild(i).update({ title: joined([episodeNumber(episode), episode.Name], " - "), line2: lengthOf(episode.RunTimeTicks) }, true)
         end for
-        rows.push(row)
-        shapes.push("wide")
     end if
+    add(rows, shapes, "Upcoming", m.lists.upcoming, "wide")
+    add(rows, shapes, "Additional parts", m.lists.parts, "wide")
     if m.item.People <> invalid and m.item.People.count() > 0 then
         people = []
         for each person in m.item.People
             if people.count() < 24 then
-                if said(person.Role) = "" then person.Role = said(person.Type)
-                person.Type = "Person"
-                people.push(person)
+                role = said(person.Role)
+                if role = "" then role = said(person.Type)
+                people.push({ Id: person.Id, Name: person.Name, Role: role, Type: "Person", PrimaryImageTag: person.PrimaryImageTag })
             end if
         end for
-        rows.push(rowOf("Cast & crew", people, "person"))
-        shapes.push("person")
+        add(rows, shapes, "Cast & crew", people, "person")
     end if
-    if m.lists.similar <> invalid and m.lists.similar.count() > 0 then
-        rows.push(rowOf("More like this", m.lists.similar, "poster"))
-        shapes.push("poster")
-    end if
-    spot = m.rows.rowItemFocused
-    fillRows(m.rows, rows, shapes)
+    addChapters(rows, shapes)
+    add(rows, shapes, "Extras", m.lists.specials, "wide")
+    add(rows, shapes, "Trailers", m.lists.trailers, "wide")
+    add(rows, shapes, "More like this", m.lists.similar, "poster")
+    fillRows(m.rows, rows, shapes, m.place = "rows")
     m.rows.visible = rows.count() > 0
-    if m.place = "rows" and spot <> invalid and spot.count() = 2 and spot[0] < rows.count() and spot[0] >= 0 and spot[1] < rows[spot[0]].getChildCount() then m.rows.jumpToRowItem = spot
+end sub
+
+function add(rows as object, shapes as object, title as string, items as dynamic, shape as string) as boolean
+    if items = invalid or items.count() = 0 then return false
+    rows.push(rowOf(title, items, shape))
+    shapes.push(shape)
+    return true
+end function
+
+sub addChapters(rows as object, shapes as object)
+    chapters = m.item.Chapters
+    if type(chapters) <> "roArray" or chapters.count() < 2 then return
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = "Chapters"
+    for i = 0 to chapters.count() - 1
+        chapter = chapters[i]
+        card = cardOf({ Id: m.item.Id, Name: said(chapter.Name), Type: "Chapter" }, "wide")
+        card.start = number(chapter.StartPositionTicks) / 10000000
+        card.line2 = timeText(card.start)
+        if said(chapter.ImageTag) <> "" then card.picture = imageUrl(m.item.Id, "Chapter/" + i.toStr(), chapter.ImageTag, 448, 252)
+        row.appendChild(card)
+    end for
+    rows.push(row)
+    shapes.push("wide")
 end sub
 
 sub onSelected()
@@ -420,6 +536,7 @@ end sub
 sub play(id as string, start as boolean)
     args = { id: id, start: start }
     if id = m.item.Id then
+        if m.version > 0 then args.source = firstSource().Id
         if m.audio >= 0 then args.audio = m.audio
         if m.subtitle > -2 then args.subtitle = m.subtitle
     end if
@@ -427,7 +544,10 @@ sub play(id as string, start as boolean)
 end sub
 
 sub useButton()
-    id = m.buttons[m.at].id
+    useIt(m.buttons[m.at].id)
+end sub
+
+sub useIt(id as string)
     if id = "play" then
         if m.item.Type = "Series" or m.item.Type = "Season" then
             if m.next <> invalid then play(m.next.Id, false)
@@ -436,6 +556,31 @@ sub useButton()
         end if
     else if id = "again" then
         play(m.item.Id, true)
+    else if id = "more" then
+        options = []
+        for each entry in m.rest
+            words = entry[2]
+            if entry[0] = "watched" and entry[3] then words = "Mark as not watched"
+            if entry[0] = "heart" and entry[3] then words = "Remove from favorites"
+            options.push({ text: words, on: false })
+        end for
+        pickFrom("More", options, "onMore")
+    else if id = "version" then
+        options = []
+        for i = 0 to m.item.MediaSources.count() - 1
+            options.push({ text: said(m.item.MediaSources[i].Name), on: i = m.version })
+        end for
+        pickFrom("Version", options, "onVersion")
+    else if id = "shuffle" then
+        playAll(m.item.Id, m.item.Type, "shuffle")
+    else if id = "trailer" then
+        m.trailerAsk = api(userPath("/Items/" + m.item.Id + "/LocalTrailers"), "onTrailers")
+    else if id = "before" then
+        openPage("TitlePage", { id: m.before.Id })
+    else if id = "info" then
+        askDialog(said(m.item.Name), [said(m.item.Overview)], ["Close"], "closeAsk")
+    else if id = "delete" then
+        askDialog("Delete " + said(m.item.Name) + "?", ["This deletes the files from the server, for everyone. It can't be undone."], ["Keep it", "Delete"], "onDelete")
     else if id = "home" then
         m.global.bettsApp.callFunc("goHome")
     else if id = "series" then
@@ -460,6 +605,45 @@ sub useButton()
             options.push({ text: said(stream.DisplayTitle), on: said(stream.DisplayTitle) = now })
         end for
         pickFrom("Subtitles", options, "onSubtitle")
+    end if
+end sub
+
+sub onMore()
+    id = m.rest[m.picker.chosen][0]
+    closePicker()
+    useIt(id)
+end sub
+
+sub onVersion()
+    if m.version <> m.picker.chosen then
+        m.version = m.picker.chosen
+        m.audio = -1
+        m.subtitle = -2
+    end if
+    closePicker()
+    draw()
+end sub
+
+sub onTrailers(event as object)
+    ids = []
+    for each trailer in listOf(event.getData().data)
+        ids.push(trailer.Id)
+    end for
+    if ids.count() = 0 then toast("The trailer can't be played right now.") else openPage("PlayerPage", { queue: ids, start: true })
+end sub
+
+sub onDelete()
+    sure = m.dialog.buttonSelected = 1
+    closeAsk()
+    if sure then m.deleteAsk = api("/Items/" + m.item.Id, "onDeleted", "DELETE")
+end sub
+
+sub onDeleted(event as object)
+    if event.getData().ok then
+        toast(said(m.item.Name) + " is deleted.")
+        m.global.bettsApp.callFunc("goBack")
+    else
+        toast("It couldn't be deleted. The server didn't allow it or can't reach the files.")
     end if
 end sub
 
@@ -500,6 +684,7 @@ end sub
 ' ---------- Moving ----------
 
 sub giveFocus()
+    if m.dialog <> invalid then return
     if m.picker <> invalid then
         m.picker.setFocus(true)
         return
@@ -521,18 +706,24 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.place = "rows" then
         if key = "up" then
             m.place = "buttons"
-            if m.rows.content.getChildCount() > 0 then m.rows.jumpToRowItem = [0, 0]
+            if m.rows.content <> invalid and m.rows.content.getChildCount() > 0 then m.rows.jumpToRowItem = [0, 0]
             scroll(0)
             giveFocus()
             return true
         else if key = "left" then
-            m.global.bettsApp.callFunc("showMenu", "home")
+            m.global.bettsApp.callFunc("showMenu", "")
             return true
         else if key = "back" then
             m.place = "buttons"
-            if m.rows.content.getChildCount() > 0 then m.rows.jumpToRowItem = [0, 0]
+            if m.rows.content <> invalid and m.rows.content.getChildCount() > 0 then m.rows.jumpToRowItem = [0, 0]
             scroll(0)
             giveFocus()
+            return true
+        else if key = "options" then
+            cardMenu(cardAt(m.rows))
+            return true
+        else if key = "play" then
+            playCard(cardAt(m.rows))
             return true
         end if
         return false
@@ -545,7 +736,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         useButton()
         return true
     else if key = "left" then
-        if m.at > 0 then m.at -= 1 else m.global.bettsApp.callFunc("showMenu", "home")
+        if m.at > 0 then m.at -= 1 else m.global.bettsApp.callFunc("showMenu", "")
     else if key = "right" then
         if m.at < m.buttons.count() - 1 then m.at += 1
     else if key = "down" then

@@ -1,7 +1,7 @@
 ' Everything with a heart.
 sub init()
     m.place = "rows"
-    m.kinds = [["Movie", "Movies", "poster"], ["Series", "Shows", "poster"], ["Episode", "Episodes", "wide"], ["BoxSet", "Collections", "poster"], ["Person", "People", "person"]]
+    m.kinds = [["Movie", "Movies"], ["Series", "Shows"], ["Episode", "Episodes"], ["Video", "Videos"], ["BoxSet", "Collections"], ["Playlist", "Playlists"], ["Person", "People"], ["MusicArtist", "Artists"], ["MusicAlbum", "Albums"], ["Audio", "Songs"]]
 end sub
 
 sub begin()
@@ -60,11 +60,10 @@ sub onFound(event as object)
                     person.PrimaryImageTag = tagOf(person, "Primary")
                 end for
             end if
-            rows.push(rowOf(kind[1], items, kind[2]))
-            shapes.push(kind[2])
+            rows.push(rowOf(kind[1], items, shapeOf(items[0].Type)))
+            shapes.push(shapeOf(items[0].Type))
         end if
     end for
-    spot = m.rows.rowItemFocused
     fillRows(m.rows, rows, shapes)
     if rows.count() = 0 then
         m.top.findNode("big").text = "No favorites yet"
@@ -73,7 +72,6 @@ sub onFound(event as object)
     else
         m.top.findNode("big").text = ""
         m.top.findNode("small").text = ""
-        if spot <> invalid and spot.count() = 2 and spot[0] >= 0 and spot[0] < rows.count() and spot[1] < rows[spot[0]].getChildCount() then m.rows.jumpToRowItem = spot
     end if
     art()
     if m.top.isInFocusChain() then giveFocus()
@@ -123,6 +121,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         else if key = "left" then
             m.global.bettsApp.callFunc("showMenu", "favorites")
+            return true
+        else if key = "options" then
+            cardMenu(cardAt(m.rows))
+            return true
+        else if key = "play" then
+            playCard(cardAt(m.rows))
             return true
         end if
     else if key = "down" and m.rows.content <> invalid and m.rows.content.getChildCount() > 0 then
