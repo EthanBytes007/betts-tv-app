@@ -34,7 +34,7 @@ open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{pl
 run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=45", "-c:a", "libmp3lame", f"{d}/theme.mp3")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
 
-run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:10.11.11")
+run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:" + os.environ.get("JELLYFIN", "10.11.11"))
 def call(method, path, body=None, token=None):
     r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": AUTH + (f', Token="{token}"' if token else "")})
     with u.urlopen(r, timeout=60) as f: t = f.read(); return json.loads(t) if t else None
