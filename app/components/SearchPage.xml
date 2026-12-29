@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SearchPage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="SearchPage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Group id="field" translation="[96, 190]" />
+        <DynamicMiniKeyboard id="keys" translation="[96, 320]" />
+        <Group clippingRect="[700, 300, 1220, 780]"><RowList id="rows" translation="[700, 320]" numRows="3" /></Group>
+        <Label id="big" width="1100" translation="[740, 480]" horizAlign="center" />
+        <Group id="bar" />
+        <Timer id="pause" duration="0.5" />
+    </children>
+</component>

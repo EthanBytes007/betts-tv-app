@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="WelcomePage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="WelcomePage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Poster id="scene" width="1920" height="1080" />
+        <Group id="decor" />
+        <Poster id="logo" width="766" height="146" translation="[577, 132]" loadDisplayMode="scaleToFit" />
+        <Label id="ask" width="1920" translation="[0, 316]" horizAlign="center" />
+        <Group id="people" translation="[0, 372]" />
+        <Label id="busy" width="1920" translation="[0, 520]" horizAlign="center" wrap="true" />
+        <Group id="buttons" translation="[0, 700]" />
+        <Group id="greeting" translation="[0, 836]" />
+        <Label id="clock" width="300" translation="[1520, 74]" horizAlign="right" />
+        <Timer id="tick" duration="1" repeat="true" />
+        <Timer id="again" duration="10" />
+        <Timer id="poll" duration="3" repeat="true" />
+    </children>
+</component>

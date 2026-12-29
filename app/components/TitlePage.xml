@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="TitlePage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="TitlePage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Group id="body">
+            <Group id="poster" translation="[96, 143]" />
+            <Group id="words" />
+            <Group id="buttons" translation="[632, 330]" />
+            <RowList id="rows" translation="[0, 912]" numRows="3" visible="false" />
+        </Group>
+        <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />
+        <Label id="busy" width="1920" translation="[0, 500]" horizAlign="center" />
+        <Timer id="tick" duration="5" repeat="true" />
+        <Timer id="later" duration="3" />
+        <Animation id="slide" duration="0.35" easeFunction="outCubic"><Vector2DFieldInterpolator id="slideTo" key="[0, 1]" keyValue="[[0, 0], [0, 0]]" fieldToInterp="body.translation" /></Animation>
+    </children>
+</component>

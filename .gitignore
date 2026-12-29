@@ -1,0 +1,6 @@
+old-test
+test/merged
+test/node_modules
+test/www/lib
+test/www/assets
+test/www/*.zip

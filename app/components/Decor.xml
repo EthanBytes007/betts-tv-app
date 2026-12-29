@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="Decor" extends="Group">
+    <interface>
+        <field id="pieces" type="array" />
+        <field id="base" type="string" />
+        <function name="build" />
+    </interface>
+    <script type="text/brightscript" uri="Decor.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+</component>

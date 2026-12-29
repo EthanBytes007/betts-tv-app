@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SideMenu" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="done" type="boolean" alwaysNotify="true" />
+        <function name="begin" />
+    </interface>
+    <script type="text/brightscript" uri="SideMenu.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="#000000" opacity="0.86" />
+        <Rectangle id="panel" width="580" height="1080" />
+        <Poster id="logo" width="290" height="58" translation="[52, 48]" loadDisplayMode="scaleToFit" />
+        <Group clippingRect="[0, 130, 580, 950]"><Group id="list" /></Group>
+    </children>
+</component>

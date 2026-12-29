@@ -1,18 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The first test: can an app that was put on a Roku by hand load and update itself from GitHub? -->
 <component name="BettsApp" extends="Group">
     <interface>
         <function name="begin" />
+        <function name="go" />
+        <function name="goBack" />
+        <function name="goHome" />
+        <function name="showMenu" />
+        <function name="showSettings" />
+        <function name="backdrop" />
+        <function name="signedIn" />
+        <function name="signOut" />
+        <function name="notice" />
+        <function name="themeSong" />
+        <function name="quit" />
+        <function name="newLook" />
     </interface>
     <script type="text/brightscript" uri="BettsApp.brs" />
-    <script type="text/brightscript" uri="../source/shared.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
     <children>
-        <Rectangle width="1920" height="1080" color="#0b0b0e" />
-        <Rectangle width="1920" height="8" color="#ff8a00" />
-        <Poster id="logo" translation="[110, 80]" width="420" height="119" loadDisplayMode="scaleToFit" />
-        <Label id="version" translation="[110, 235]" color="#ffffff" font="font:LargeBoldSystemFont" />
-        <Label id="device" translation="[110, 310]" color="#a9a9b4" font="font:MediumSystemFont" />
-        <LayoutGroup id="list" translation="[110, 420]" itemSpacings="[22]" />
-        <Label id="keys" translation="[110, 940]" color="#ff8a00" font="font:MediumBoldSystemFont" />
+        <Poster id="base" width="1920" height="1080" />
+        <Group id="art" opacity="0">
+            <Poster id="artA" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0" />
+            <Poster id="artB" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0" />
+        </Group>
+        <Rectangle id="veil" width="1920" height="1080" color="#000000" opacity="0" />
+        <Group id="shades" opacity="0">
+            <Poster id="shadeLeft" width="1920" height="1080" />
+            <Poster id="shadeTop" width="1920" height="260" />
+            <Poster id="shadeBottom" width="1920" height="620" translation="[0, 460]" />
+        </Group>
+        <Group id="decorHome" />
+        <Group id="pages" />
+        <Group id="decorTop" />
+        <Group id="layers" />
+        <Group id="toast" opacity="0" translation="[0, 960]" />
+        <Video id="intro" width="1920" height="1080" visible="false" enableUI="false" />
+        <Audio id="song" />
+        <Animation id="swap" duration="0.6" easeFunction="outQuad"><FloatFieldInterpolator id="swapIn" key="[0, 1]" keyValue="[0, 1]" /><FloatFieldInterpolator id="swapOut" key="[0, 1]" keyValue="[1, 0]" /></Animation>
+        <Animation id="toastMove" duration="3.6"><FloatFieldInterpolator key="[0, 0.08, 0.9, 1]" keyValue="[0, 1, 1, 0]" fieldToInterp="toast.opacity" /></Animation>
+        <Timer id="introLimit" duration="7" />
+        <Timer id="daily" duration="60" repeat="true" />
     </children>
 </component>

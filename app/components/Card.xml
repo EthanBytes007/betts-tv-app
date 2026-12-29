@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="Card" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContent" />
+        <field id="width" type="float" onChange="onContent" />
+        <field id="height" type="float" />
+        <field id="itemHasFocus" type="boolean" onChange="onFocus" />
+        <field id="rowListHasFocus" type="boolean" onChange="onFocus" />
+        <field id="gridHasFocus" type="boolean" onChange="onFocus" />
+        <field id="rowHasFocus" type="boolean" onChange="onFocus" />
+    </interface>
+    <script type="text/brightscript" uri="Card.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Group id="whole">
+        <Group id="all">
+            <Poster id="under" />
+            <Poster id="icon" />
+            <MaskGroup id="mask"><Poster id="picture" loadDisplayMode="scaleToZoom" /></MaskGroup>
+            <Rectangle id="line" visible="false" color="#00000099" height="10" />
+            <Rectangle id="lineDone" visible="false" height="10" />
+            <Poster id="badge" visible="false" /><Label id="badgeText" visible="false" horizAlign="center" vertAlign="center" />
+            <Poster id="badgeIcon" visible="false" /><Poster id="heart" visible="false" />
+            <Poster id="ring" visible="false" />
+        </Group>
+        <Label id="title" /><Label id="line2" />
+        </Group>
+    </children>
+</component>

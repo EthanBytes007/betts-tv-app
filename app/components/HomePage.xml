@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="HomePage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="HomePage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <script type="text/brightscript" uri="Labels.brs" />
+    <children>
+        <Group id="banner">
+            <Group id="tag" translation="[96, 290]" />
+            <Poster id="bannerLogo" translation="[96, 372]" width="560" height="130" loadDisplayMode="scaleToFit" />
+            <Label id="bannerTitle" translation="[96, 400]" width="1100" />
+            <Label id="bannerMeta" translation="[96, 518]" width="1100" />
+            <Label id="bannerText" translation="[96, 560]" width="980" wrap="true" maxLines="2" lineSpacing="6" />
+            <Group id="play" translation="[96, 660]" /><Group id="more" translation="[96, 660]" />
+            <Group id="dots" translation="[1824, 734]" />
+        </Group>
+        <RowList id="rows" translation="[0, 800]" numRows="3" />
+        <Label id="empty" width="1920" translation="[0, 520]" horizAlign="center" visible="false" />
+        <Group id="bar" />
+        <Timer id="turn" duration="9" />
+        <Timer id="second" duration="1" repeat="true" />
+        <Timer id="fresh" duration="600" repeat="true" />
+        <Timer id="later" duration="3" />
+        <Animation id="slide" duration="0.35" easeFunction="outCubic"><Vector2DFieldInterpolator id="slideTo" key="[0, 1]" keyValue="[[0, 800], [0, 800]]" fieldToInterp="rows.translation" /><FloatFieldInterpolator id="fadeTo" key="[0, 1]" keyValue="[1, 1]" fieldToInterp="banner.opacity" /></Animation>
+    </children>
+</component>

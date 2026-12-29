@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="FavoritesPage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="look" type="string" onChange="onLook" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="FavoritesPage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <RowList id="rows" translation="[0, 190]" numRows="3" />
+        <Label id="big" width="1920" translation="[0, 430]" horizAlign="center" />
+        <Label id="small" width="1920" translation="[0, 500]" horizAlign="center" />
+        <Group id="bar" />
+    </children>
+</component>

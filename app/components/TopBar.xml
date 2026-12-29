@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="TopBar" extends="Group">
+    <interface>
+        <field id="current" type="string" onChange="light" />
+        <field id="focusedItem" type="string" onChange="onAsked" alwaysNotify="true" />
+        <field id="chosen" type="string" alwaysNotify="true" />
+        <field id="look" type="string" onChange="onLook" />
+        <field id="showLogo" type="boolean" value="true" onChange="onLogo" />
+        <function name="begin" />
+    </interface>
+    <script type="text/brightscript" uri="TopBar.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Poster id="logo" width="290" height="58" translation="[302, 66]" loadDisplayMode="scaleToFit" />
+        <Group id="items" />
+        <Label id="clock" width="260" translation="[1564, 72]" horizAlign="right" />
+        <Timer id="tick" duration="5" repeat="true" />
+    </children>
+</component>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="SettingsPanel" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="done" type="boolean" alwaysNotify="true" />
+        <function name="begin" />
+        <function name="giveFocus" />
+    </interface>
+    <script type="text/brightscript" uri="SettingsPanel.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="#000000" opacity="0.72" />
+        <Group id="panel" />
+        <Group id="view" clippingRect="[1100, 250, 800, 760]"><Group id="list" translation="[1136, 262]" /></Group>
+    </children>
+</component>

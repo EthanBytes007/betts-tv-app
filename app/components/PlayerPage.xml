@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlayerPage" extends="Group">
+    <interface>
+        <field id="args" type="assocarray" />
+        <field id="transport" type="assocarray" onChange="onTransport" alwaysNotify="true" />
+        <function name="begin" />
+        <function name="giveFocus" />
+        <function name="shown" />
+        <function name="hidden" />
+    </interface>
+    <script type="text/brightscript" uri="PlayerPage.brs" />
+    <script type="text/brightscript" uri="Shared.brs" />
+    <script type="text/brightscript" uri="Profile.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="#000000" />
+        <Video id="video" width="1920" height="1080" enableUI="false" />
+        <Label id="busy" width="1920" translation="[0, 500]" horizAlign="center" wrap="true" lineSpacing="12" />
+        <Group id="osd" visible="false">
+            <Poster id="shade" width="1920" height="560" translation="[0, 520]" /><Poster id="shadeTop" width="1920" height="220" />
+            <Label id="series" translation="[96, 736]" width="1500" /><Label id="name" translation="[96, 776]" width="1500" />
+            <Rectangle id="track" translation="[96, 872]" width="1728" height="10" color="#ffffff44" />
+            <Rectangle id="loaded" translation="[96, 872]" height="10" color="#ffffff66" />
+            <Rectangle id="line" translation="[96, 872]" height="10" />
+            <Poster id="knob" width="30" height="30" translation="[96, 862]" />
+            <Group id="buttons" />
+            <Label id="time" translation="[560, 942]" /><Label id="ends" translation="[860, 942]" />
+            <Label id="clock" width="240" translation="[1584, 66]" horizAlign="right" />
+        </Group>
+        <Group id="skip" visible="false" translation="[1440, 640]" />
+        <Group id="upnext" visible="false" />
+        <Timer id="hide" duration="5" /><Timer id="seek" duration="0.6" /><Timer id="report" duration="10" repeat="true" /><Timer id="count" duration="1" repeat="true" />
+    </children>
+</component>

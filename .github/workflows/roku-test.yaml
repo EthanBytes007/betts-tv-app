@@ -1,0 +1,26 @@
+name: Roku test
+
+# Runs the Roku app in a simulator against a throwaway Jellyfin with made-up movies.
+on:
+  push:
+    branches: [roku]
+    paths: ["test/**", ".github/workflows/roku-test.yaml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Throwaway server
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
+          python3 test/server.py
+      - name: Simulator
+        run: |
+          cd test; npm install --no-save --ignore-scripts --silent brs-engine@2.7.3 brs-scenegraph@0.7.3; pip install -q playwright pillow
+          mkdir -p www/lib www/assets; cp node_modules/brs-engine/lib/brs.{api,worker}.js www/lib/; cp node_modules/brs-engine/assets/common.zip www/assets/; cp node_modules/brs-scenegraph/lib/brs-sg.js www/lib/
+          bash pack.sh; timeout 600 python3 real.py
