@@ -62,4 +62,7 @@ with sync_playwright() as p:
     g.goto("about:blank"); g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/starter.zip')")
     for i in range(10): wait(.8); shot("open-again")
     wait(6); shot("welcome-back"); key("select"); wait(6); shot("home-again")
+    if sys.argv[1:] == ["more"]:
+        wait(6); key("down"); wait(3); key(*["right"] * [v["Name"] for v in call("/UserViews?userId=" + ME, K)["Items"]].index("Live TV"), gap=1200); wait(2); key("select"); wait(8); key("right"); wait(3); shot("guide2"); key("info"); wait(2); key("select"); wait(2); shot("recording2"); wait(6)
+        print("STEP timers", [(t["Name"], t["Status"]) for t in call("/LiveTv/Timers", K)["Items"]]); key("info"); wait(2); shot("recording3"); key("select"); wait(6); print("STEP timers after cancel", len(call("/LiveTv/Timers", K)["Items"]))
     b.close()
