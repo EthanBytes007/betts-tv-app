@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="LookTask" extends="Task">
+    <interface>
+        <field id="answer" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="LookTask.brs" />
+</component>

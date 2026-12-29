@@ -1,0 +1,8 @@
+title=Betts.TV app
+major_version=0
+minor_version=1
+build_version=0
+rsg_version=1.3
+ui_resolutions=fhd
+hidden=1
+sg_component_libs_provided=BettsTV

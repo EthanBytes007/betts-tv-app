@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="Starter" extends="Scene">
+    <interface>
+        <!-- What the app gets: how it was opened, and voice commands -->
+        <field id="launch" type="assocarray" />
+        <field id="remote" type="assocarray" alwaysNotify="true" />
+        <!-- The app sets this to close -->
+        <field id="leave" type="boolean" alwaysNotify="true" />
+        <field id="starterVersion" type="integer" value="1" />
+    </interface>
+    <script type="text/brightscript" uri="Starter.brs" />
+    <children>
+        <Poster id="logo" uri="pkg:/images/splash-fhd.jpg" width="1920" height="1080" />
+        <Label id="words" width="1920" translation="[0, 760]" horizAlign="center" wrap="true" lineSpacing="14" color="#c9c9d2" font="font:MediumSystemFont" />
+        <Group id="stage" />
+        <Timer id="slow" duration="4" />
+        <Timer id="again" duration="20" />
+    </children>
+</component>

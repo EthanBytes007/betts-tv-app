@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first test: can an app that was put on a Roku by hand load and update itself from GitHub? -->
+<component name="BettsApp" extends="Group">
+    <interface>
+        <function name="begin" />
+    </interface>
+    <script type="text/brightscript" uri="BettsApp.brs" />
+    <script type="text/brightscript" uri="../source/shared.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="#0b0b0e" />
+        <Rectangle width="1920" height="8" color="#ff8a00" />
+        <Poster id="logo" translation="[110, 80]" width="420" height="119" loadDisplayMode="scaleToFit" />
+        <Label id="version" translation="[110, 235]" color="#ffffff" font="font:LargeBoldSystemFont" />
+        <Label id="device" translation="[110, 310]" color="#a9a9b4" font="font:MediumSystemFont" />
+        <LayoutGroup id="list" translation="[110, 420]" itemSpacings="[22]" />
+        <Label id="keys" translation="[110, 940]" color="#ff8a00" font="font:MediumBoldSystemFont" />
+    </children>
+</component>

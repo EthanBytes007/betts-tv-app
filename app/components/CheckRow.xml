@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="CheckRow" extends="Group">
+    <interface>
+        <field id="title" type="string" alias="name.text" />
+        <field id="text" type="string" alias="words.text" />
+        <field id="state" type="string" onChange="onState" />
+    </interface>
+    <script type="text/brightscript" uri="CheckRow.brs" />
+    <children>
+        <Rectangle id="light" width="28" height="28" translation="[0, 10]" color="#55555f" />
+        <Label id="name" translation="[56, 0]" color="#ffffff" font="font:MediumBoldSystemFont" />
+        <Label id="words" translation="[560, 0]" color="#c9c9d2" font="font:MediumSystemFont" />
+    </children>
+</component>
