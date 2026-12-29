@@ -5,7 +5,6 @@ run = lambda *a: subprocess.run(a, check=True)
 def call(method, path, body=None):
     r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": 'MediaBrowser Client="setup", Device="ci", DeviceId="ci2", Version="1"' + (f', Token="{K}"' if K else "")})
     with u.urlopen(r, timeout=60) as f: t = f.read(); return json.loads(t) if t else None
-K = ""; who = call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": "test1234"}); K = who["AccessToken"]; ME = who["User"]["Id"]
 if sys.argv[1:] == ["channel"]:  # a channel that never ends
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(s):
@@ -16,6 +15,7 @@ if sys.argv[1:] == ["channel"]:  # a channel that never ends
             except Exception: f.kill()
         def log_message(s, *a): pass
     http.server.ThreadingHTTPServer(("0.0.0.0", 9099), H).serve_forever()
+K = ""; who = call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": "test1234"}); K = who["AccessToken"]; ME = who["User"]["Id"]
 for artist, album in (("The Pines", "Low Tide"), ("Marlow", "Lanterns")):
     d = f"{M}/music/{artist}/{album}"; os.makedirs(d)
     run("convert", "-size", "600x600", "gradient:#274b8f-#e08a5b", f"{d}/cover.jpg")
