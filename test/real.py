@@ -57,4 +57,8 @@ with sync_playwright() as p:
     key("right", "right", "right", "right", "right", "select"); wait(1); shot("quality"); key("down", "down", "down", "down", "select"); wait(20); shot("converted"); print("STEP session", session()); key("play"); wait(2); key("back"); wait(4); shot("resume"); print("STEP watched", [x for x in place("") if x[1] or x[2]])
     key("back"); wait(1.5); key("back"); wait(3); shot("home2")
     print("STEP asked", len(asked), "refused", bad); print(*sorted({re.sub(r"[0-9a-f]{32}|[0-9a-f-]{36}", "*", x.split("?")[0]) for x in asked}), sep="\n")
+    # Open it again: now the startup animation is there
+    g.goto("about:blank"); g.goto("http://127.0.0.1:8130/index.html"); g.evaluate("run('/merged.zip')")
+    for i in range(10): wait(.8); shot("open-again")
+    wait(6); shot("welcome-back"); key("select"); wait(6); shot("home-again")
     b.close()
