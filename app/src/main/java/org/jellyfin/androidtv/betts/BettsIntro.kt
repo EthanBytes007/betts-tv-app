@@ -91,20 +91,25 @@ class BettsIntroSound(context: Context, private val art: BettsIntroArt, read: (S
 	private val ready = mutableSetOf<Int>()
 	private val streams = mutableListOf<Int>()
 	private var released = false
+	private val files = mutableSetOf<String>()
 
 	init {
 		pool.setOnLoadCompleteListener { _, id, status -> synchronized(this) { if (status == 0) ready += id else Timber.w("Sound $id wasn't loaded: $status") } }
 		listOfNotNull(art.startSound, art.endSound).forEach { name ->
 			try {
-				val file = File(context.cacheDir, "intro-$name")
-				read(name)?.let {
-					file.writeBytes(it)
+				read(name)?.let { data ->
+					// Named after what is in it, so it's only written when the sound is a new one
+					val file = File(context.cacheDir, "intro-${data.contentHashCode()}-$name")
+					if (file.length() != data.size.toLong()) file.writeBytes(data)
+					files += file.name
 					ids[name] = pool.load(file.path, 1)
 				}
 			} catch (err: IOException) {
 				Timber.w(err, "Unable to prepare $name")
 			}
 		}
+		// Sounds of an earlier holiday
+		context.cacheDir.listFiles { _, name -> name.startsWith("intro-") && name !in files }?.forEach { it.delete() }
 	}
 
 	/** How many sounds Android really started. */
@@ -169,12 +174,17 @@ object BettsIntro {
 
 	private var prepared: Pair<BettsIntroArt, BettsIntroSound>? = null
 
-	fun isPending(enabled: Boolean) = pending && enabled && BettsLooks.introArt() != null
+	/** Kept between asking and playing, so it is only read once. */
+	private var art: BettsIntroArt? = null
+
+	private fun art() = art ?: BettsLooks.introArt().also { art = it }
+
+	fun isPending(enabled: Boolean) = pending && enabled && (prepared != null || art() != null)
 
 	/** Loads the sounds. Android needs a moment for that, so this is the first thing to do. */
 	fun prepare(context: Context): Pair<BettsIntroArt, BettsIntroSound>? {
 		prepared?.let { return it }
-		val art = BettsLooks.introArt() ?: return null
+		val art = art() ?: return null
 		return Pair(art, BettsIntroSound(context.applicationContext, art, BettsLooks::introFile)).also { prepared = it }
 	}
 
@@ -183,11 +193,13 @@ object BettsIntro {
 		pending = false
 		prepared?.second?.release()
 		prepared = null
+		art = null
 	}
 
 	fun begin(home: Boolean, waits: Boolean = home) {
 		pending = false
 		prepared = null
+		art = null
 		running = true
 		logoInFlight = home
 		homeReady = !waits

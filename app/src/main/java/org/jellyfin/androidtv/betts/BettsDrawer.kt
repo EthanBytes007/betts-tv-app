@@ -119,6 +119,10 @@ object BettsDrawer {
 	}
 }
 
+/** Where the libraries begin in the list, and how much stays in view above the current one. */
+private const val LIBRARIES_AT = 6
+private const val ROWS_ABOVE = 5
+
 @Suppress("MagicNumber")
 @DrawableRes
 private fun iconOf(library: BaseItemDto) = when (library.collectionType) {
@@ -180,7 +184,8 @@ fun BettsDrawerHost() {
 		val elsewhere = remember { current !in listOf(BettsDrawer.HOME, BettsDrawer.FAVORITES, BettsDrawer.SEARCH) && libraries.none(::here) }
 
 		LazyColumn(
-			state = rememberLazyListState(),
+			// With many libraries the current one can be further down
+			state = rememberLazyListState((libraries.indexOfFirst(::here) + LIBRARIES_AT - ROWS_ABOVE).coerceAtLeast(0).takeIf { libraries.any(::here) } ?: 0),
 			verticalArrangement = Arrangement.spacedBy(2.dp),
 			contentPadding = PaddingValues(horizontal = 14.dp, vertical = 24.dp),
 			modifier = Modifier
@@ -204,7 +209,7 @@ fun BettsDrawerHost() {
 				item { Line() }
 				item { ListSection(headingContent = { Text("Libraries") }) }
 				items(libraries, key = { it.id }) { library ->
-					Entry(iconOf(library), library.name.orEmpty(), here(library)) {
+					Entry(iconOf(library), library.name.orEmpty(), here(library), start = here(library) && !elsewhere) {
 						go(library.id.toString()) { navigation.navigateFromHome(ItemLauncherHelper.getWholeLibraryDestination(library)) }
 					}
 				}

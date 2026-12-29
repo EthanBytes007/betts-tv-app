@@ -27,7 +27,7 @@ data class FavoritesState(val rows: List<BettsRow>? = null, val failed: Boolean 
 
 class FavoritesViewModel(private val api: ApiClient) : ViewModel() {
 	private companion object {
-		const val LIMIT = 50
+		const val LIMIT = 200
 
 		// The website's order
 		val KINDS = listOf(

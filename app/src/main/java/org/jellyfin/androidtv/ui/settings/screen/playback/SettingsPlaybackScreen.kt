@@ -111,7 +111,7 @@ fun SettingsPlaybackScreen() {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_music_album), contentDescription = null) },
 				headingContent = { Text("Theme music") },
-				captionContent = { Text("Play a show's theme song on its page") },
+				captionContent = { Text(listOfNotNull("Play a show's theme song on its page", music.last).joinToString("\n")) },
 				trailingContent = { Checkbox(checked = themeMusic) },
 				onClick = {
 					themeMusic = !themeMusic

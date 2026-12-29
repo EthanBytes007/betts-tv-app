@@ -93,6 +93,7 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 				"burst" -> burst(effect, dice)
 				"flock" -> flock(effect, dice)
 				"fireworks" -> fireworks(effect, dice)
+				"orbit" -> orbit(effect, dice)
 				// From a newer look than this app
 				else -> null
 			}
@@ -294,6 +295,18 @@ internal class BettsIntroEffects(private val extras: BettsIntroExtras) {
 				}
 			}
 		}
+	}
+
+	/** Glowing specks around the logo. */
+	private fun orbit(effect: JsonObject, dice: Dice): (Canvas, Float) -> Unit {
+		fun span(name: String) = effect.pair(name).let { (from, to) -> Span(from, to) }
+		val specks = BettsOrbit(
+			colors = effect.getValue("colors").jsonArray.map { BettsIntroExtras.color(it.jsonPrimitive.content) }.also { require(it.isNotEmpty()) { "An orbit needs colors" } },
+			count = effect.amount(), size = span("size"), opacity = span("opacity"), radius = span("radius"), seconds = span("seconds"),
+			at = effect.pair("at").let { (x, y) -> x to y }, tilt = effect.number("tilt", 0f), flat = effect.number("flat", 1f), dice = dice::invoke,
+		)
+		val start = effect.number("from", 0f)
+		return { canvas, t -> specks.draw(canvas, t, dim * part(t, start, start + 1.2f)) }
 	}
 
 	private class Shot(val at: Float, val x: Float, val y: Float, val size: Float, val color: Int, val other: Int, val rays: List<FloatArray>, val flash: Bitmap, val tail: Shader)

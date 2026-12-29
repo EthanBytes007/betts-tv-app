@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.data.service
 
+import kotlinx.coroutines.ensureActive
 import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -38,6 +39,9 @@ class BackgroundService(
 	companion object {
 		val SLIDESHOW_DURATION = 30.seconds
 		val TRANSITION_DURATION = 800.milliseconds
+		private val REST_DELAY = 5.seconds
+		private const val MAX_WIDTH = 1920
+		private const val MOST = 5
 	}
 
 	// Async
@@ -71,7 +75,9 @@ class BackgroundService(
 
 		// Get all backdrop urls
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api) }
+			// No larger than the screen. The originals can be 4K, which takes four times the memory
+			.map { it.getUrl(api, maxWidth = MAX_WIDTH) }
+			.take(MOST)
 			.toSet()
 
 		loadBackgrounds(backdropUrls)
@@ -108,15 +114,24 @@ class BackgroundService(
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
 		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
-			_backgrounds = backdropUrls.mapNotNull { url ->
-				imageLoader.execute(
-					request = ImageRequest.Builder(context).data(url).build()
-				).image?.toBitmap()?.asImageBitmap()
-			}
+			suspend fun load(url: String) = imageLoader.execute(
+				request = ImageRequest.Builder(context).data(url).build()
+			).image?.toBitmap()?.asImageBitmap().also { ensureActive() }
 
-			// Go to first background
+			// Show the first one right away
+			val waiting = backdropUrls.toMutableList()
+			var first: ImageBitmap? = null
+			while (first == null && waiting.isNotEmpty()) first = load(waiting.removeAt(0))
+			_backgrounds = listOfNotNull(first)
 			_currentIndex = 0
 			update()
+
+			// The rest are only needed when someone stays
+			if (waiting.isEmpty()) return@launch
+			delay(REST_DELAY)
+			val rest = waiting.mapNotNull { load(it) }
+			_backgrounds = _backgrounds + rest
+			if (_backgrounds.size > 1 && updateBackgroundTimerJob?.isActive != true) setTimer()
 		}
 	}
 

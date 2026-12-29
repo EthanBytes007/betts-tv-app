@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.betts
 
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -66,6 +67,7 @@ import kotlin.time.Duration.Companion.seconds
 val BettsBannerHeight = 285.dp
 
 private const val PRELOAD_WAIT_MS = 1_500L
+private const val DETAILS_TIMES = 3
 private val SOFT_WHITE = Color(0xDBFFFFFF)
 
 /** Which title is showing. Shared by the full-screen picture and the text on top of it. */
@@ -100,7 +102,11 @@ class BettsBannerState {
 		val showing = current?.id
 		titles = new
 		val position = new.indexOfFirst { it.id == showing }
-		index = if (position < 0) 0 else position + (if (extraSlide) 1 else 0)
+		index = when {
+			position >= 0 -> position + (if (extraSlide) 1 else 0)
+			// The one on show is gone, so the next one takes its place instead of starting over
+			else -> index.coerceIn(0, (count - 1).coerceAtLeast(0))
+		}
 	}
 
 	fun move(by: Int) {
@@ -187,9 +193,10 @@ fun BettsBanner(
 	var ahead by remember { mutableIntStateOf(0) }
 
 	LaunchedEffect(state.index, state.count, active, detailsFocused) {
-		// Wait while someone is on "More info", so it doesn't open a different title
-		if (!active || detailsFocused || state.count < 2) return@LaunchedEffect
-		delay(BettsLooks.settings.bannerSeconds.seconds)
+		if (!active || state.count < 2) return@LaunchedEffect
+		// Someone on "More info" gets longer, so it doesn't open a different title. But it doesn't stay forever.
+		delay(BettsLooks.settings.bannerSeconds.seconds * (if (detailsFocused) DETAILS_TIMES else 1))
+		if (detailsFocused) focusRequester.requestFocus()
 		ahead = 0
 		state.move(1)
 	}
@@ -211,7 +218,8 @@ fun BettsBanner(
 			.padding(bottom = 18.dp)
 	) {
 		Column(Modifier.align(Alignment.BottomStart)) {
-			if (title == null) SlideWords(look) else TitleWords(title)
+			// Every title has its own, so nothing of the one before can stay behind
+			if (title == null) SlideWords(look) else key(title.id) { TitleWords(title) }
 
 			Spacer(Modifier.height(14.dp))
 

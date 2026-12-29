@@ -152,7 +152,8 @@ object BettsLooks {
 		val saved = version?.let { FolderFiles(File(root, it), it) }
 		val savedCatalog = saved?.let {
 			try {
-				BettsCatalog.read(it)
+				// Its pictures were checked when it was downloaded
+				BettsCatalog.read(it, check = false)
 			} catch (err: IllegalArgumentException) {
 				Timber.w(err, "The saved look can't be read, using the one that came with the app")
 				null
@@ -162,12 +163,12 @@ object BettsLooks {
 			}
 		}
 		files = if (saved != null && savedCatalog != null) saved else bundled
-		catalog = savedCatalog ?: BettsCatalog.read(bundled)
+		catalog = savedCatalog ?: BettsCatalog.read(bundled, check = false)
 
 		followCalendar()
 
 		// Older copies aren't needed any more
-		root.listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
+		root.listFiles()?.filter { it.name != version && it.name != BettsGitHub.NEW }?.forEach { it.deleteRecursively() }
 	}
 
 	fun picture(look: BettsLook, name: String): ImageBitmap? {
@@ -269,6 +270,9 @@ class FolderFiles(private val folder: File, override val version: String) : Bett
 /** Downloads the look files that changed. GitHub's own checksums tell which ones, and prove they arrived intact. */
 object BettsGitHub {
 	private const val TIMEOUT_MS = 10_000
+
+	/** Folder where a new copy is put together. */
+	const val NEW = "new"
 	private const val MAX_FILE_BYTES = 3_000_000L
 	private const val MAX_TOTAL_BYTES = 40_000_000L
 	private val LOOK_FILE = Regex("""seasons\.json|settings\.json|(tv|seasons/[\w-]+/tv)/([\w-]+/)?[\w-]+\.(json|webp|png|jpg|wav)""")
@@ -286,12 +290,15 @@ object BettsGitHub {
 		require(wanted.sumOf { it["size"]?.jsonPrimitive?.long ?: 0L } < MAX_TOTAL_BYTES) { "The looks are too large" }
 
 		// Put together to one side, so a dropped connection never leaves half a look
-		val staging = File(root, "new")
-		staging.deleteRecursively()
+		val staging = File(root, NEW)
+		// What an earlier try already got doesn't have to be fetched again
+		val sources = known + FolderFiles(staging, NEW)
+		val paths = wanted.map { it.getValue("path").jsonPrimitive.content }.toSet()
+		staging.walkBottomUp().filter { it.isFile && it.relativeTo(staging).invariantSeparatorsPath !in paths }.forEach { it.delete() }
 		for (entry in wanted) {
 			val path = entry.getValue("path").jsonPrimitive.content
 			val checksum = entry.getValue("sha").jsonPrimitive.content
-			val data = known.firstNotNullOfOrNull { files ->
+			val data = sources.firstNotNullOfOrNull { files ->
 				files.open(path)?.use { it.readBytes() }?.takeIf { gitChecksum(it) == checksum }
 			} ?: get(address + path, MAX_FILE_BYTES).also {
 				if (gitChecksum(it) != checksum) throw IOException("$path isn't up to date on GitHub's side yet")

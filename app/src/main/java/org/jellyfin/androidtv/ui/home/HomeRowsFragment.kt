@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.ui.home
 
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.FlowPreview
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -63,6 +66,7 @@ import org.koin.android.ext.android.inject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(FlowPreview::class)
 class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyListener {
 	private val api by inject<ApiClient>()
 	private val backgroundService by inject<BackgroundService>()
@@ -170,11 +174,9 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 		lifecycleScope.launch {
 			lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				api.webSocket.subscribe<UserDataChangedMessage>()
-					.onEach { refreshRows(force = true, delayed = false) }
-					.launchIn(this)
-
-				api.webSocket.subscribe<LibraryChangedMessage>()
+				// They often come several at once, and every refresh asks the server for all rows
+				merge(api.webSocket.subscribe<UserDataChangedMessage>(), api.webSocket.subscribe<LibraryChangedMessage>())
+					.debounce(1.seconds)
 					.onEach { refreshRows(force = true, delayed = false) }
 					.launchIn(this)
 			}
@@ -233,13 +235,13 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	}
 
 	private fun refreshRows(force: Boolean = false, delayed: Boolean = true) {
-		lifecycleScope.launch(Dispatchers.IO) {
+		lifecycleScope.launch {
 			if (delayed) delay(1.5.seconds)
 
-			repeat(adapter.size()) { i ->
-				val rowAdapter = (adapter[i] as? ListRow)?.adapter as? ItemRowAdapter
-				if (force) rowAdapter?.Retrieve()
-				else rowAdapter?.ReRetrieveIfNeeded()
+			// An empty row removes itself while the others are still being asked
+			val rowAdapters = (0 until adapter.size()).mapNotNull { (adapter[it] as? ListRow)?.adapter as? ItemRowAdapter }
+			withContext(Dispatchers.IO) {
+				rowAdapters.forEach { if (force) it.Retrieve() else it.ReRetrieveIfNeeded() }
 			}
 		}
 	}

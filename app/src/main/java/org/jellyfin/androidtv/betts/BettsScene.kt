@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.betts
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.translate
 import android.animation.ValueAnimator
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.CubicBezierEasing
@@ -256,6 +258,7 @@ private fun painterFor(piece: BettsPiece, pictures: Map<String, ImageBitmap>): P
 	is BettsPiece.Curtains -> pictures[piece.src]?.let { CurtainsPainter(piece, it) }
 	is BettsPiece.Fireworks -> FireworksPainter(piece)
 	is BettsPiece.Ball -> BallPainter(piece)
+	is BettsPiece.Orbit -> OrbitPainter(piece)
 	is BettsPiece.Countdown -> null
 }
 
@@ -410,15 +413,33 @@ private class FireworksPainter(private val piece: BettsPiece.Fireworks) : Painte
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) = fireworks.draw(scope)
 }
 
+private class OrbitPainter(private val piece: BettsPiece.Orbit) : Painter() {
+	private val random = Random(ORBIT_SEED)
+	private val specks = BettsOrbit(
+		colors = piece.colors.map { it.toArgb() }, count = piece.count, size = piece.size, opacity = piece.opacity, radius = piece.radius,
+		seconds = piece.seconds, at = piece.at, tilt = piece.tilt, flat = piece.flat, dice = { from, to -> from + (to - from) * random.nextFloat() },
+	)
+
+	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) = scope.drawIntoCanvas { canvas ->
+		val faded = if (piece.fadeIn > 0f) (time / piece.fadeIn).coerceIn(0f, 1f) else 1f
+		specks.draw(canvas.nativeCanvas, time, strength * faded)
+	}
+
+	private companion object {
+		const val ORBIT_SEED = 24
+	}
+}
+
 @Suppress("MagicNumber")
 private class BallPainter(private val piece: BettsPiece.Ball) : Painter() {
+	private val halo = piece.size * 3.6f
+	private val glow = Brush.radialGradient(0f to Color(0xFFFFF0C8), 1f to Color(0x00FFD77A), center = Offset.Zero, radius = halo)
+
 	override fun draw(scope: DrawScope, time: Float, strength: Float, running: Boolean) {
 		// Starts down the pole a minute before midnight
 		val fall = (1f - secondsToNewYear(LocalDateTime.now()) / 60f).coerceIn(0f, 1f)
 		val center = Offset(piece.x, piece.y + (piece.to - piece.y) * fall)
-		val halo = piece.size * 3.6f
-		val glow = Brush.radialGradient(0f to Color(0xFFFFF0C8), 1f to Color(0x00FFD77A), center = center, radius = halo)
-		scope.drawCircle(glow, radius = halo, center = center, alpha = 0.55f + 0.14f * sin(time * 2.2f))
+		scope.translate(center.x, center.y) { drawCircle(glow, radius = halo, center = Offset.Zero, alpha = 0.55f + 0.14f * sin(time * 2.2f)) }
 		scope.drawCircle(Color(0xFFF3D999), radius = piece.size, center = center)
 
 		// Turning facets

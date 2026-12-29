@@ -164,21 +164,21 @@ data class BettsCatalog(
 		const val EVERYDAY = "everyday"
 
 		/**
-		 * Reads every look.
+		 * Reads every look. With [check] it also makes sure that every picture is there, which takes longer.
 		 *
 		 * @throws IllegalArgumentException when any of the files is missing or has a mistake in it
 		 */
-		fun read(files: BettsFiles): BettsCatalog = try {
+		fun read(files: BettsFiles, check: Boolean = true): BettsCatalog = try {
 			val list = files.json("seasons.json").getValue("seasons").jsonArray.map { it.jsonObject }
 			BettsCatalog(
 				settings = readSettings(files.json("settings.json")),
-				everyday = readLook(files, EVERYDAY, "tv/everyday/", null),
+				everyday = readLook(files, EVERYDAY, "tv/everyday/", null, check),
 				seasons = list.mapNotNull { season ->
 					val id = season.getValue("id").jsonPrimitive.content
 					require(id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) { "Season id $id" }
 					val folder = "seasons/$id/tv/"
 					// A holiday that only the web theme has is left out
-					if (files.open("${folder}look.json")?.use { true } == true) readLook(files, id, folder, season) else null
+					if (files.open("${folder}look.json")?.use { true } == true) readLook(files, id, folder, season, check) else null
 				},
 			)
 		} catch (err: NoSuchElementException) {
@@ -209,7 +209,7 @@ private fun readSettings(json: JsonObject): BettsSettings {
 	)
 }
 
-private fun readLook(files: BettsFiles, id: String, folder: String, season: JsonObject?): BettsLook {
+private fun readLook(files: BettsFiles, id: String, folder: String, season: JsonObject?, check: Boolean): BettsLook {
 	val json = files.json("${folder}look.json")
 	val colors = json["colors"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content }
 	val label = json["label"]?.jsonObject
@@ -243,7 +243,7 @@ private fun readLook(files: BettsFiles, id: String, folder: String, season: Json
 		val pictures = listOfNotNull(look.logo, look.homeLogo) + (look.page + look.top + look.home + look.signIn).flatMap { it.pictures }
 		pictures.forEach { name ->
 			require(PICTURE_NAME.matches(name)) { "Picture name $name" }
-			requireNotNull(files.open(folder + name)) { "$folder$name is missing" }.close()
+			if (check) requireNotNull(files.open(folder + name)) { "$folder$name is missing" }.close()
 		}
 	}
 }
@@ -325,6 +325,19 @@ sealed interface BettsPiece {
 
 	data class Fireworks(val ground: Float, val colors: List<Color>, val year: Boolean) : BettsPiece
 
+	data class Orbit(
+		val colors: List<Color>,
+		val count: Int,
+		val size: Span,
+		val opacity: Span,
+		val radius: Span,
+		val seconds: Span,
+		val at: Pair<Float, Float>,
+		val tilt: Float,
+		val flat: Float,
+		val fadeIn: Float,
+	) : BettsPiece
+
 	data class Ball(val x: Float, val y: Float, val to: Float, val size: Float, val colors: List<Color>) : BettsPiece
 
 	data class Countdown(val from: Int, val color: Color) : BettsPiece
@@ -384,6 +397,19 @@ sealed interface BettsPiece {
 
 				"curtains" -> Curtains(src(), number("closed", 980f), number("open", 333f), number("wait", 0.5f), number("seconds", 3.6f).coerceAtLeast(0.1f))
 				"fireworks" -> Fireworks(number("ground", 1000f), colors(), json["year"]?.jsonPrimitive?.booleanOrNull ?: false)
+				"orbit" -> Orbit(
+					colors = colors(),
+					count = (json.whole("count") ?: 60).coerceIn(1, 200),
+					size = span("size", 16f),
+					opacity = span("opacity", 0.8f),
+					radius = span("radius", 600f),
+					seconds = span("seconds", 30f),
+					at = at(),
+					tilt = number("tilt", 0f),
+					flat = number("flat", 1f),
+					fadeIn = number("fadeIn", 0f),
+				)
+
 				"ball" -> at().let { (x, y) -> Ball(x, y, number("to", y), number("size", 18f), colors()) }
 				"countdown" -> Countdown(json.whole("from") ?: 10, json["color"]?.color() ?: Color.White)
 				else -> null

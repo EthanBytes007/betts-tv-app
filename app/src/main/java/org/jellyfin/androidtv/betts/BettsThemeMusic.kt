@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.betts
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -53,6 +56,13 @@ class BettsThemeMusic(
 	/** The show that is playing, or that has finished while its page stayed open. */
 	private var owner: UUID? = null
 
+	/** What happened with the last show, for the settings: it can only play a song that the server has. */
+	var last by mutableStateOf<String?>(null)
+		private set
+
+	/** Still asking the server for the song. */
+	private var looking = false
+
 	/** The show an episode was started from. Coming back from it shouldn't start the song again. */
 	private var watched: UUID? = null
 
@@ -61,7 +71,7 @@ class BettsThemeMusic(
 		val new = themeOwner(item)
 		if (new == null || !preferences[UserPreferences.themeMusic]) return stop()
 		job?.cancel()
-		if (new == owner) {
+		if (new == owner && !looking) {
 			// From a show to its season or episode: the song carries on
 			job = scope.launch { fade(VOLUME) }
 			return
@@ -69,17 +79,25 @@ class BettsThemeMusic(
 
 		release()
 		owner = new
+		looking = false
 		val back = watched == new
 		watched = null
 		// Someone's own music goes first
 		if (back || music.isPlayingAudio) return
+		looking = true
 		job = scope.launch {
 			val song = try {
 				withContext(Dispatchers.IO) { api.libraryApi.getThemeSongs(itemId = new).content.items.firstOrNull() }
 			} catch (err: ApiClientException) {
 				Timber.i(err, "Unable to look for a theme song")
 				null
-			} ?: return@launch
+			}
+			looking = false
+			if (song == null) {
+				last = "${item.seriesName ?: item.name}: no theme song on the server"
+				return@launch
+			}
+			last = "${item.seriesName ?: item.name}: theme song found"
 			start(api.audioApi.getAudioStreamUrl(itemId = song.id, static = true))
 			fade(VOLUME)
 		}
@@ -123,6 +141,7 @@ class BettsThemeMusic(
 
 					override fun onPlayerError(error: PlaybackException) {
 						Timber.i(error, "Unable to play the theme song")
+						last = "The last theme song couldn't be played: ${error.errorCodeName}"
 						release()
 					}
 				})

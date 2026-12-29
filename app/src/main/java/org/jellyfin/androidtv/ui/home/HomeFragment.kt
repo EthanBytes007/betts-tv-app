@@ -1,5 +1,14 @@
 package org.jellyfin.androidtv.ui.home
 
+import org.jellyfin.sdk.api.sockets.subscribe
+import org.jellyfin.sdk.model.api.LibraryChangedMessage
+import org.jellyfin.sdk.model.api.UserDataChangedMessage
+import org.jellyfin.sdk.api.client.ApiClient
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.FlowPreview
 import org.jellyfin.androidtv.betts.rememberBettsLook
 import org.jellyfin.androidtv.betts.BettsUpdatePrompt
 import org.jellyfin.androidtv.betts.BettsLooks
@@ -65,11 +74,13 @@ import org.koin.compose.koinInject
 import java.time.Instant
 import kotlin.math.roundToInt
 
+@OptIn(FlowPreview::class)
 class HomeFragment : Fragment() {
 	private val sessionRepository by inject<SessionRepository>()
 	private val serverRepository by inject<ServerRepository>()
 	private val notificationRepository by inject<NotificationsRepository>()
 
+	private val api by inject<ApiClient>()
 	private val newTitles by inject<BettsNewTitles>()
 	private val dataRefreshService by inject<DataRefreshService>()
 	private val navigationRepository by inject<NavigationRepository>()
@@ -78,6 +89,7 @@ class HomeFragment : Fragment() {
 	// Kept here so the screen looks the same after coming back from a movie
 	private val banner = BettsBannerState()
 	private var bannerOpen by mutableStateOf(true)
+	private val bannerLoading = Mutex()
 	private var bannerLoadedAt = 0L
 	private var bannerPlayback: Instant? = null
 
@@ -204,17 +216,23 @@ class HomeFragment : Fragment() {
 		// Look for new titles when the home screen appears and every few minutes while it's open
 		viewLifecycleOwner.lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+				// Something was watched or removed, here or on another device, so it shouldn't stay in the banner
+				merge(api.webSocket.subscribe<UserDataChangedMessage>(), api.webSocket.subscribe<LibraryChangedMessage>())
+					.debounce(BANNER_CHANGE_MS)
+					.onEach { loadBanner() }
+					.launchIn(this)
+
+				// The server may still be saving what was watched just now
+				if (SystemClock.elapsedRealtime() - bannerLoadedAt > BANNER_FRESH_MS) bannerLoadedAt = 0L
 				while (true) {
 					val age = SystemClock.elapsedRealtime() - bannerLoadedAt
 					// Something was watched since, so "Play" may have to become "Resume"
 					val watched = dataRefreshService.lastPlayback != bannerPlayback
 					if (bannerLoadedAt == 0L || watched || age >= BettsLooks.settings.bannerRefreshMinutes * MINUTE_MS) {
-						val playback = dataRefreshService.lastPlayback
-						newTitles.load()?.let { titles ->
-							banner.update(titles)
-							BettsIntro.homeIsReady()
-							bannerLoadedAt = SystemClock.elapsedRealtime()
-							bannerPlayback = playback
+						loadBanner()
+						if (watched) {
+							delay(BANNER_CHANGE_MS)
+							loadBanner()
 						}
 					}
 					delay(BANNER_CHECK_MS)
@@ -223,8 +241,20 @@ class HomeFragment : Fragment() {
 		}
 	}
 
+	private suspend fun loadBanner() = bannerLoading.withLock {
+		val playback = dataRefreshService.lastPlayback
+		newTitles.load()?.let { titles ->
+			banner.update(titles)
+			BettsIntro.homeIsReady()
+			bannerLoadedAt = SystemClock.elapsedRealtime()
+			bannerPlayback = playback
+		}
+	}
+
 	private companion object {
 		const val BANNER_MOVE_MS = 350
+		const val BANNER_CHANGE_MS = 3_000L
+		const val BANNER_FRESH_MS = 20_000L
 		const val BANNER_CHECK_MS = 30_000L
 		const val MINUTE_MS = 60_000L
 	}

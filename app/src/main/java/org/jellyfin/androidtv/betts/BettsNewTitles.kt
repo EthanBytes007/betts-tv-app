@@ -57,9 +57,11 @@ class BettsNewTitles(
 				.filter { it.collectionType == null || it.collectionType in SHOWN_LIBRARIES }
 				.filterNot { it.id in hidden }
 
+			val tomorrow = LocalDateTime.now().plusDays(1)
 			coroutineScope { libraries.map { async { latestIn(it.id).map { item -> item to it.name.orEmpty() } } }.awaitAll() }
 				.flatten()
-				.sortedByDescending { (item) -> item.dateLastMediaAdded ?: item.dateCreated ?: LocalDateTime.MIN }
+				// A file dated in the future would stay in front for good
+				.sortedByDescending { (item) -> (item.dateLastMediaAdded ?: item.dateCreated)?.takeIf { it < tomorrow } ?: LocalDateTime.MIN }
 				// One slide per show
 				.distinctBy { (item) -> item.seriesId ?: item.id }
 				.mapNotNull { (item, library) -> toTitle(item, library) }

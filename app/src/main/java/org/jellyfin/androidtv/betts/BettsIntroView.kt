@@ -95,10 +95,11 @@ class BettsIntroView(
 		worker = thread(name = "BettsIntro") {
 			try {
 				play(holder, width.toFloat(), height.toFloat())
-			} catch (err: IllegalStateException) {
+			} catch (@Suppress("TooGenericExceptionCaught") err: RuntimeException) {
+				// Whatever goes wrong here, the app itself should still open
 				Timber.w(err, "The startup animation stopped")
-			} catch (err: IllegalArgumentException) {
-				Timber.w(err, "The startup animation stopped")
+			} catch (err: OutOfMemoryError) {
+				Timber.w(err, "The startup animation needs more memory than there is")
 			}
 			post { finish() }
 		}
@@ -117,7 +118,8 @@ class BettsIntroView(
 		activity.lifecycle.removeObserver(this)
 		(parent as? ViewGroup)?.removeView(this)
 		ready()
-		sound.release()
+		// The last of the sound is still fading out
+		if (skipped) sound.release() else Handler(Looper.getMainLooper()).postDelayed(sound::release, SOUND_TAIL_MS)
 		BettsIntro.finished()
 	}
 
@@ -195,6 +197,7 @@ class BettsIntroView(
 		private const val NO_SURFACE_MS = 3_000L
 		private const val SOUND_MS = 2_000L
 		private const val JOIN_MS = 300L
+		private const val SOUND_TAIL_MS = 1_500L
 		private const val NANOS = 1e9f
 		private const val FLIGHT_S = 0.78f
 		private const val SKIP_S = 0.25f
