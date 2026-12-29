@@ -6,7 +6,7 @@ def library(name):  # from "My media" on the home screen
 def home(times): [(key("back"), wait(2.2)) for _ in range(times)]; wait(2)
 print("STEP views", views)
 library("Clips"); shot("clips"); key("select"); wait(6); shot("clip-title"); key("down"); wait(1); shot("clip-rows"); key("up"); wait(1)
-key("select"); wait(.4); key("select"); wait(8); key("play"); wait(1); shot("early-ok"); key("right"); wait(.3); shot("preview"); wait(3); key("down"); wait(.3); key("right", "right", "right", "right", "right", "right"); key("left"); wait(.4); shot("player-buttons"); key("select"); wait(1); shot("chapters"); key("back"); wait(.5); key("play"); wait(1); key("back"); wait(4)
+key("select"); wait(8); key("right"); wait(.3); shot("preview"); wait(3); key("down"); wait(.3); key("right", "right", "right", "right", "right", "right"); key("left"); wait(.4); shot("player-buttons"); key("select"); wait(1); shot("chapters"); key("back"); wait(.5); key("play"); wait(1); key("back"); wait(4)
 key("right", "right", "right"); wait(.4); shot("clip-again"); home(2)
 library("Music"); shot("music"); key("select"); wait(5); shot("album"); key("select"); wait(7); shot("now-playing"); print("STEP session", session()); key("back", "back"); wait(1); home(1); wait(3); shot("home-music"); print("STEP music goes on", session())
 key("fwd"); wait(5); print("STEP next song", session()); key("up"); wait(1); shot("rows-with-music"); key("down"); wait(1); here = 0

@@ -3,8 +3,9 @@ import json, os, random, shutil, statistics, subprocess, sys, time, urllib.parse
 OLD, NEW = "jellyfin/jellyfin:10.11.11", "jellyfin/jellyfin:12.4"
 URL = "http://127.0.0.1:8096"; M = os.path.abspath("media"); C = os.path.abspath("config"); random.seed(5)
 sh = lambda *a, **k: subprocess.run(a, check=True, **k)
+DEV = ["ci"]
 def call(method, path, body=None, token=None, raw=False):
-    r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": 'MediaBrowser Client="Betts.TV", Device="ci", DeviceId="ci", Version="1"' + (f', Token="{token}"' if token else "")})
+    r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": 'MediaBrowser Client="Betts.TV", Device="ci", DeviceId="' + DEV[0] + '", Version="1"' + (f', Token="{token}"' if token else "")})
     with u.urlopen(r, timeout=300) as f: t = f.read()
     return t if raw else (json.loads(t) if t else None)
 q = urllib.parse.quote
@@ -53,7 +54,7 @@ def scan(k):
     t0 = time.time(); call("POST", "/ScheduledTasks/Running/" + task("RefreshLibrary", k)["Id"], token=k); time.sleep(5)
     while task("RefreshLibrary", k)["State"] != "Idle": time.sleep(3)
     return round(time.time() - t0)
-def sign_in(name="tester", pw="test1234"): r = call("POST", "/Users/AuthenticateByName", {"Username": name, "Pw": pw}); return r["AccessToken"], r["User"]["Id"], r["ServerId"]
+def sign_in(name="tester", pw="test1234"): DEV[0] = f"ci{random.random()}"; r = call("POST", "/Users/AuthenticateByName", {"Username": name, "Pw": pw}); return r["AccessToken"], r["User"]["Id"], r["ServerId"]
 
 def facts(k, me):
     c = call("GET", "/Items/Counts", token=k); one = lambda x: call("GET", f"/Items?userId={me}&recursive=true&limit=0&{x}", token=k)["TotalRecordCount"]
@@ -119,7 +120,7 @@ sh("docker", "stop", "-t", "60", "jf", stdout=subprocess.DEVNULL); sh("sudo", "c
 v, s = boot(NEW); step("UPGRADED to", v, "first start took", s, "seconds"); logs(25)
 try: call("GET", "/Users/Me", token=k); step("the old sign-in still works")
 except Exception as e: step("the old sign-in stopped working:", e)
-k, me, _ = sign_in(); step("sign-in with other capitals", bool(sign_in("TESTER")[0])); step("straight after the upgrade", facts(k, me))
+step("sign-in with other capitals", bool(sign_in("TESTER")[0])); k, me, _ = sign_in(); step("straight after the upgrade", facts(k, me))
 index = call("GET", "/web/", raw=True).decode(); step("script plugin in the page:", "JavaScriptInjector" in index)
 shots("left-as-is")
 time.sleep(60); v, s = boot(NEW); k, me, _ = sign_in(); step("after one more restart", facts(k, me)["plugins"])
