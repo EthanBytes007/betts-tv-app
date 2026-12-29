@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import org.jellyfin.androidtv.betts.BettsThemeMusic
+import org.koin.android.ext.android.inject
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.querying.GetSpecialsRequest
 import org.jellyfin.androidtv.data.repository.ItemRepository
@@ -10,6 +12,19 @@ import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 
 class GenericFolderFragment : EnhancedBrowseFragment() {
+	private val themeMusic by inject<BettsThemeMusic>()
+
+	// A season is part of its show, so the song carries on here
+	override fun onResume() {
+		super.onResume()
+		mFolder?.let(themeMusic::enter)
+	}
+
+	override fun onPause() {
+		super.onPause()
+		themeMusic.leave()
+	}
+
 	companion object {
 		private val showSpecialViewTypes = setOf(
 			BaseItemKind.COLLECTION_FOLDER,
