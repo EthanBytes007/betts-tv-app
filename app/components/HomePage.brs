@@ -57,6 +57,7 @@ end function
 
 sub shown()
     m.bar.focusedItem = "home"
+    if m.signature <> "" and m.waiting = 0 then build() ' music and settings show at once
     showPlace()
     load()
     ' The server may still be saving what was watched just now

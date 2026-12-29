@@ -33,7 +33,7 @@ with sync_playwright() as p:
     def answered(r):
         global bad
         if URL in r.url and "/Images/" not in r.url:
-            t = re.sub(r"(?i)(apikey|token)=\w+", r"\1=...", r.url[len(URL):]); asked.append(t)
+            t = re.sub(r"(?i)(apikey|token)=\w+", r"\1=...", r.url[len(URL):]); asked.append(t); "/LiveTv/Timers" in t and print("  ", r.request.method, r.status, t, (r.request.post_data or "")[:300])
             if r.status >= 400: bad += 1; print("REFUSED", r.status, r.request.method, t[:200])
     g.on("response", answered); g.on("pageerror", lambda e: print("Error page", e))
     g.on("console", lambda m: print("  |", m.text.strip()[:260]) if re.search(r"(?i)error|crash|exit_|runtime|BRIGHTSCRIPT|backtrace", m.text) and "DRM" not in m.text else None)

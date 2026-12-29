@@ -118,7 +118,7 @@ sub arrange()
     m.shape = style.shape
     if now = "MusicAlbum" or now = "Audio" or now = "Playlist" or kind = "artist" or kind = "playlists" or (kind = "genre" and m.top.args.music = true) then m.shape = "square"
     if now = "AlbumArtist" or now = "Artist" then m.shape = "person"
-    if now = "Genre" or now = "MusicGenre" or now = "Episode" or kind = "photos" or kind = "homevideos" or kind = "musicvideos" then m.shape = "wide"
+    if now = "Genre" or now = "MusicGenre" or now = "Episode" or m.photos = true or kind = "photos" or kind = "homevideos" or kind = "musicvideos" then m.shape = "wide"
     if m.shape = "square" or m.shape = "person" then cols = 6
     if m.shape = "wide" then cols = 4
     wide = int(1728 / cols) + iff(cols = 4, 0, 1)
@@ -239,6 +239,11 @@ sub onItems(event as object)
     m.total = int(number(answer.data.TotalRecordCount))
     if m.total < items.count() then m.total = items.count()
     m.top.findNode("count").text = m.total.toStr()
+    ' Folders with photos in them get wide pictures
+    if m.grid.content.getChildCount() = 0 and items.count() > 0 and items[0].Type = "Photo" and m.photos <> true then
+        m.photos = true
+        arrange()
+    end if
     cards = []
     for each item in items
         cards.push(gridCard(item))

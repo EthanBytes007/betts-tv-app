@@ -291,6 +291,7 @@ end function
 function cardOf(item as object, shape as string) as object
     card = CreateObject("roSGNode", "ContentNode")
     data = { title: said(item.Name), line2: "", itemId: said(item.Id), kind: said(item.Type), shape: shape, picture: "", icon: "movie", progress: 0.0, count: 0, done: false, heart: false, collection: said(item.CollectionType), seriesId: said(item.SeriesId), art: "", margin: 0, folder: item.IsFolder = true, media: said(item.MediaType), seconds: number(item.RunTimeTicks) / 10000000, start: 0.0, info: "" }
+    if data.folder and (data.kind = "Folder" or data.kind = "PhotoAlbum") then data.icon = "folder"
     if data.kind = "LiveTvProgram" then data.kind = "Program"
     if data.kind = "LiveTvChannel" then data.kind = "TvChannel"
     person = shape = "person"
