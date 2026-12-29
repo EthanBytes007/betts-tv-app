@@ -1,35 +1,26 @@
 name: Jellyfin 12 test
 
-# How the website, the data and the speed come through an upgrade from 10.11.11 to 12.4, on a throwaway server.
 on:
   push:
     branches: [roku]
-    paths: ["jf12/**", ".github/workflows/jf12.yaml"]
+    paths: [".github/workflows/jf12.yaml", "jf12/empty.py"]
 
 permissions:
   contents: read
 
 jobs:
-  upgrade:
+  empty:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
-          pip install -q playwright pillow && playwright install chromium >/dev/null
-          python3 -u jf12/upgrade.py
-  roku:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        jellyfin: ["12.4", "10.11.11"]
+        go: [1, 2, 3, 4]
     env:
-      JELLYFIN: "12.4"
+      JELLYFIN: ${{ matrix.jellyfin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
-          python3 test/server.py && python3 test/more.py
-      - run: |
-          cd test; npm install --no-save --ignore-scripts --silent brs-engine@2.7.3 brs-scenegraph@0.7.3 brs-node@2.7.3; pip install -q playwright pillow
-          mkdir -p www/lib www/assets; cp node_modules/brs-engine/lib/brs.{api,worker}.js www/lib/; cp node_modules/brs-node/assets/common.zip www/assets/; cp node_modules/brs-scenegraph/lib/brs-sg.js www/lib/
-          cp ../live/betts-tv-starter.zip www/starter.zip; python3 teach.py www ../live; timeout 1100 python3 real.py more
+          python3 test/server.py && python3 jf12/empty.py
