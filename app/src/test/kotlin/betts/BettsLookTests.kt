@@ -70,7 +70,7 @@ class BettsLookTests : FunSpec({
 		catalog.on(LocalDate.of(2026, 12, 31)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 1)).id shouldBe "newyear"
 		catalog.on(LocalDate.of(2027, 1, 2)).id shouldBe BettsCatalog.EVERYDAY
-		catalog.everyday.signIn shouldHaveSize 4
+		catalog.everyday.signIn shouldHaveSize 5
 		catalog.seasons shouldHaveSize 8
 		catalog.on(LocalDate.of(2027, 2, 14)).id shouldBe "valentines"
 		catalog.on(LocalDate.of(2027, 3, 17)).id shouldBe "stpatricks"
