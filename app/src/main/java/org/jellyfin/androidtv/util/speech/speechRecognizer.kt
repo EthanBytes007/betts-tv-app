@@ -146,6 +146,9 @@ fun rememberSpeechRecognizer(
 				putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(likely()))
 			}
 		}
+		// Shown right away. A second press before the TV is ready would only give an error
+		heard.value = ""
+		status = SpeechRecognizerStatus.Listening(false)
 		speechRecognizer.startListening(intent)
 	}
 
