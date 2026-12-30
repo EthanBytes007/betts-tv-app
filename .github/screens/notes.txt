@@ -1,0 +1,12 @@
+New
+• Search by voice: the microphone next to the search box
+• The app can open again by itself after an update
+
+Improved
+• Player buttons are easier to recognize and show their names
+• Quality is now Original, 4K, 1080p, 720p and lower
+• Theme songs carry on when a season is opened
+
+Fixed
+• The audio picked in the player stays picked on the title’s page
+• The showcase drops watched titles right away
