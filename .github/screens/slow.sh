@@ -21,11 +21,11 @@ adb shell input text "test1234"; key $ENTER; sleep 16; shot home-banner
 A=tv.betts.app
 lit() { adb exec-out screencap -p > f.png; convert f.png -crop 20x20+110+674 -resize 1x1 -colorspace Gray -format '%[fx:int(100*u)]' info:; }
 good=0
-for try in $(seq 14); do
+for try in $(seq 9); do
   adb shell am force-stop $A; adb shell cmd package compile --reset $A >/dev/null; adb shell 'echo 3 > /proc/sys/vm/drop_caches'
-  adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20
+  adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; key $OK; sleep 18 # Picks the profile first
   light=$(lit); if [ "$light" -gt 85 ]; then good=$((good+1)); else echo "STEP start $try: NOT selected ($light)"; shot "slow-$try"; fi
 done
-echo "STEP $good of 14 slow starts had Play selected"
+echo "STEP $good of 9 slow starts had Play selected"
 key $UP; sleep 2; shot toolbar; key $RIGHT $RIGHT $RIGHT $OK; sleep 4; shot settings; key $DOWN $DOWN; sleep 2; shot settings-down; key $BACK; sleep 3; shot settings-closed
 key $DOWN $DOWN; sleep 3; shot rows; key $BACK; sleep 3; shot back-to-banner
