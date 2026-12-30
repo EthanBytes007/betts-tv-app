@@ -14,6 +14,16 @@ On the TV, open **Downloader** and enter `raw.githubusercontent.com/EthanBytes00
 
 Open [**Actions > Betts.TV**](https://github.com/EthanBytes007/betts-tv-app/actions/workflows/betts-tv.yaml), choose **Run workflow**, and fill in the version (such as `1.0.1`) and what's new. The version has to be higher than the last one.
 
+Write what's new under headings, with a line for each change that starts with `•`. TVs show it that way:
+
+```
+New
+• Search by voice
+
+Fixed
+• A crash while choosing a profile
+```
+
 GitHub tests it, builds it, publishes it and updates the download link above. Each TV offers it the next time the app is opened, or from **Settings > About > Check for updates**.
 
 ### Try it as a beta first
