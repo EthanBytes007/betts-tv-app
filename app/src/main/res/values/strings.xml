@@ -293,6 +293,10 @@
     <string name="betts_change_search" translatable="false">Change search</string>
     <string name="betts_search_failed" translatable="false">Search isn’t working right now</string>
     <string name="betts_search_failed_tip" translatable="false">The server didn’t answer. Try again in a moment.</string>
+    <string name="betts_voice_search" translatable="false">Search by voice</string>
+    <string name="betts_voice_nothing_heard" translatable="false">Didn’t catch that. Try again.</string>
+    <string name="betts_quality" translatable="false">Video quality</string>
+    <string name="betts_quality_summary" translatable="false">Original looks best. Lower ones help on slow internet.</string>
     <string name="betts_try_again" translatable="false">Try again</string>
     <string name="betts_director" translatable="false">Director</string>
     <string name="betts_writer" translatable="false">Writer</string>

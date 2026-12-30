@@ -58,6 +58,7 @@ import org.jellyfin.androidtv.betts.BettsLoading
 import org.jellyfin.androidtv.betts.BettsRecentSearches
 import org.jellyfin.androidtv.betts.BettsRow
 import org.jellyfin.androidtv.betts.BettsRowName
+import org.jellyfin.androidtv.betts.BettsVoice
 import org.jellyfin.androidtv.betts.cardToSelect
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.ui.base.Icon
@@ -111,6 +112,9 @@ private fun SearchPage(startQuery: String) {
 	val parking = remember { FocusRequester() }
 	val message = remember { FocusRequester() }
 
+	val hasVoice = rememberSpeechRecognizerAvailability()
+	val startsWithVoice = remember { hasVoice && BettsVoice.asked }
+
 	val blank = query.text.isBlank()
 	val justAdded = stringResource(R.string.betts_just_added)
 	val rows = when {
@@ -145,13 +149,15 @@ private fun SearchPage(startQuery: String) {
 	// Also runs when someone comes back while the page was still there, which happens when it had no time to close
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
 	LaunchedEffect(lifecycle) {
+		// Without voice input the button only opens the page
+		if (!hasVoice) BettsVoice.asked = false
 		var first = true
 		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 			Timber.i("Search opens, first $first, waiting $waiting, opened $opened")
 			recent = recentSearches.all
 			if (query.text.isNotBlank()) viewModel.searchImmediately(query.text)
 			if (opened != null) waiting = true
-			if (waiting) parking.requestFocus() else if (first) field.requestFocus()
+			if (waiting) parking.requestFocus() else if (first && !startsWithVoice) field.requestFocus()
 			first = false
 		}
 	}
@@ -196,7 +202,7 @@ private fun SearchPage(startQuery: String) {
 				.focusGroup()
 				.padding(horizontal = 48.dp)
 		) {
-			if (rememberSpeechRecognizerAvailability()) {
+			if (hasVoice) {
 				SearchVoiceInput(onQueryChange = { change(typed(it)) }, onQuerySubmit = ::submit)
 			}
 
@@ -209,6 +215,7 @@ private fun SearchPage(startQuery: String) {
 					if (new) viewModel.searchDebounced(it.text)
 				},
 				onQuerySubmit = ::submit,
+				onVoice = if (hasVoice) ({ BettsVoice.asked = true }) else null,
 				modifier = Modifier
 					.weight(1f)
 					.focusRequester(field),

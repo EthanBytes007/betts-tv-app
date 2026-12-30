@@ -12,5 +12,6 @@ sealed interface SpeechRecognizerStatus {
 	data class PermissionDenied(val canRequest: Boolean) : SpeechRecognizerStatus
 
 	data object Unavailable : SpeechRecognizerStatus
+	data object NothingHeard : SpeechRecognizerStatus
 	data class Error(val code: Int) : SpeechRecognizerStatus
 }

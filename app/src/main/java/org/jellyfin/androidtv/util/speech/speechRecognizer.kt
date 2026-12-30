@@ -60,9 +60,20 @@ fun rememberSpeechRecognizer(
 		onError?.invoke(errorStatus)
 	}
 
+	// What has been heard so far. Some TVs end with "no match" even though they did hear something
+	val heard = remember { mutableStateOf("") }
+
 	DisposableEffect(speechRecognizer) {
 		val listener = object : RecognitionListener {
+			private fun finish(result: String) {
+				val words = result.ifBlank { heard.value }
+				heard.value = ""
+				status = SpeechRecognizerStatus.Idle
+				if (words.isBlank()) emitError(SpeechRecognizerStatus.NothingHeard) else onResult(words)
+			}
+
 			override fun onReadyForSpeech(params: Bundle?) {
+				heard.value = ""
 				status = SpeechRecognizerStatus.Listening(false)
 			}
 
@@ -73,13 +84,16 @@ fun rememberSpeechRecognizer(
 			override fun onPartialResults(partialResults: Bundle?) {
 				if (onPartialResult == null) return
 				val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-				matches?.firstOrNull()?.let(onPartialResult)
+				matches?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+					heard.value = it
+					onPartialResult(it)
+				}
 			}
 
 			override fun onResults(results: Bundle?) {
 				status = SpeechRecognizerStatus.Idle
 				val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-				matches?.firstOrNull()?.let(onResult)
+				finish(matches?.firstOrNull().orEmpty())
 			}
 
 			override fun onError(error: Int) {
@@ -90,7 +104,7 @@ fun rememberSpeechRecognizer(
 					SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> emitError(SpeechRecognizerStatus.Unavailable)
 
 					SpeechRecognizer.ERROR_NO_MATCH,
-					SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> status = SpeechRecognizerStatus.Idle
+					SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> finish("")
 
 					else -> emitError(SpeechRecognizerStatus.Error(error))
 				}

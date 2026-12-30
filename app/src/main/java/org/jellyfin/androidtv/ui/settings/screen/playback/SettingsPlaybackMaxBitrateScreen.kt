@@ -3,13 +3,11 @@ package org.jellyfin.androidtv.ui.settings.screen.playback
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.constant.getQualityProfiles
+import org.jellyfin.androidtv.betts.BettsQuality
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
@@ -23,30 +21,30 @@ import org.koin.compose.koinInject
 
 @Composable
 fun SettingsPlaybackMaxBitrateScreen() {
-	val context = LocalContext.current
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 	var maxBitrate by rememberPreference(userPreferences, UserPreferences.maxBitrate)
-	val options = remember(context) { getQualityProfiles(context).toList() }
+	val current = BettsQuality.of(maxBitrate)
 
 	SettingsColumn {
 		item {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.pref_playback_advanced).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_max_bitrate_title)) },
+				headingContent = { Text(stringResource(R.string.betts_quality)) },
+				captionContent = { Text(stringResource(R.string.betts_quality_summary)) },
 			)
 		}
 
-		items(options) { (value, label) ->
+		items(BettsQuality.entries) { quality ->
 			ListButton(
-				headingContent = { Text(label) },
-				trailingContent = { RadioButton(checked = maxBitrate == value) },
+				headingContent = { Text(quality.label) },
+				trailingContent = { RadioButton(checked = quality == current) },
 				onClick = {
-					maxBitrate = value
+					maxBitrate = quality.megabits
 					router.back()
 				},
 				modifier = Modifier
-					.focusKey("max_bitrate_$value", initialFocus = maxBitrate == value)
+					.focusKey("max_bitrate_${quality.name}", initialFocus = quality == current)
 			)
 		}
 	}

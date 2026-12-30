@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +59,7 @@ fun SearchTextInput(
 	onQueryChange: (query: TextFieldValue) -> Unit,
 	onQuerySubmit: () -> Unit,
 	modifier: Modifier = Modifier,
+	onVoice: (() -> Unit)? = null,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
 	var arrivedAt by remember { mutableLongStateOf(0L) }
@@ -88,11 +90,19 @@ fun SearchTextInput(
 			singleLine = true,
 			interactionSource = interactionSource,
 			onValueChange = onQueryChange,
-			keyboardActions = KeyboardActions { onQuerySubmit() },
+			keyboardActions = KeyboardActions(
+				onDone = { onQuerySubmit() },
+				onSearch = { onQuerySubmit() },
+				onSend = { onQuerySubmit() },
+				// How a TV keyboard says that its microphone was pressed
+				onGo = { onVoice?.invoke() ?: onQuerySubmit() },
+			),
 			keyboardOptions = KeyboardOptions.Default.copy(
 				keyboardType = KeyboardType.Text,
 				imeAction = ImeAction.Search,
 				autoCorrectEnabled = true,
+				// Asks the keyboard to leave voice to this page, like the search box in Google's own TV library
+				platformImeOptions = onVoice?.let { PlatformImeOptions("voiceDismiss") },
 				// Note: Compose does not support a press to open functionality (yet?) or programmatic keyboard activation so we can only
 				// use the show on focus behavior. Unfortunately this does not work great with some vendors like Amazon.
 				// In addition, this boolean cannot be unset with the (stateless) BasicTextField implementation we're using

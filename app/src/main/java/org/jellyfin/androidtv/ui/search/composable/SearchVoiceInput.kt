@@ -12,16 +12,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsVoice
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.button.IconButton
@@ -53,6 +60,7 @@ fun SearchVoiceInput(
 				}
 
 				SpeechRecognizerStatus.Unavailable -> R.string.speech_error_unavailable
+				SpeechRecognizerStatus.NothingHeard -> R.string.betts_voice_nothing_heard
 
 				SpeechRecognizerStatus.Idle,
 				is SpeechRecognizerStatus.Listening,
@@ -64,6 +72,17 @@ fun SearchVoiceInput(
 			}
 		}
 	)
+
+	// Asked for with a button elsewhere. The microphone takes the selection, which also closes the keyboard
+	val button = remember { FocusRequester() }
+	LaunchedEffect(BettsVoice.asked) {
+		if (!BettsVoice.asked) return@LaunchedEffect
+		withFrameNanos { }
+		button.requestFocus()
+		withFrameNanos { }
+		BettsVoice.asked = false
+		if (recognizer.status !is SpeechRecognizerStatus.Listening) recognizer.startListening()
+	}
 
 	Box(modifier = modifier.wrapContentSize(), contentAlignment = Alignment.Center) {
 		// Draw pulsing background
@@ -103,14 +122,14 @@ fun SearchVoiceInput(
 			enabled = recognizer.status !is SpeechRecognizerStatus.Unavailable &&
 				recognizer.status != SpeechRecognizerStatus.PermissionDenied(false),
 			colors = colors,
-			modifier = Modifier.onFocusChanged {
+			modifier = Modifier.focusRequester(button).onFocusChanged {
 				// Stop on blur
 				if (!it.isFocused && recognizer.status is SpeechRecognizerStatus.Listening) recognizer.stopListening()
 			}
 		) {
 			Icon(
 				imageVector = ImageVector.vectorResource(R.drawable.ic_microphone),
-				contentDescription = null,
+				contentDescription = stringResource(R.string.betts_voice_search),
 				modifier = Modifier.size(28.dp)
 			)
 		}

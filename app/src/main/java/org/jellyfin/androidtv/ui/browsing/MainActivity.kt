@@ -28,6 +28,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
 import org.jellyfin.androidtv.betts.BettsUpdater
+import org.jellyfin.androidtv.betts.BettsVoice
 import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.sdk.api.client.ApiClient
 import android.content.Intent
@@ -55,6 +56,7 @@ import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.ProvideLocalInteractionTracker
 import org.jellyfin.androidtv.ui.composable.compat.AppNavigationHost
+import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
@@ -202,7 +204,18 @@ class MainActivity : FragmentActivity() {
 		.any { it.onKeyEvent(keyCode, event) }
 
 	override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean =
-		onKeyEvent(keyCode, event) || openMenuFromEdge(keyCode) || super.onKeyDown(keyCode, event)
+		onKeyEvent(keyCode, event) || openMenuFromEdge(keyCode) || searchByVoice(keyCode, event) || super.onKeyDown(keyCode, event)
+
+	/** The remote's voice button searches, except while something plays. */
+	private fun searchByVoice(keyCode: Int, event: KeyEvent?): Boolean {
+		if (!BettsVoice.isVoiceKey(keyCode)) return false
+		val place = menuPlace() ?: return false
+		if (event?.repeatCount != 0) return true
+		Timber.i("The voice button was pressed")
+		BettsVoice.asked = true
+		if (place != BettsDrawer.SEARCH) navigationRepository.navigate(Destinations.search())
+		return true
+	}
 
 	/** Left opens the menu once there is nothing further to the left. */
 	private fun openMenuFromEdge(keyCode: Int): Boolean {

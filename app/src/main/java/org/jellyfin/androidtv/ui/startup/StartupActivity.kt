@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.startup
 
 import android.Manifest
-import android.app.SearchManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -43,6 +42,7 @@ import org.jellyfin.androidtv.betts.BettsIntro
 import org.jellyfin.androidtv.betts.BettsIntroView
 import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.betts.BettsScene
+import org.jellyfin.androidtv.betts.BettsVoice
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.databinding.ActivityStartupBinding
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
@@ -118,7 +118,7 @@ class StartupActivity : FragmentActivity() {
 
 		val hideSplash = intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)
 		// Someone who asked for something in particular gets that right away
-		val direct = intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID)
+		val direct = BettsVoice.isSearch(intent.action) || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID)
 		if (savedInstanceState != null || hideSplash || direct) BettsIntro.skip()
 		if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
 			BettsIntro.prepare(this)
@@ -229,9 +229,7 @@ class StartupActivity : FragmentActivity() {
 		// Create destination
 		val destination = when {
 			// Search is requested
-			intent.action == Intent.ACTION_SEARCH -> Destinations.search(
-				query = intent.getStringExtra(SearchManager.QUERY)
-			)
+			BettsVoice.isSearch(intent.action) -> Destinations.search(query = BettsVoice.queryOf(intent))
 			// User view item is requested
 			itemId != null && itemIsUserView -> runCatching {
 				val item = withContext(Dispatchers.IO) {

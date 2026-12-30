@@ -18,8 +18,9 @@ for i, (t, a, b) in enumerate([("Paper Moons", "#274b8f", "#e08a5b"), ("The Long
     open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>202{i+4}</year><mpaa>PG</mpaa><genre>Adventure</genre><genre>Mystery</genre><director>Dana Reyes</director><credits>Noor Haddad</credits><credits>Sam Whitfield</credits><studio>Lantern Pictures</studio><tagline>One night. One light. No way home.</tagline><rating>7.4</rating><criticrating>91</criticrating>" + "".join(f"<actor><name>{n}</name><role>{r}</role></actor>" for n, r in (("Alex Kim", "Sam"), ("Jo Marsh", "Riley"), ("Lee Ortiz", "The Captain"))) + "</movie>")
 # One with more than one sound track, and one in two versions
 d = f"{M}/movies/Copper Sky (2026)"; f = f"{d}/Copper Sky (2026).mp4"
+open(f"{M}/chapters.txt", "w").write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={i*20}\nEND={i*20+20}\ntitle=Part {i+1}\n" for i in range(3)))
 run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=60", "-f", "lavfi", "-i", "sine=f=300:d=60", "-f", "lavfi", "-i", "sine=f=700:d=60", "-f", "lavfi", "-i", "sine=f=1200:d=60",
-    "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa",
+    "-i", f"{M}/chapters.txt", "-map_chapters", "4", "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa",
     "-metadata:s:a:2", "language=eng", "-metadata:s:a:2", "title=Commentary with the director", "-metadata:s:a:2", "handler_name=Commentary with the director", "-disposition:a:0", "default", "-disposition:a:2", "comment", f)
 clip(f"{M}/movies/Paper Moons (2024)/Paper Moons (2024) - Extended.mp4")
 import shutil

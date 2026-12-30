@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.util.profile
 
 import android.content.Context
 import androidx.media3.common.MimeTypes
+import org.jellyfin.androidtv.betts.BettsQuality
 import org.jellyfin.androidtv.constant.Codec
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.AudioBehavior
@@ -80,15 +81,7 @@ private val doviRangeTypes = setOf(
 	VideoRangeType.DOVI_INVALID,
 )
 
-private fun UserPreferences.getMaxBitrate(): Int {
-	var maxBitrate = this[UserPreferences.maxBitrate].toFloatOrNull()
-
-	// The value "0" was used in an older release, make sure we prevent that from being used to avoid video not playing
-	if (maxBitrate == null || maxBitrate < 0.01f) maxBitrate = UserPreferences.maxBitrate.defaultValue.toFloat()
-
-	// Convert megabit to bit
-	return (maxBitrate * 1_000_000).roundToInt()
-}
+private fun UserPreferences.getMaxBitrate(): Int = (BettsQuality.megabits(this[UserPreferences.maxBitrate]) * 1_000_000).roundToInt()
 
 private fun UserPreferences.getHdrRangeTypesFor(mode: HdrOverrideMode): Set<VideoRangeType> =
 	HdrFormat.entries
@@ -115,6 +108,7 @@ fun createDeviceProfile(
 	return createDeviceProfile(
 		mediaTest = mediaTest,
 		maxBitrate = userPreferences.getMaxBitrate(),
+		quality = BettsQuality.of(userPreferences[UserPreferences.maxBitrate]),
 		isAC3PrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.AC3, mediaTest),
 		isEAC3PrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.EAC3, mediaTest),
 		isDTSPrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.DTS, mediaTest),
@@ -133,6 +127,7 @@ fun createDeviceProfile(
 fun createDeviceProfile(
 	mediaTest: MediaCodecCapabilitiesTest,
 	maxBitrate: Int,
+	quality: BettsQuality,
 	isAC3PrefEnabled: Boolean,
 	isEAC3PrefEnabled: Boolean,
 	isDTSPrefEnabled: Boolean,
@@ -432,6 +427,16 @@ fun createDeviceProfile(
 				!supportsVC1 -> ProfileConditionValue.VIDEO_PROFILE equals "none"
 				else -> ProfileConditionValue.VIDEO_PROFILE notEquals "none"
 			}
+		}
+	}
+
+	// The picked quality, for every kind of video
+	if (quality.width != null && quality.height != null) codecProfile {
+		type = CodecType.VIDEO
+
+		conditions {
+			ProfileConditionValue.WIDTH lowerThanOrEquals quality.width
+			ProfileConditionValue.HEIGHT lowerThanOrEquals quality.height
 		}
 	}
 
