@@ -392,6 +392,7 @@ public class VideoManager {
             mExoPlayer.setTrackSelectionParameters(mExoPlayer.getTrackSelectionParameters()
                     .buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                    .setPreferredAudioLanguage(null)
                     .build());
         }
 
@@ -454,20 +455,21 @@ public class VideoManager {
     }
 
     /** Loads another version from a place on, while this one keeps playing. */
-    public void prepareNext(ApiClient api, StreamInfo streamInfo, long at, boolean isHeavy, BettsHandover.Done done) {
+    public void prepareNext(ApiClient api, StreamInfo streamInfo, long at, @Nullable String language, boolean isHeavy, BettsHandover.Done done) {
         // Two versions of a heavy file at once would take a lot of memory
         long duration = mBufferForPlayback + (isHeavy ? 500 : 2_000);
-        mHandover.prepare(createMediaItem(api, streamInfo), at, duration, getAhead() < BettsHandoverTiming.LITTLE, done);
+        mHandover.prepare(createMediaItem(api, streamInfo), at, duration, language, getAhead() < BettsHandoverTiming.LITTLE, done);
     }
 
     /** Goes on with the version that was prepared. The last picture stays on the screen until the first new one. */
-    public void startNext(long at) {
+    public void startNext(long at, @Nullable String language) {
         mChanging = true;
         mHandoverStart = SystemClock.elapsedRealtime();
         mExoPlayerView.setKeepContentOnPlayerReset(true);
         mExoPlayer.setTrackSelectionParameters(mExoPlayer.getTrackSelectionParameters()
                 .buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .setPreferredAudioLanguage(language)
                 .build());
         if (!mHandover.use(at)) endChange();
     }

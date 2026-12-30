@@ -955,6 +955,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private static class NextStream {
         StreamInfo info;
         VideoOptions options;
+        String language;
         long at;
         int tries = 0;
         boolean isReady = false;
@@ -980,6 +981,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         next.options = buildExoPlayerOptions(null, null, getCurrentlyPlayingItem());
         int audio = getAudioStreamIndex();
         if (audio >= 0) next.options.setAudioStreamIndex(audio);
+        for (MediaStream stream : getCurrentMediaSource().getMediaStreams()) {
+            if (stream.getType() == MediaStreamType.AUDIO && stream.getIndex() == audio) next.language = stream.getLanguage();
+        }
         refreshCurrentPosition();
         playbackManager.getValue().getVideoStreamInfo(mFragment, next.options, mCurrentPosition * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
             @Override
@@ -1010,7 +1014,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         next.tries++;
         next.at = BettsHandoverTiming.place(mVideoManager.getCurrentPosition(), mVideoManager.getAhead(), mVideoManager.isMoving(), converts);
         Timber.i("Auto: getting ready to change at %s, now %s with %s ahead", next.at, mVideoManager.getCurrentPosition(), mVideoManager.getAhead());
-        mVideoManager.prepareNext(api.getValue(), next.info, next.at, auto.getValue().isHeavy(), ready -> {
+        mVideoManager.prepareNext(api.getValue(), next.info, next.at, next.language, auto.getValue().isHeavy(), ready -> {
             if (mNext != next) return;
             if (!ready) {
                 nextFailed();
@@ -1076,7 +1080,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         needsTracks = true;
         mCurrentTranscodeStartTime = next.info.getPlayMethod() == PlayMethod.TRANSCODE ? Instant.now().toEpochMilli() : 0;
 
-        mVideoManager.startNext(next.at);
+        mVideoManager.startNext(next.at, next.language);
         playbackManager.getValue().stopEncoding(before);
         // The player forgets these with the old version
         PlaybackControllerHelperKt.applyMediaSegments(this, getCurrentlyPlayingItem(), false, () -> null);

@@ -105,11 +105,12 @@ class BettsHandover(
 			manager = it
 		}
 
-	/** Loads [item] from [at] on, for [duration] milliseconds. */
-	fun prepare(item: MediaItem, at: Long, duration: Long, isSlow: Boolean, done: Done) {
+	/** Loads [item] from [at] on, for [duration] milliseconds. With [language] the right sound is there from the start. */
+	@Suppress("LongParameterList")
+	fun prepare(item: MediaItem, at: Long, duration: Long, language: String?, isSlow: Boolean, done: Done) {
 		cancel()
 		val manager = manager()
-		(player.trackSelector as? DefaultTrackSelector)?.let { selector?.parameters = it.parameters.buildUpon().clearOverrides().build() }
+		(player.trackSelector as? DefaultTrackSelector)?.let { selector?.parameters = it.parameters.buildUpon().clearOverrides().setPreferredAudioLanguage(language).build() }
 		status = PreloadStatus.specifiedRangeLoaded(at, duration)
 		next = item
 		this.done = done
