@@ -31,7 +31,7 @@ for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
 sys.exit(1)" && return; key $DOWN; done; }
 open_movie 2; shot first
 adb logcat -c; key $OK; sleep 9; tracks "nothing picked"
-key $OK; sleep 1; key $DOWN; sleep 1; key $RIGHT $RIGHT $RIGHT; sleep 1; adb logcat -c; key $OK; sleep 2; shot player-audio-menu; key $DOWN $OK; sleep 4; tracks "Spanish picked in the player"
+key $OK; sleep 1; key $DOWN; sleep 1; key $RIGHT $RIGHT $RIGHT $RIGHT; sleep 1; adb logcat -c; key $OK; sleep 2; shot player-audio-menu; key $DOWN $OK; sleep 4; tracks "Spanish picked in the player"
 back_to_page "page after the player"; shot page-after-player
 to Audio $DOWN; key $OK; sleep 1; key $DOWN $OK; sleep 1; play; tracks "commentary picked on the page"; back_to_page "page after commentary"
 to Subtitles $DOWN; key $OK; sleep 1; key $UP $UP $UP $OK; sleep 1; play; shot no-subtitles; tracks "subtitles off"; back_to_page "page after off"

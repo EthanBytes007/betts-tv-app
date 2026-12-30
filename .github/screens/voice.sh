@@ -58,5 +58,5 @@ adb shell input keyevent 84; sleep 4; shot nothing-heard; sleep 4; texts "nothin
 adb shell input keyevent 84; sleep 9; texts "said paper moons"; shot said-again
 # A search handed over by the assistant
 adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $A --es query "harbor"; sleep 14; texts "assistant, harbor"; shot assistant
-adb logcat -d | grep -oE "(Search opens|Starting to listen|Emitting error|The voice button|asked to listen).*|.*(RecognitionService|SpeechRecog|RemoteSpeech).*" | sed "s/^/STEP log /" | tail -40
+adb logcat -d | grep -oE "(Search opens|Starting to listen|Emitting error|The voice button|asked to listen).*|RecognitionService: .*" | sed "s/^/STEP log /" | tail -40
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"

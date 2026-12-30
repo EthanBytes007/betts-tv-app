@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.voice">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Android asks this app whether the caller may use the microphone, so it has to be able to see the caller -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <application android:label="Test voice">
         <service android:name=".Voice" android:exported="true">
             <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
