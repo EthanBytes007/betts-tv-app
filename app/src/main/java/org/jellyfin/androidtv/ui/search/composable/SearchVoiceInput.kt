@@ -75,8 +75,10 @@ fun SearchVoiceInput(
 	LaunchedEffect(BettsVoice.asked) {
 		if (!BettsVoice.asked) return@LaunchedEffect
 		withFrameNanos { }
+		// Coming from below, the first one ends up in the text field, where the selection was last
 		button.requestFocus()
 		withFrameNanos { }
+		button.requestFocus()
 		BettsVoice.asked = false
 		if (recognizer.status !is SpeechRecognizerStatus.Listening) recognizer.startListening()
 	}
