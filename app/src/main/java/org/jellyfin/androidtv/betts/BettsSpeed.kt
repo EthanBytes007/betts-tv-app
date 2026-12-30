@@ -45,6 +45,14 @@ class BettsSpeed(private val api: ApiClient, private val http: HttpDataSource.Fa
 
 	suspend fun knownOrMeasured(): Float? = measuring.withLock { known ?: measure() }
 
+	/**
+	 * Measures while other things load. That can only make it look slower than it is, so a low number isn't kept
+	 * and Play measures again.
+	 */
+	suspend fun measureAhead() = measuring.withLock {
+		if (known == null && (measure() ?: 0f) < FAST) forget()
+	}
+
 	suspend fun measureAgain(): Float? = measuring.withLock { measure() }
 
 	/** Downloads from the server for a moment. Nothing is kept, since a TV has little memory. */
@@ -62,7 +70,7 @@ class BettsSpeed(private val api: ApiClient, private val http: HttpDataSource.Fa
 			runCatching { source.close() }
 		}
 		meter.megabits.also { megabits ->
-			Timber.i("Auto: the connection does %s Mbps", megabits)
+			Timber.i("Auto: the connection does %s Mbps (%s bytes in %s ms)", megabits, meter.total, meter.duration)
 			if (megabits != null) last = Known(megabits, api.baseUrl, SystemClock.elapsedRealtime())
 		}
 	}
@@ -94,6 +102,7 @@ class BettsSpeed(private val api: ApiClient, private val http: HttpDataSource.Fa
 
 		/** Below this many megabits a hiccup makes a big difference, so it takes longer. */
 		const val SLOW = 4f
+		const val FAST = 25f
 		const val LONGER_MS = 3_500L
 		const val LONGEST_MS = 5_000L
 		const val KEEP_MS = 600_000L

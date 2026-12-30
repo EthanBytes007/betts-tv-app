@@ -111,7 +111,7 @@ class BettsAuto(
 		if (isAuto && mayConvert && speed.known == null) owner.lifecycleScope.launch {
 			// The page's own pictures go first, they would only slow each other down
 			delay(PAGE_LOADS_MS)
-			if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speed.knownOrMeasured()
+			if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speed.measureAhead()
 		}
 	}
 

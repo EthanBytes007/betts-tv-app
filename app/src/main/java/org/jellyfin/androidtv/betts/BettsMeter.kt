@@ -7,10 +7,12 @@ class BettsMeter {
 
 	val duration get() = if (times.isEmpty()) 0 else times.last() - times.first()
 
+	val total get() = totals.lastOrNull() ?: 0
+
 	/** [bytes] more arrived at [now], in milliseconds. */
 	fun add(now: Long, bytes: Int) {
 		times.add(now)
-		totals.add((totals.lastOrNull() ?: 0) + bytes)
+		totals.add(total + bytes)
 	}
 
 	/** Megabits per second, or null when too little arrived to say. */

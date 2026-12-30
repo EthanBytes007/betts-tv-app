@@ -34,13 +34,13 @@ class BettsAutoWatchTests : FunSpec({
 	}
 	test("Going up is tried now and then, and less often after going down") {
 		val watch = watch()
+		watch.mayRise(40_000, 40_000) shouldBe false
+		watch.mayRise(45_000, 5_000) shouldBe false
+		watch.mayRise(45_000, 40_000) shouldBe true
 		watch.mayRise(60_000, 40_000) shouldBe false
-		watch.mayRise(90_000, 5_000) shouldBe false
-		watch.mayRise(90_000, 40_000) shouldBe true
-		watch.mayRise(100_000, 40_000) shouldBe false
 		watch.wentDown(200_000)
 		watch.starts(201_000)
-		watch.mayRise(300_000, 40_000) shouldBe false
-		watch.mayRise(381_000, 40_000) shouldBe true
+		watch.mayRise(280_000, 40_000) shouldBe false
+		watch.mayRise(291_000, 40_000) shouldBe true
 	}
 })

@@ -93,7 +93,7 @@ class BettsAutoWatch {
 	}
 
 	private companion object {
-		const val FIRST_WAIT = 90_000L
+		const val FIRST_WAIT = 45_000L
 		const val LONGEST_WAIT = 900_000L
 	}
 }
