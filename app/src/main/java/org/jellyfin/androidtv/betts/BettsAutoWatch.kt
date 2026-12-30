@@ -8,6 +8,7 @@ class BettsAutoWatch {
 	private val samples = ArrayDeque<Sample>()
 	private var calmUntil = 0L
 	private var stalledAt: Long? = null
+	private var isFirstLoad = false
 	private var lastStall: Long? = null
 	private var riseAfter = 0L
 	private var wait = FIRST_WAIT
@@ -26,7 +27,10 @@ class BettsAutoWatch {
 	private fun calm(now: Long) {
 		calmUntil = now + 10_000
 		samples.clear()
-		if (stalledAt != null) stalledAt = now
+		if (stalledAt != null) {
+			stalledAt = now
+			isFirstLoad = true
+		}
 	}
 
 	/**
@@ -37,7 +41,8 @@ class BettsAutoWatch {
 		if (!stalled) stalledAt = null
 		else if (stalledAt == null) {
 			stalledAt = now
-			if (now > calmUntil) {
+			isFirstLoad = now <= calmUntil
+			if (!isFirstLoad) {
 				val again = lastStall?.let { now - it < 60_000 } == true
 				lastStall = now
 				if (again) return true
@@ -45,10 +50,10 @@ class BettsAutoWatch {
 		}
 
 		val waiting = stalledAt?.let { now - it } ?: 0L
-		// A server needs some time to start converting
-		if (waiting > if (converts) 30_000 else 15_000) return true
+		// Starting takes a while, more so when the server has to convert
+		val patience = if (!isFirstLoad) 3_000 else if (converts) 30_000 else 15_000
+		if (waiting > patience) return true
 		if (now <= calmUntil) return false
-		if (waiting > 3_000) return true
 
 		samples.addLast(Sample(now, ahead))
 		while (samples.size > 1 && now - samples.first().at > 10_000) samples.removeFirst()
