@@ -85,12 +85,16 @@ class BettsSpeed(private val api: ApiClient, private val http: HttpDataSource.Fa
 		do {
 			val count = source.read(buffer, 0, buffer.size)
 			if (count > 0) meter.add(SystemClock.elapsedRealtime(), count)
-		} while (count != C.RESULT_END_OF_INPUT && meter.duration < ENOUGH_MS)
+		} while (count != C.RESULT_END_OF_INPUT && meter.duration < if ((meter.megabits ?: 0f) < SLOW) LONGER_MS else ENOUGH_MS)
 	}
 
 	private companion object {
 		const val MOST_BYTES = 20_000_000
 		const val ENOUGH_MS = 1_800L
+
+		/** Below this many megabits a hiccup makes a big difference, so it takes longer. */
+		const val SLOW = 4f
+		const val LONGER_MS = 3_500L
 		const val LONGEST_MS = 5_000L
 		const val KEEP_MS = 600_000L
 	}

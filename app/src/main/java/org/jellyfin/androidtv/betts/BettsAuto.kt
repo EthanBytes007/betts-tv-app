@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
@@ -14,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -100,7 +102,11 @@ class BettsAuto(
 
 	/** Measures ahead of time, while a title's page is open, so that Play doesn't have to wait for it. */
 	fun prepare(owner: LifecycleOwner) {
-		if (isAuto && speed.known == null) owner.lifecycleScope.launch { speed.knownOrMeasured() }
+		if (isAuto && speed.known == null) owner.lifecycleScope.launch {
+			// The page's own pictures go first, they would only slow each other down
+			delay(PAGE_LOADS_MS)
+			if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speed.knownOrMeasured()
+		}
 	}
 
 	/** Settles the quality before a title starts, then calls [ready]. Only Auto may need a moment, to measure. */
@@ -209,6 +215,7 @@ class BettsAuto(
 
 	private companion object {
 		const val EVERY_MS = 1_000L
+		const val PAGE_LOADS_MS = 1_500L
 		const val JUMP_MS = 4_000L
 		const val ENOUGH_AHEAD_MS = 20_000L
 
