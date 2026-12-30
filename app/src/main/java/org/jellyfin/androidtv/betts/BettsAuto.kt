@@ -122,10 +122,13 @@ class BettsAuto(
 		val current = stream ?: return
 		val ahead = player.totalBufferedDuration
 		val left = if (player.duration == C.TIME_UNSET) Long.MAX_VALUE else player.duration - position
+		watch.loadedTo(now, position + ahead)
+
 		if (watch.isSlow(now, player.playbackState == Player.STATE_BUFFERING, ahead, left, converting)) {
 			val seen = DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate / 1_000_000f
-			// It didn't keep up with this one, whatever the numbers say
-			val estimate = minOf(seen, current.megabits * 0.8f)
+			// How fast this title itself came in says more. A short outage shouldn't mean the worst picture right away.
+			val rate = (watch.loadRate() ?: 0.8f).coerceIn(0.25f, 0.8f)
+			val estimate = minOf(seen, current.megabits * rate)
 			val next = picture.best(estimate)
 			speed.learn(estimate)
 			if (next.megabits < current.megabits * 0.95f) {

@@ -23,6 +23,15 @@ class BettsAutoWatchTests : FunSpec({
 		watch().run(1, 60, stalled = { true }) { 0 } shouldBe 17
 		watch().run(1, 60, converts = true, stalled = { it < 8 }) { 9_000 } shouldBe null
 	}
+	test("How fast a title comes in") {
+		val watch = watch()
+		watch.loadRate() shouldBe null
+		for (t in 1..30) watch.loadedTo(t * 1000L, 50_000L + t * 375L)
+		watch.loadRate() shouldBe 0.375f
+		watch.jumped(31_000)
+		watch.loadedTo(32_000, 900_000)
+		watch.loadRate() shouldBe null
+	}
 	test("Going up is tried now and then, and less often after going down") {
 		val watch = watch()
 		watch.mayRise(60_000, 40_000) shouldBe false

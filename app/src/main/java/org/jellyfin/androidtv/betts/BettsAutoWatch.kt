@@ -6,6 +6,9 @@ class BettsAutoWatch {
 	private data class Sample(val at: Long, val ahead: Long)
 
 	private val samples = ArrayDeque<Sample>()
+
+	/** Up to where the video was loaded at a moment. */
+	private val loaded = ArrayDeque<Sample>()
 	private var calmUntil = 0L
 	private var stalledAt: Long? = null
 	private var isFirstLoad = false
@@ -27,6 +30,7 @@ class BettsAutoWatch {
 	private fun calm(now: Long) {
 		calmUntil = now + 10_000
 		samples.clear()
+		loaded.clear()
 		if (stalledAt != null) {
 			stalledAt = now
 			isFirstLoad = true
@@ -59,6 +63,20 @@ class BettsAutoWatch {
 		while (samples.size > 1 && now - samples.first().at > 10_000) samples.removeFirst()
 		val before = samples.first()
 		return !stalled && now - before.at >= 8_000 && ahead < 8_000 && left > ahead + 15_000 && ahead < before.ahead - 3_000
+	}
+
+	/** Every second, with the place in the title up to where it is loaded. */
+	fun loadedTo(now: Long, end: Long) {
+		loaded.addLast(Sample(now, end))
+		while (loaded.size > 1 && now - loaded.first().at > 10_000) loaded.removeFirst()
+	}
+
+	/** Seconds of video that arrived per second lately. Below 1 the connection can't keep up. Null when it's too early to say. */
+	fun loadRate(): Float? {
+		val first = loaded.firstOrNull() ?: return null
+		val last = loaded.last()
+		if (last.at - first.at < 4_000) return null
+		return (last.ahead - first.ahead).coerceAtLeast(0) / (last.at - first.at).toFloat()
 	}
 
 	/** Whether it's worth finding out if a better picture is possible. Says yes once per wait. */
