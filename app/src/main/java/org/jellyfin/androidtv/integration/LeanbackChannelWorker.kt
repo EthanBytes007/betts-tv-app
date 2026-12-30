@@ -87,6 +87,8 @@ class LeanbackChannelWorker(
 				PERIODIC_UPDATE_REQUEST_NAME,
 				ExistingPeriodicWorkPolicy.UPDATE,
 				PeriodicWorkRequestBuilder<LeanbackChannelWorker>(1, TimeUnit.HOURS)
+					// The app's own home screen goes first
+					.setInitialDelay(2, TimeUnit.MINUTES)
 					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
 					.build()
 			).await()

@@ -21,3 +21,4 @@ for try in 1 2 3 4 5 6; do
   echo "STEP $try: $(grep -o 'text="[^"][^"]*"' u.xml | tr '\n' ' ' | cut -c1-200)"; [ $try -le 2 ] && shot "try-$try"
 done
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught')"
+adb logcat -d | grep -A45 -E "ACRA caught" | cut -c1-230 | head -90 | sed 's/^/STEP log /'
