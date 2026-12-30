@@ -16,7 +16,7 @@ for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
         a=[int(v) for v in re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()]; print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
   adb shell input tap $(cat at); }
-adb install -g old.apk; adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; adb shell appops set $A SYSTEM_ALERT_WINDOW default; echo "STEP installed: $(version)"
+adb install -g old.apk; adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; adb shell appops set $A SYSTEM_ALERT_WINDOW deny; echo "STEP installed: $(version)"
 start; key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
 key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18; snap home
 python3 $H versions normal next.apk 1.7.0 2000014; start; home; see "1.7.0 is ready"; snap change-log
