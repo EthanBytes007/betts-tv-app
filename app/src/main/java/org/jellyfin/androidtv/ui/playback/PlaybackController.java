@@ -6,6 +6,7 @@ import static org.koin.java.KoinJavaComponent.inject;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.WindowManager;
 
@@ -14,6 +15,7 @@ import androidx.annotation.Nullable;
 
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.betts.BettsAuto;
+import org.jellyfin.androidtv.betts.BettsHandoverTiming;
 import org.jellyfin.androidtv.betts.BettsQuality;
 import org.jellyfin.androidtv.betts.BettsTracks;
 import org.jellyfin.androidtv.data.compat.PlaybackException;
@@ -116,6 +118,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     // Whether the current stream got as far as playing
     private boolean startedPlaying = false;
+    // The sound and subtitles have to be picked again
+    private boolean needsTracks = false;
     private long mStartPosition = 0;
 
     // tmp position used when seeking
@@ -914,6 +918,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         Timber.i("stop called at %s", mCurrentPosition);
         stopReportLoop();
         auto.getValue().stop();
+        cancelNext();
         if (mPlaybackState != PlaybackState.IDLE && mPlaybackState != PlaybackState.UNDEFINED) {
             mPlaybackState = PlaybackState.IDLE;
 
@@ -932,13 +937,161 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     public void changeQuality(BettsQuality quality) {
         if (quality == auto.getValue().picked(getCurrentMediaSource())) return;
-        if (auto.getValue().pick(quality)) refreshStream();
-        else followConnection();
+        // The menu pauses, and whoever picked something wants to go on
+        if (isPaused()) play(mCurrentPosition);
+        auto.getValue().pick(mFragment, quality, this::changeStream, this::followConnection);
     }
 
     private void followConnection() {
         if (!hasInitializedVideoManager() || mCurrentStreamInfo == null) return;
-        auto.getValue().follow(mVideoManager.mExoPlayer, mCurrentStreamInfo.getPlayMethod() == PlayMethod.TRANSCODE, this::refreshStream);
+        auto.getValue().follow(mVideoManager.mExoPlayer, mCurrentStreamInfo.getPlayMethod() == PlayMethod.TRANSCODE, this::changeStream);
+    }
+
+    /** Another version of what is playing, that is being prepared. */
+    private static class NextStream {
+        StreamInfo info;
+        VideoOptions options;
+        long at;
+        int tries = 0;
+        boolean isReady = false;
+        final long deadline = SystemClock.elapsedRealtime() + 45_000;
+    }
+
+    private static final int MOST_TRIES = 4;
+    private NextStream mNext;
+
+    /** Goes on in the quality that was chosen, with as little to notice as possible. */
+    private void changeStream() {
+        cancelNext();
+        boolean canHandOver = (mPlaybackState == PlaybackState.PLAYING || mPlaybackState == PlaybackState.PAUSED)
+                && !isLiveTv && finishedInitialSeek && mCurrentStreamInfo != null && mFragment != null
+                && mVideoManager != null && mVideoManager.canHandOver();
+        if (!canHandOver) {
+            refreshStream();
+            return;
+        }
+
+        NextStream next = new NextStream();
+        mNext = next;
+        next.options = buildExoPlayerOptions(null, null, getCurrentlyPlayingItem());
+        int audio = getAudioStreamIndex();
+        if (audio >= 0) next.options.setAudioStreamIndex(audio);
+        refreshCurrentPosition();
+        playbackManager.getValue().getVideoStreamInfo(mFragment, next.options, mCurrentPosition * 10000, new Response<StreamInfo>(mFragment.getLifecycle()) {
+            @Override
+            public void onResponse(StreamInfo info) {
+                if (mNext != next) return;
+                next.info = info;
+                if (!isActive() || info.getMediaUrl() == null) nextFailed();
+                else prepareNext();
+            }
+
+            @Override
+            public void onError(Exception exception) {
+                Timber.w(exception, "Unable to get another quality");
+                if (mNext == next) nextFailed();
+            }
+        });
+        mHandler.postDelayed(mNextCheck, 250);
+    }
+
+    private void prepareNext() {
+        NextStream next = mNext;
+        if (next == null || mVideoManager == null || !mVideoManager.canHandOver()) {
+            nextFailed();
+            return;
+        }
+        boolean converts = next.info.getPlayMethod() == PlayMethod.TRANSCODE;
+        next.isReady = false;
+        next.tries++;
+        next.at = BettsHandoverTiming.place(mVideoManager.getCurrentPosition(), mVideoManager.getAhead(), mVideoManager.isMoving(), converts);
+        Timber.i("Auto: getting ready to change at %s, now %s with %s ahead", next.at, mVideoManager.getCurrentPosition(), mVideoManager.getAhead());
+        mVideoManager.prepareNext(api.getValue(), next.info, next.at, auto.getValue().isHeavy(), ready -> {
+            if (mNext != next) return;
+            if (!ready) {
+                nextFailed();
+                return;
+            }
+            next.isReady = true;
+            mHandler.removeCallbacks(mNextCheck);
+            mNextCheck.run();
+        });
+    }
+
+    private final Runnable mNextCheck = new Runnable() {
+        @Override
+        public void run() {
+            NextStream next = mNext;
+            if (next == null) return;
+            if (mVideoManager == null || !hasInitializedVideoManager()) {
+                cancelNext();
+                return;
+            }
+            if (!next.isReady) {
+                if (SystemClock.elapsedRealtime() > next.deadline) {
+                    // Nothing to lose when it doesn't play anyway
+                    if (mVideoManager.isMoving() || isPaused()) nextFailed();
+                    else refreshStream();
+                } else mHandler.postDelayed(this, 250);
+                return;
+            }
+            switch (BettsHandoverTiming.step(mVideoManager.getCurrentPosition(), next.at, mVideoManager.isMoving())) {
+                case WAIT:
+                    mHandler.postDelayed(this, 30);
+                    break;
+                case GO:
+                    startNext();
+                    break;
+                case AGAIN:
+                    // The place went by, or someone jumped to another one
+                    if (next.tries >= MOST_TRIES) {
+                        refreshStream();
+                    } else {
+                        prepareNext();
+                        mHandler.postDelayed(this, 250);
+                    }
+                    break;
+            }
+        }
+    };
+
+    private void startNext() {
+        NextStream next = mNext;
+        mNext = null;
+        StreamInfo before = mCurrentStreamInfo;
+        Integer audio = next.options.getAudioStreamIndex();
+
+        mCurrentStreamInfo = next.info;
+        mCurrentOptions = next.options;
+        mCurrentOptions.setMediaSourceId(next.info.getMediaSource().getId());
+        // Asked again once it plays, like for a new title
+        mCurrentOptions.setAudioStreamIndex(null);
+        mDefaultAudioIndex = audio != null ? audio : -1;
+        updateBurningSubs(next.info);
+        startedPlaying = false;
+        needsTracks = true;
+        mCurrentTranscodeStartTime = next.info.getPlayMethod() == PlayMethod.TRANSCODE ? Instant.now().toEpochMilli() : 0;
+
+        mVideoManager.startNext(next.at);
+        playbackManager.getValue().stopEncoding(before);
+        // The player forgets these with the old version
+        PlaybackControllerHelperKt.applyMediaSegments(this, getCurrentlyPlayingItem(), () -> null);
+        followConnection();
+    }
+
+    /** What is playing just goes on. */
+    private void nextFailed() {
+        if (mNext == null) return;
+        if (mNext.info != null) playbackManager.getValue().stopEncoding(mNext.info);
+        cancelNext();
+        auto.getValue().undo();
+        followConnection();
+    }
+
+    private void cancelNext() {
+        mNext = null;
+        if (mHandler != null) mHandler.removeCallbacks(mNextCheck);
+        if (mVideoManager != null) mVideoManager.cancelNext();
     }
 
     public void refreshStream() {
@@ -1297,9 +1450,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         Timber.i("Play method: %s", mCurrentStreamInfo.getPlayMethod() == PlayMethod.TRANSCODE ? "Trans" : "Direct");
 
-        if (mPlaybackState == PlaybackState.PAUSED) {
-            mPlaybackState = PlaybackState.PLAYING;
-        } else {
+        boolean wasPaused = mPlaybackState == PlaybackState.PAUSED;
+        if (wasPaused) mPlaybackState = PlaybackState.PLAYING;
+        if (!wasPaused || needsTracks) {
+            needsTracks = false;
             if (!burningSubs) {
                 // Make sure the requested subtitles are enabled when external/embedded
                 Integer currentSubtitleIndex = mCurrentOptions.getSubtitleStreamIndex();

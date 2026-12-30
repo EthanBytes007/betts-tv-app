@@ -27,7 +27,7 @@ import kotlin.math.abs
 
 /**
  * The quality of what is playing. With Auto it follows the connection: the server sends one quality at a time,
- * so another one means that the video goes on from the same place in a new version.
+ * so another one means that the player goes on with a new version, which it gets ready beforehand.
  */
 @OptIn(UnstableApi::class)
 @Suppress("MagicNumber")
@@ -44,6 +44,9 @@ class BettsAuto(
 	private var watch = BettsAutoWatch()
 	private var title: Title? = null
 	private var canConvert = true
+	private var failures = 0
+	private var streamBefore: BettsStream? = null
+	private var savedBefore = ""
 	private var picture: BettsPicture? = null
 	private var owner: LifecycleOwner? = null
 	private var job: Job? = null
@@ -71,13 +74,47 @@ class BettsAuto(
 	fun picked(source: MediaSourceInfo?): BettsQuality =
 		if (!mayConvert) BettsQuality.ORIGINAL else BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
 
-	/** Picked in the player. Whether the video has to start again, which isn't so when it already plays like that. */
-	fun pick(quality: BettsQuality): Boolean {
+	/** Picked in the player. What plays goes on meanwhile, and [change] or [same] is called once it's clear what to do. */
+	fun pick(owner: LifecycleOwner, quality: BettsQuality, change: Runnable, same: Runnable) {
+		stop()
+		remember()
 		preferences[UserPreferences.maxBitrate] = quality.megabits
-		val next = if (isAuto) speed.known?.let { picture?.best(it) } else picture?.stream(saved)
-		val same = next != null && next == stream
-		title = if (same) title?.copy(saved = saved) else null
-		return !same
+		val picture = picture
+		if (picture == null) {
+			title = null
+			return change.run()
+		}
+		val settle = { next: BettsStream ->
+			title = title?.copy(saved = saved)
+			canConvert = true
+			failures = 0
+			val isSame = next == stream
+			set(next, "picked")
+			if (isSame) same.run() else change.run()
+		}
+		if (!isAuto) return settle(picture.stream(saved))
+		speed.known?.let { return settle(picture.best(it)) }
+		job = owner.lifecycleScope.launch { settle(speed.knownOrMeasured()?.let(picture::best) ?: picture.original()) }
+	}
+
+	private fun remember() {
+		streamBefore = stream
+		savedBefore = saved
+	}
+
+	/** The change to another quality didn't work out, and what was playing still does. */
+	fun undo() {
+		stream = streamBefore ?: return
+		failures++
+		if (savedBefore != saved) {
+			preferences[UserPreferences.maxBitrate] = savedBefore
+			title = title?.copy(saved = savedBefore)
+			failures = MOST_FAILURES
+			Toast.makeText(context, R.string.betts_quality_failed, Toast.LENGTH_LONG).show()
+		}
+		// Once could be the connection
+		if (failures >= MOST_FAILURES) canConvert = false
+		Timber.i("Auto: stays at %s", stream?.quality?.label)
 	}
 
 	/**
@@ -91,7 +128,7 @@ class BettsAuto(
 		if (!isAuto) {
 			preferences[UserPreferences.maxBitrate] = BettsQuality.ORIGINAL.megabits
 			title = title?.copy(saved = saved)
-			Toast.makeText(context, R.string.betts_quality_only_original, Toast.LENGTH_LONG).show()
+			Toast.makeText(context, R.string.betts_quality_failed, Toast.LENGTH_LONG).show()
 		}
 		set(picture.original(), "since the server gives nothing else")
 		return true
@@ -105,6 +142,9 @@ class BettsAuto(
 		stream = null
 		owner = null
 	}
+
+	/** Whether what comes next takes a lot of memory. */
+	val isHeavy get() = (stream?.megabits ?: 0f) > 30f
 
 	/** Measures ahead of time, while a title's page is open, so that Play doesn't have to wait for it. */
 	fun prepare(owner: LifecycleOwner) {
@@ -125,6 +165,7 @@ class BettsAuto(
 		if (title != this.title) {
 			this.title = title
 			canConvert = true
+			failures = 0
 			watch = BettsAutoWatch()
 			stream = when {
 				!mayConvert -> picture?.original() ?: BettsStream(BettsQuality.ORIGINAL, BettsQuality.ORIGINAL.megabits.toFloat())
@@ -208,6 +249,8 @@ class BettsAuto(
 	}
 
 	private fun change(next: BettsStream, why: String, restart: Runnable) {
+		stop()
+		remember()
 		set(next, why)
 		restart.run()
 	}
@@ -224,6 +267,7 @@ class BettsAuto(
 	}
 
 	private companion object {
+		const val MOST_FAILURES = 3
 		const val EVERY_MS = 1_000L
 		const val PAGE_LOADS_MS = 1_500L
 		const val JUMP_MS = 4_000L

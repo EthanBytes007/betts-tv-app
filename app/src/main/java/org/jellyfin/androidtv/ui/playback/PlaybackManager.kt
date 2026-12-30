@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback
 
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -16,6 +17,7 @@ import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
+import timber.log.Timber
 
 private fun createStreamInfo(
 	api: ApiClient,
@@ -90,6 +92,16 @@ class PlaybackManager(
 			onSuccess = { callback.onResponse(it) },
 			onFailure = { callback.onError(Exception(it)) },
 		)
+	}
+
+	/** The server doesn't have to go on with a version that nobody watches anymore. */
+	fun stopEncoding(stream: StreamInfo) {
+		val session = stream.playSessionId ?: return
+		if (stream.playMethod != PlayMethod.TRANSCODE) return
+		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+			runCatching { api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, session) }
+				.onFailure { Timber.w(it, "Unable to stop converting") }
+		}
 	}
 
 	private suspend fun getVideoStreamInfoInternal(

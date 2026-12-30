@@ -10,10 +10,10 @@ class BettsAutoWatchTests : FunSpec({
 	fun watch() = BettsAutoWatch().apply { starts(0) }
 
 	test("Video that loads well stays as it is") { watch().run(1, 600) { minOf(50_000L, it * 3_000L) } shouldBe null }
-	test("A buffer that swings but is refilled is fine") { watch().run(1, 600) { 15_000L + (it % 30) * 1_000L } shouldBe null }
+	test("A buffer that swings but is refilled is fine") { watch().run(1, 600) { 25_000L + (it % 30) * 800L } shouldBe null }
 	test("Running out is seen before the video stops") {
 		val at = watch().run(1, 120) { 50_000L - it * 700L }!!
-		(50_000L - at * 700L in 1_000L..8_000L) shouldBe true
+		(50_000L - at * 700L in 15_000L..20_000L) shouldBe true
 	}
 	test("The end of a title isn't running out") { watch().run(1, 60, left = 5_000) { 20_000L - it * 300L } shouldBe null }
 	test("A stop in the middle counts after a few seconds") { watch().run(1, 60, stalled = { it >= 30 }) { 0 } shouldBe 34 }

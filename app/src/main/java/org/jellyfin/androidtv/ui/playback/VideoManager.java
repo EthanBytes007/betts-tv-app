@@ -70,6 +70,12 @@ import io.github.peerless2012.ass.media.kt.AssPlayerKt;
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory;
 import io.github.peerless2012.ass.media.type.AssRenderType;
 import io.github.peerless2012.ass.media.widget.AssSubtitleView;
+import android.os.SystemClock;
+import androidx.media3.exoplayer.RenderersFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import org.jellyfin.androidtv.betts.BettsHandover;
+import org.jellyfin.androidtv.betts.BettsHandoverTiming;
+import org.jellyfin.androidtv.betts.BettsLoadControl;
 import timber.log.Timber;
 
 @OptIn(markerClass = UnstableApi.class)
@@ -91,6 +97,15 @@ public class VideoManager {
 
     public boolean isContracted = false;
 
+    private BettsLoadControl mLoadControl;
+    private MediaSource.Factory mSources;
+    private RenderersFactory mRenderers;
+    // Null when styled subtitles are drawn by the player, which can't have two versions at once
+    private BettsHandover mHandover;
+    private long mBufferForPlayback;
+    private long mHandoverStart;
+    private boolean mChanging;
+
     private final UserPreferences userPreferences = KoinJavaComponent.get(UserPreferences.class);
     private final HttpDataSource.Factory exoPlayerHttpDataSourceFactory = KoinJavaComponent.get(HttpDataSource.Factory.class);
 
@@ -103,6 +118,7 @@ public class VideoManager {
         AssHandler assHandler = assDirectPlay ? new AssHandler(AssRenderType.OVERLAY_OPEN_GL, new AssHandlerConfig()) : null;
 
         mExoPlayer = configureExoplayerBuilder(activity, assHandler).build();
+        if (assHandler == null) mHandover = new BettsHandover(activity, mExoPlayer, mSources, mRenderers, mLoadControl);
 
         if (userPreferences.get(UserPreferences.Companion.getDebuggingEnabled())) {
             mExoPlayer.addAnalyticsListener(new EventLogger());
@@ -151,6 +167,10 @@ public class VideoManager {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying) {
+                    if (mHandoverStart != 0) {
+                        Timber.i("Auto: the picture stood still for %s ms", SystemClock.elapsedRealtime() - mHandoverStart);
+                        mHandoverStart = 0;
+                    }
                     if (mPlaybackControllerNotifiable != null) mPlaybackControllerNotifiable.onPrepared();
                     startProgressLoop();
                     _helper.setScreensaverLock(true);
@@ -166,7 +186,14 @@ public class VideoManager {
                     Timber.d("Player is buffering");
                 }
                 // Nothing is loaded yet when the player is idle, so the countdown stays
-                loading.setShown(playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE);
+                loading.setShown(!mChanging && (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE));
+                if (playbackState == Player.STATE_READY && mChanging) endChange();
+                if (playbackState == Player.STATE_BUFFERING && mChanging) {
+                    // Only when it takes longer than it should
+                    mHandler.postDelayed(() -> {
+                        if (mChanging && mExoPlayer != null) loading.setShown(mExoPlayer.getPlaybackState() == Player.STATE_BUFFERING);
+                    }, 1500);
+                }
 
                 if (playbackState == Player.STATE_ENDED) {
                     if (mPlaybackControllerNotifiable != null) mPlaybackControllerNotifiable.onCompletion();
@@ -249,12 +276,15 @@ public class VideoManager {
             exoPlayerBuilder.setMediaSourceFactory(mediaSourceFactory);
             exoPlayerBuilder.setRenderersFactory(new AssRenderersFactory(assHandler, defaultRendererFactory));
         } else {
-            exoPlayerBuilder.setRenderersFactory(defaultRendererFactory);
-            exoPlayerBuilder.setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory));
+            mRenderers = defaultRendererFactory;
+            mSources = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
+            exoPlayerBuilder.setRenderersFactory(mRenderers);
+            exoPlayerBuilder.setMediaSourceFactory(mSources);
         }
 
         BufferLength bufferLength = userPreferences.get(UserPreferences.Companion.getBufferLength());
         DefaultLoadControl loadControl;
+        mBufferForPlayback = bufferLength == BufferLength.LARGE ? 2_500 : bufferLength == BufferLength.EXTRA_LARGE ? 5_000 : 1_000;
         if (bufferLength == BufferLength.LARGE) {
             loadControl = new DefaultLoadControl.Builder()
                     .setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
@@ -266,7 +296,8 @@ public class VideoManager {
         } else {
             loadControl = new DefaultLoadControl();
         }
-        exoPlayerBuilder.setLoadControl(loadControl);
+        mLoadControl = new BettsLoadControl(loadControl);
+        exoPlayerBuilder.setLoadControl(mLoadControl);
 
         exoPlayerBuilder.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -354,6 +385,8 @@ public class VideoManager {
 
     public void stopPlayback() {
         if (mExoPlayer != null) {
+            if (mChanging) endChange();
+            mHandoverStart = 0;
             mExoPlayer.stop();
 
             mExoPlayer.setTrackSelectionParameters(mExoPlayer.getTrackSelectionParameters()
@@ -399,35 +432,81 @@ public class VideoManager {
         Timber.i("Video path set to: %s", path);
 
         try {
-            // Add external subtitles
-            List<MediaItem.SubtitleConfiguration> subtitleConfigurations = new ArrayList<>();
-            for (MediaStream mediaStream : streamInfo.getMediaSource().getMediaStreams()) {
-                if (mediaStream.getType() != MediaStreamType.SUBTITLE) continue;
-
-                if (mediaStream.getDeliveryMethod() == SubtitleDeliveryMethod.EXTERNAL) {
-                    Uri subtitleUri = Uri.parse(api.createUrl(mediaStream.getDeliveryUrl(), Collections.emptyMap(), Collections.emptyMap(), true));
-                    MediaItem.SubtitleConfiguration subtitleConfiguration = new MediaItem.SubtitleConfiguration.Builder(subtitleUri)
-                            .setId("JF_EXTERNAL:" + String.valueOf(mediaStream.getIndex()))
-                            .setMimeType(VideoManagerHelperKt.getSubtitleMediaStreamCodec(mediaStream))
-                            .setLanguage(mediaStream.getLanguage())
-                            .setLabel(mediaStream.getDisplayTitle())
-                            .setSelectionFlags(getSubtitleSelectionFlags(mediaStream))
-                            .build();
-                    Timber.i("Adding subtitle track %s of type %s", subtitleConfiguration.uri, subtitleConfiguration.mimeType);
-                    subtitleConfigurations.add(subtitleConfiguration);
-                }
-            }
-
-            MediaItem mediaItem = new MediaItem.Builder()
-                    .setUri(Uri.parse(path))
-                    .setSubtitleConfigurations(subtitleConfigurations)
-                    .build();
-
-            mExoPlayer.setMediaItem(mediaItem);
+            mExoPlayer.setMediaItem(createMediaItem(api, streamInfo));
             mExoPlayer.prepare();
         } catch (IllegalStateException e) {
             Timber.e(e, "Unable to set video path.  Probably backing out.");
         }
+    }
+
+    public boolean canHandOver() {
+        return mHandover != null && isInitialized()
+                && (mExoPlayer.getPlaybackState() == Player.STATE_READY || mExoPlayer.getPlaybackState() == Player.STATE_BUFFERING);
+    }
+
+    /** Whether the position is going on by itself. */
+    public boolean isMoving() {
+        return isInitialized() && mExoPlayer.getPlayWhenReady() && mExoPlayer.getPlaybackState() == Player.STATE_READY;
+    }
+
+    public long getAhead() {
+        return isInitialized() ? mExoPlayer.getTotalBufferedDuration() : 0;
+    }
+
+    /** Loads another version from a place on, while this one keeps playing. */
+    public void prepareNext(ApiClient api, StreamInfo streamInfo, long at, boolean isHeavy, BettsHandover.Done done) {
+        // Two versions of a heavy file at once would take a lot of memory
+        long duration = mBufferForPlayback + (isHeavy ? 500 : 2_000);
+        mHandover.prepare(createMediaItem(api, streamInfo), at, duration, getAhead() < BettsHandoverTiming.LITTLE, done);
+    }
+
+    /** Goes on with the version that was prepared. The last picture stays on the screen until the first new one. */
+    public void startNext(long at) {
+        mChanging = true;
+        mHandoverStart = SystemClock.elapsedRealtime();
+        mExoPlayerView.setKeepContentOnPlayerReset(true);
+        mExoPlayer.setTrackSelectionParameters(mExoPlayer.getTrackSelectionParameters()
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .build());
+        if (!mHandover.use(at)) endChange();
+    }
+
+    private void endChange() {
+        mChanging = false;
+        if (mHandover != null) mHandover.settled();
+        mExoPlayerView.setKeepContentOnPlayerReset(false);
+    }
+
+    public void cancelNext() {
+        if (mHandover != null) mHandover.cancel();
+    }
+
+    @NonNull
+    private MediaItem createMediaItem(ApiClient api, StreamInfo streamInfo) {
+        // Add external subtitles
+        List<MediaItem.SubtitleConfiguration> subtitleConfigurations = new ArrayList<>();
+        for (MediaStream mediaStream : streamInfo.getMediaSource().getMediaStreams()) {
+            if (mediaStream.getType() != MediaStreamType.SUBTITLE) continue;
+
+            if (mediaStream.getDeliveryMethod() == SubtitleDeliveryMethod.EXTERNAL) {
+                Uri subtitleUri = Uri.parse(api.createUrl(mediaStream.getDeliveryUrl(), Collections.emptyMap(), Collections.emptyMap(), true));
+                MediaItem.SubtitleConfiguration subtitleConfiguration = new MediaItem.SubtitleConfiguration.Builder(subtitleUri)
+                        .setId("JF_EXTERNAL:" + String.valueOf(mediaStream.getIndex()))
+                        .setMimeType(VideoManagerHelperKt.getSubtitleMediaStreamCodec(mediaStream))
+                        .setLanguage(mediaStream.getLanguage())
+                        .setLabel(mediaStream.getDisplayTitle())
+                        .setSelectionFlags(getSubtitleSelectionFlags(mediaStream))
+                        .build();
+                Timber.i("Adding subtitle track %s of type %s", subtitleConfiguration.uri, subtitleConfiguration.mimeType);
+                subtitleConfigurations.add(subtitleConfiguration);
+            }
+        }
+
+        return new MediaItem.Builder()
+                .setUri(Uri.parse(streamInfo.getMediaUrl()))
+                .setSubtitleConfigurations(subtitleConfigurations)
+                .build();
     }
 
     private int offsetStreamIndex(int index, boolean adjustByAdding, @Nullable List<org.jellyfin.sdk.model.api.MediaStream> allStreams) {
@@ -613,6 +692,8 @@ public class VideoManager {
     private void releasePlayer() {
         _helper.setScreensaverLock(false);
         if (mExoPlayer != null) {
+            if (mHandover != null) mHandover.release();
+            mHandover = null;
             mExoPlayerView.setPlayer(null);
             mExoPlayer.release();
             mExoPlayer = null;

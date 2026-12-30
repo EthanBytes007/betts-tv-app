@@ -3,7 +3,11 @@
 . .github/screens/autolib.sh
 # The same title again, and going back to the original
 open "long harbor"; menu 1080p-movie; pick 0; sleep 9; sent "Auto"; key $BACK; sleep 6; key $OK; sleep 14; sent "again right away"
-menu original-to-auto; pick 1; sleep 9; sent "picked Original"; leave
+menu original-to-auto; pick 1; sleep 9; sent "picked Original"
+menu to-480p; pick 3; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "change-$i"; done; sleep 4; sent "picked 480p"; sleep 6
+menu back-to-original; pick 1; sleep 14; sent "picked Original again"
+menu paused; pick 2; sleep 1; key $OK; sleep 9; sent "picked 720p, then paused"; shot paused; key 126; sleep 6; sent "plays on"
+log; leave
 # A profile that the server may not convert for
 python3 - <<'PY'
 import json,urllib.request as u

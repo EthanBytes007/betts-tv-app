@@ -62,7 +62,7 @@ class BettsAutoWatch {
 		samples.addLast(Sample(now, ahead))
 		while (samples.size > 1 && now - samples.first().at > 10_000) samples.removeFirst()
 		val before = samples.first()
-		return !stalled && now - before.at >= 8_000 && ahead < 8_000 && left > ahead + 15_000 && ahead < before.ahead - 3_000
+		return !stalled && now - before.at >= 8_000 && ahead < BettsHandoverTiming.LITTLE && left > ahead + 15_000 && ahead < before.ahead - 3_000
 	}
 
 	/** Every second, with the place in the title up to where it is loaded. */

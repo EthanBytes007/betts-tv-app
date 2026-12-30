@@ -303,7 +303,7 @@
     <string name="betts_skip_forward" translatable="false">Forward %1$d seconds</string>
     <string name="betts_voice_search" translatable="false">Search by voice</string>
     <string name="betts_voice_nothing_heard" translatable="false">Didn’t catch that. Try again.</string>
-    <string name="betts_quality_only_original" translatable="false">The server can only play the original quality for this profile</string>
+    <string name="betts_quality_failed" translatable="false">The server couldn’t make this quality</string>
     <string name="betts_quality" translatable="false">Video quality</string>
     <string name="betts_quality_summary" translatable="false">Auto follows the internet speed. Original plays the file as it is. A title never gets more than its own quality.</string>
     <string name="betts_try_again" translatable="false">Try again</string>
