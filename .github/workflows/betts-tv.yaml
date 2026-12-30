@@ -11,7 +11,7 @@ on:
       version:
         description: Version to publish, such as 1.2.0 or 1.2.0-beta.1. Leave empty for a test build.
       notes:
-        description: What's new, in a few words. People see this on their TV.
+        description: What's new. People see this on their TV. Headings such as New and Fixed, with a line for each change that starts with •
 
 # Two at once could publish in the wrong order
 concurrency:
@@ -106,7 +106,7 @@ jobs:
         run: |
           # The app reads version.json to find out that there is a newer version
           python3 .github/release.py info out/betts-tv.apk "$JELLYFIN_VERSION" "$BETTS_VERSION_CODE" "$NOTES" | tee out/version.json
-          gh release create "$RELEASE" out/betts-tv.apk out/version.json --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --latest
+          gh release create "$RELEASE" out/betts-tv.apk out/version.json --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$(python3 .github/release.py page "$NOTES")" --latest
           .github/publish-files.sh apk "Betts.TV $JELLYFIN_VERSION, for a direct download" out/betts-tv.apk
       - name: Publish the beta
         if: env.BETA != ''
@@ -117,5 +117,5 @@ jobs:
           python3 .github/release.py info out/betts-tv.apk "$JELLYFIN_VERSION" "$BETTS_VERSION_CODE" "$NOTES" "$RELEASE" > beta-part.json
           python3 .github/release.py info out/betts-tv-normal.apk "$NORMAL" $((BETTS_VERSION_CODE + 1)) "" "$RELEASE" > normal-part.json
           jq -n --slurpfile beta beta-part.json --slurpfile normal normal-part.json '{beta: $beta[0], normal: $normal[0]}' | tee out/beta.json
-          gh release create "$RELEASE" out/betts-tv.apk out/betts-tv-normal.apk --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$NOTES" --prerelease --latest=false
+          gh release create "$RELEASE" out/betts-tv.apk out/betts-tv-normal.apk --target "$GITHUB_SHA" --title "Betts.TV $RELEASE" --notes "$(python3 .github/release.py page "$NOTES")" --prerelease --latest=false
           .github/publish-files.sh channels "What TVs on beta updates get" out/beta.json

@@ -50,12 +50,14 @@ fun BettsUpdatePrompt() {
 			BettsUpdater.State.Idle -> Unit
 			is BettsUpdater.State.Available -> if (BettsVersion.read(current.update.version) < BettsChannel.installed) Message(
 				title = "Go back to ${BettsLooks.settings.name} ${current.update.version}?",
-				text = "This takes the TV off the beta. You stay signed in and keep your settings.\n\nThe app closes to change versions, then you can open it again.",
+				text = "This takes the TV off the beta. You stay signed in and keep your settings.",
+				small = "The app closes to change versions, then ${if (updater.opensAgain) "opens again by itself." else "you can open it again."}",
 				action = "Go back" to { updater.install(current.update) },
 				other = "Later" to updater::later,
 			) else Message(
 				title = "${BettsLooks.settings.name} ${current.update.version} is ready",
-				text = listOfNotNull(current.update.notes, "The app closes to update, then you can open it again.").joinToString("\n\n"),
+				notes = readNotes(current.update.notes),
+				small = "The app closes to update, then ${if (updater.opensAgain) "opens again by itself." else "you can open it again."}",
 				action = "Update now" to { updater.install(current.update) },
 				other = "Later" to updater::later,
 			)
@@ -66,6 +68,14 @@ fun BettsUpdatePrompt() {
 					"On the next screen, turn on ${BettsLooks.settings.name}, then press Back. You only do this once.",
 				action = "Open the setting" to { updater.openPermission() },
 				other = "Later" to updater::later,
+			)
+
+			is BettsUpdater.State.OffersReopen -> Message(
+				title = "Open again after updates?",
+				text = "Android closes the app to update it. To let ${BettsLooks.settings.name} open again by itself, turn it on under Display over other apps, then press Back. " +
+					"It's only used for this, and you're only asked once.",
+				action = "Open the setting" to { updater.answerReopen(true) },
+				other = "No thanks" to { updater.answerReopen(false) },
 			)
 
 			is BettsUpdater.State.Downloading -> Message(title = "Downloading ${current.update.version}", progress = current.progress)
@@ -80,11 +90,26 @@ fun BettsUpdatePrompt() {
 	}
 }
 
+/** The changes under their headings. */
+@Suppress("MagicNumber")
+@Composable
+private fun Notes(notes: List<BettsNotes>) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+	for (part in notes) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		if (part.heading != null) Text(part.heading, color = BettsLooks.colors.lamp, fontSize = 14.sp, fontWeight = FontWeight.W600)
+		for (line in part.lines) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+			Text("•", color = Color(0x99FFFFFF), fontSize = 15.sp, lineHeight = 20.sp)
+			Text(line, color = Color(0xDBFFFFFF), fontSize = 15.sp, lineHeight = 20.sp)
+		}
+	}
+}
+
 @Suppress("MagicNumber")
 @Composable
 private fun Message(
 	title: String,
 	text: String? = null,
+	notes: List<BettsNotes> = emptyList(),
+	small: String? = null,
 	progress: Float? = null,
 	action: Pair<String, () -> Unit>? = null,
 	other: Pair<String, () -> Unit>? = null,
@@ -96,12 +121,14 @@ private fun Message(
 	Column(
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 		modifier = Modifier
-			.width(440.dp)
+			.width(500.dp)
 			.background(JellyfinTheme.colorScheme.surface, RoundedCornerShape(16.dp))
 			.padding(28.dp),
 	) {
 		Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 		if (text != null) Text(text, color = Color(0xDBFFFFFF), fontSize = 15.sp, lineHeight = 21.sp)
+		if (notes.isNotEmpty()) Notes(notes)
+		if (small != null) Text(small, color = Color(0x99FFFFFF), fontSize = 13.sp, lineHeight = 18.sp)
 		if (progress != null) {
 			Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0x59FFFFFF), CircleShape)) {
 				Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(BettsLooks.colors.lamp, CircleShape))

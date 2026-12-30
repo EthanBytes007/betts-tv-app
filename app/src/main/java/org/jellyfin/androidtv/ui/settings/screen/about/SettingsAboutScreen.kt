@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.betts.BettsBetaButton
+import org.jellyfin.androidtv.betts.BettsReopen
 import org.jellyfin.androidtv.betts.BettsUpdater
 import androidx.compose.runtime.collectAsState
 import org.jellyfin.androidtv.betts.BettsLooks
@@ -16,6 +17,8 @@ import android.content.ClipData
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.BuildConfig
@@ -83,6 +86,23 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 		}
 
 		if (!launchedFromLogin && currentUser?.policy?.isAdministrator == true) item { BettsBetaButton() }
+
+		if (!launchedFromLogin && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) item {
+			val context = LocalContext.current
+			val reopen = remember(context) { BettsReopen(context.applicationContext) }
+			var allowed by remember { mutableStateOf(reopen.allowed) }
+			LifecycleResumeEffect(reopen) {
+				allowed = reopen.allowed
+				onPauseOrDispose { }
+			}
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) },
+				headingContent = { Text("Open again after updates") },
+				captionContent = { Text(if (allowed) "On" else "Off. Needs Display over other apps") },
+				onClick = { reopen.openSetting() },
+				modifier = Modifier.focusKey("reopen")
+			)
+		}
 
 		item {
 			val heading = stringResource(R.string.pref_device_model)

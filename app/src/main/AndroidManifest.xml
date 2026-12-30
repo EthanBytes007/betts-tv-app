@@ -17,6 +17,9 @@
     <!-- Installing its own updates, after asking -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Opening again after an update, once someone has allowed it -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Search permissions (voice to text) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -105,6 +108,14 @@
             android:authorities="${applicationId}.integration.provider.ImageProvider"
             android:exported="true"
             android:initOrder="10" />
+
+        <receiver
+            android:name=".betts.BettsReopen$Receiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Authentication -->
         <activity

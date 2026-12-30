@@ -1,6 +1,7 @@
 """Helps the Betts.TV workflow publish.
 
 release.py check <version> <branch>   stops a version that TVs wouldn't take, and prints the settings for the build
+release.py page <notes>   the notes as Markdown
 release.py info <apk> <version> <code> <notes> [tag]   prints what a TV needs to know about an app file
 """
 import hashlib, json, os, re, sys, urllib.error, urllib.request
@@ -39,8 +40,18 @@ def check(version, branch, code, normal, early):
     return None
 
 
+def page(notes):
+    """The notes for the release's page on GitHub. TVs get them as they were written."""
+    lines = [line.strip() for line in notes.splitlines() if line.strip()]
+    if not any(line.startswith("•") for line in lines):
+        return notes
+    return "\n".join("- " + line[1:].strip() if line.startswith("•") else f"\n### {line}\n" for line in lines).strip()
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "check":
+    if sys.argv[1] == "page":
+        print(page(sys.argv[2]))
+    elif sys.argv[1] == "check":
         version, branch = sys.argv[2].removeprefix("v"), sys.argv[3]
         # Two for each run: a beta comes with the normal version to go back to
         code = 2_000_000 + 2 * int(os.environ["GITHUB_RUN_NUMBER"])

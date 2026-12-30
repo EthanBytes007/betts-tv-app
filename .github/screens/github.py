@@ -34,4 +34,4 @@ elif step == "versions":  # what .github/release.py says about real releases, wi
         shutil.copy(sys.argv[3], "fake/release/betts-tv.apk"); json.dump(info("fake/release/betts-tv.apk", sys.argv[4], sys.argv[5], "Test notes for everyone."), open("fake/release/version.json", "w"))
     else:
         shutil.copy(sys.argv[3], "fake/download/v-beta/betts-tv.apk"); shutil.copy(sys.argv[6], "fake/download/v-beta/betts-tv-normal.apk")
-        json.dump({"beta": info("fake/download/v-beta/betts-tv.apk", sys.argv[4], sys.argv[5], "Test notes for the beta.", "v-beta"), "normal": info("fake/download/v-beta/betts-tv-normal.apk", sys.argv[7], sys.argv[8], "", "v-beta")}, open("fake/beta.json", "w"))
+        json.dump({"beta": info("fake/download/v-beta/betts-tv.apk", sys.argv[4], sys.argv[5], "New\n• Voice search understands your library’s titles\n• Player buttons show their names\n\nImproved\n• Quality choices are Original, 4K, 1080p and so on\n\nFixed\n• A title’s page keeps the audio picked in the player", "v-beta"), "normal": info("fake/download/v-beta/betts-tv-normal.apk", sys.argv[7], sys.argv[8], "", "v-beta")}, open("fake/beta.json", "w"))

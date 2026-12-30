@@ -93,6 +93,9 @@ class BettsUpdater(private val context: Context) {
 
 		/** Android needs to be told once that this app may install updates. */
 		data class NeedsPermission(val update: BettsUpdate) : State
+
+		/** Asks once whether the app may open again by itself afterwards. */
+		data class OffersReopen(val update: BettsUpdate) : State
 		data class Downloading(val update: BettsUpdate, val progress: Float) : State
 		data class Installing(val update: BettsUpdate) : State
 		data class Failed(val update: BettsUpdate, val message: String) : State
@@ -108,6 +111,9 @@ class BettsUpdater(private val context: Context) {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private var job: Job? = null
 	private val folder = File(context.cacheDir, "update")
+
+	private val reopen = BettsReopen(context)
+	val opensAgain get() = reopen.allowed
 
 	private val _state = MutableStateFlow<State>(State.Idle)
 	val state = _state.asStateFlow()
@@ -167,6 +173,7 @@ class BettsUpdater(private val context: Context) {
 			State.Idle -> null
 			is State.Available -> update
 			is State.NeedsPermission -> update
+			is State.OffersReopen -> update
 			is State.Downloading -> update
 			is State.Installing -> update
 			is State.Failed -> update
@@ -180,6 +187,10 @@ class BettsUpdater(private val context: Context) {
 	private suspend fun run(update: BettsUpdate) {
 		if (!context.packageManager.canInstall()) {
 			_state.value = State.NeedsPermission(update)
+			return
+		}
+		if (reopen.shouldAsk) {
+			_state.value = State.OffersReopen(update)
 			return
 		}
 
@@ -215,9 +226,17 @@ class BettsUpdater(private val context: Context) {
 		}
 	}
 
+	/** The answer to [State.OffersReopen]. The update goes on either way, after the setting has been closed. */
+	fun answerReopen(yes: Boolean) {
+		val update = (_state.value as? State.OffersReopen)?.update ?: return
+		reopen.asked()
+		if (!yes || !reopen.openSetting()) install(update)
+	}
+
 	fun resumeIfAllowed() {
 		val state = _state.value
 		if (state is State.NeedsPermission && context.packageManager.canInstall()) install(state.update)
+		if (state is State.OffersReopen && !reopen.shouldAsk) install(state.update)
 	}
 
 	private fun android.content.pm.PackageManager.canInstall() =
@@ -294,6 +313,7 @@ class BettsUpdater(private val context: Context) {
 
 			private fun finish(state: State) {
 				context.unregisterReceiver(this)
+				reopen.cancel()
 				file.delete()
 				// Back may have closed the message already
 				if (_state.value !is State.Idle) _state.value = state
@@ -319,6 +339,7 @@ class BettsUpdater(private val context: Context) {
 			// Android fills in the result, so this one has to be changeable
 			val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
 			val answer = PendingIntent.getBroadcast(context, id, Intent(action).setPackage(context.packageName), flags)
+			reopen.expect()
 			session.commit(answer.intentSender)
 		}
 	}
