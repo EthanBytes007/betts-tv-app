@@ -9,6 +9,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.add
 import androidx.fragment.app.commit
 import androidx.fragment.app.replace
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -67,7 +69,8 @@ class ServerAddFragment : Fragment() {
 			binding.address.requestFocus()
 		}
 
-		startupViewModel.state.onEach { state ->
+		// Only while the page is there. An answer can come when someone has already left it
+		startupViewModel.state.flowWithLifecycle(viewLifecycleOwner.lifecycle, Lifecycle.State.STARTED).onEach { state ->
 			when (state) {
 				is ConnectingState -> {
 					// Disable form
@@ -104,7 +107,7 @@ class ServerAddFragment : Fragment() {
 
 				null -> Unit
 			}
-		}.launchIn(lifecycleScope)
+		}.launchIn(viewLifecycleOwner.lifecycleScope)
 	}
 
 	override fun onDestroyView() {

@@ -125,8 +125,9 @@ class ServerFragment : Fragment() {
 
 		onServerChange(server)
 
-		lifecycleScope.launch {
-			lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+		// Tied to the view. The answer can come when someone has already gone on to the password
+		viewLifecycleOwner.lifecycleScope.launch {
+			viewLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				val updated = startupViewModel.updateServer(server)
 				if (updated) startupViewModel.getServer(server.id)?.let(::onServerChange)
 			}
@@ -156,6 +157,8 @@ class ServerFragment : Fragment() {
 	}
 
 	private fun onServerChange(server: Server) {
+		val binding = _binding ?: return
+
 		binding.loginDisclaimer.text = server.loginDisclaimer?.let { markdownRenderer.toMarkdownSpanned(it) }
 
 		binding.serverButton.apply {
