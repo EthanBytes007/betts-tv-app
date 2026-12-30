@@ -47,6 +47,9 @@ class BettsAuto(
 	private var failures = 0
 	private var streamBefore: BettsStream? = null
 	private var savedBefore = ""
+
+	/** While the next version is still being prepared, [streamBefore] is what plays. */
+	private var isChanging = false
 	private var picture: BettsPicture? = null
 	private var owner: LifecycleOwner? = null
 	private var job: Job? = null
@@ -88,8 +91,9 @@ class BettsAuto(
 			title = title?.copy(saved = saved)
 			canConvert = true
 			failures = 0
-			val isSame = next == stream
+			val isSame = next == streamBefore
 			set(next, "picked")
+			isChanging = !isSame
 			if (isSame) same.run() else change.run()
 		}
 		if (!isAuto) return settle(picture.stream(saved))
@@ -98,12 +102,13 @@ class BettsAuto(
 	}
 
 	private fun remember() {
-		streamBefore = stream
+		if (!isChanging) streamBefore = stream
 		savedBefore = saved
 	}
 
 	/** The change to another quality didn't work out, and what was playing still does. */
 	fun undo() {
+		isChanging = false
 		stream = streamBefore ?: return
 		failures++
 		if (savedBefore != saved) {
@@ -137,6 +142,7 @@ class BettsAuto(
 	/** The player closes. The next time starts with a fresh look at the connection. */
 	fun end() {
 		stop()
+		isChanging = false
 		title = null
 		picture = null
 		stream = null
@@ -194,6 +200,7 @@ class BettsAuto(
 	fun follow(player: ExoPlayer, converting: Boolean, restart: Runnable) {
 		stop()
 		this.converting = converting
+		isChanging = false
 		val picture = picture ?: return
 		if (!isAuto || !canConvert || !mayConvert) return
 
@@ -252,6 +259,7 @@ class BettsAuto(
 		stop()
 		remember()
 		set(next, why)
+		isChanging = true
 		restart.run()
 	}
 

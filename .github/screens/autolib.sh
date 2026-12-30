@@ -9,11 +9,18 @@ AUTH='MediaBrowser Client="t", Device="t", DeviceId="t", Version="1"'
 r=u.Request("http://localhost:8096/Users/AuthenticateByName",method="POST",data=b'{"Username":"tester","Pw":"test1234"}',headers={"Content-Type":"application/json","Authorization":AUTH})
 k=json.load(u.urlopen(r))["AccessToken"]
 for s in json.load(u.urlopen(u.Request("http://localhost:8096/Sessions",headers={"Authorization":AUTH+f', Token="{k}"'}))):
-    if s.get("NowPlayingItem"): t=s.get("TranscodingInfo") or {}; print(s["NowPlayingItem"]["Name"], s["PlayState"].get("PlayMethod"), t.get("Width"), "x", t.get("Height"), t.get("Bitrate"), "at", s["PlayState"].get("PositionTicks",0)//10**7, "s")
+    if s.get("NowPlayingItem"): t=s.get("TranscodingInfo") or {}; print(s["NowPlayingItem"]["Name"], s["PlayState"].get("PlayMethod"), t.get("Width"), "x", t.get("Height"), t.get("Bitrate"), "audio", s["PlayState"].get("AudioStreamIndex"), "subtitles", s["PlayState"].get("SubtitleStreamIndex"), "at", s["PlayState"].get("PositionTicks",0)//10**7, "s")
 PY
 )"; }
 log() { adb logcat -d | grep -oE "Auto: .*" | sed "s/^/STEP log /"; }
 open() { adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $A --es query "$1" >/dev/null; sleep 14; key $OK; sleep 9; key $OK; sleep 14; }
+to_button() { # goes to a button of the player by its name
+  sleep 5; key $OK; sleep 1; key $DOWN; dump
+  for t in $(seq 14); do python3 -c "
+import re,sys
+for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
+    if 'focused=\"true\"' in n and re.search(sys.argv[1],n): sys.exit(0)
+sys.exit(1)" "$1" && return; key $RIGHT; dump; done; echo "STEP no button $1"; }
 menu() { # opens the quality menu of what is playing
   sleep 6; key $OK; sleep 1; key $DOWN; dump
   for t in $(seq 14); do python3 -c "

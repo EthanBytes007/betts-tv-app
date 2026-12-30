@@ -730,7 +730,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             followConnection();
         }
 
-        PlaybackControllerHelperKt.applyMediaSegments(this, item, () -> {
+        PlaybackControllerHelperKt.applyMediaSegments(this, item, true, () -> {
             // Set video start delay
             long videoStartDelay = userPreferences.getValue().get(UserPreferences.Companion.getVideoStartDelay());
             if (videoStartDelay > 0) {
@@ -939,7 +939,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (quality == auto.getValue().picked(getCurrentMediaSource())) return;
         // The menu pauses, and whoever picked something wants to go on
         if (isPaused()) play(mCurrentPosition);
-        auto.getValue().pick(mFragment, quality, this::changeStream, this::followConnection);
+        auto.getValue().pick(mFragment, quality, this::changeStream, () -> {
+            // Back to what plays already, before the other one was there
+            cancelNext();
+            followConnection();
+        });
     }
 
     private void followConnection() {
@@ -1075,20 +1079,20 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mVideoManager.startNext(next.at);
         playbackManager.getValue().stopEncoding(before);
         // The player forgets these with the old version
-        PlaybackControllerHelperKt.applyMediaSegments(this, getCurrentlyPlayingItem(), () -> null);
+        PlaybackControllerHelperKt.applyMediaSegments(this, getCurrentlyPlayingItem(), false, () -> null);
         followConnection();
     }
 
     /** What is playing just goes on. */
     private void nextFailed() {
         if (mNext == null) return;
-        if (mNext.info != null) playbackManager.getValue().stopEncoding(mNext.info);
         cancelNext();
         auto.getValue().undo();
         followConnection();
     }
 
     private void cancelNext() {
+        if (mNext != null && mNext.info != null) playbackManager.getValue().stopEncoding(mNext.info);
         mNext = null;
         if (mHandler != null) mHandler.removeCallbacks(mNextCheck);
         if (mVideoManager != null) mVideoManager.cancelNext();

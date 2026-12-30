@@ -174,12 +174,14 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 fun PlaybackController.applyMediaSegments(
 	item: BaseItemDto,
+	isNew: Boolean,
 	callback: () -> Unit,
 ) {
 	val mediaSegmentRepository by fragment.inject<MediaSegmentRepository>()
 
 	fragment?.viewLifecycleOwnerLiveData?.value?.lifecycleScope?.launch {
-		fragment?.clearSkipOverlay()
+		// A button to skip that is there stays there when only the quality changes
+		if (isNew) fragment?.clearSkipOverlay()
 		val mediaSegments = runCatching {
 			mediaSegmentRepository.getSegmentsForItem(item)
 		}.getOrNull().orEmpty()
