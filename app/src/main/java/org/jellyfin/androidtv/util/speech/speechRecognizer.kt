@@ -98,7 +98,7 @@ fun rememberSpeechRecognizer(
 
 			override fun onError(error: Int) {
 				when (error) {
-					SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> status = SpeechRecognizerStatus.PermissionDenied(true)
+					SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> emitError(SpeechRecognizerStatus.PermissionDenied(true))
 
 					SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
 					SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> emitError(SpeechRecognizerStatus.Unavailable)

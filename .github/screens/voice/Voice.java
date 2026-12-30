@@ -22,6 +22,7 @@ public class Voice extends RecognitionService {
 
     @Override protected void onStartListening(Intent intent, Callback callback) {
         int now = turn++;
+        android.util.Log.i("TestVoice", "asked to listen, turn " + now);
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 callback.readyForSpeech(new Bundle());

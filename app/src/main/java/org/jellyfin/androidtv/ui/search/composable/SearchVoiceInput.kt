@@ -54,10 +54,7 @@ fun SearchVoiceInput(
 		onError = { status ->
 			val string = when (status) {
 				is SpeechRecognizerStatus.Error -> R.string.speech_error_unknown
-				is SpeechRecognizerStatus.PermissionDenied -> when {
-					!status.canRequest -> R.string.speech_error_no_permission
-					else -> null
-				}
+				is SpeechRecognizerStatus.PermissionDenied -> R.string.speech_error_no_permission
 
 				SpeechRecognizerStatus.Unavailable -> R.string.speech_error_unavailable
 				SpeechRecognizerStatus.NothingHeard -> R.string.betts_voice_nothing_heard

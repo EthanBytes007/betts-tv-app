@@ -75,6 +75,8 @@ fun SearchTextInput(
 				val direction = when (event.key) {
 					Key.DirectionUp -> FocusDirection.Up
 					Key.DirectionDown -> FocusDirection.Down
+					// To the microphone, once the cursor can't go further
+					Key.DirectionLeft if onVoice != null && query.selection.collapsed && query.selection.start == 0 -> FocusDirection.Left
 					else -> return@onPreviewKeyEvent false
 				}
 				// Holding Up, or pressing it quickly, stops here instead of at the buttons above
