@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -14,6 +15,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import timber.log.Timber
@@ -31,9 +33,13 @@ class BettsAuto(
 	private val preferences: UserPreferences,
 	private val speed: BettsSpeed,
 ) {
+	/** What the stream was chosen for. Anything else has to be chosen again, also after a change in the settings. */
+	private data class Title(val item: UUID, val picture: BettsPicture?, val saved: String)
+
 	private val handler = Handler(Looper.getMainLooper())
 	private var watch = BettsAutoWatch()
-	private var item: UUID? = null
+	private var title: Title? = null
+	private var canConvert = true
 	private var picture: BettsPicture? = null
 	private var owner: LifecycleOwner? = null
 	private var job: Job? = null
@@ -49,17 +55,47 @@ class BettsAuto(
 
 	fun options(source: MediaSourceInfo?): List<BettsPicture.Option> {
 		val now = stream?.let { if (it.quality == BettsQuality.ORIGINAL) picture?.label else it.quality.label }
-		val options = BettsPicture.of(source)?.options(saved) ?: listOf(BettsQuality.AUTO, BettsQuality.ORIGINAL).map { BettsPicture.Option(it, it.label) }
+		// Nothing is known about live TV, so everything but Auto is there
+		val options = BettsPicture.of(source)?.options(saved) ?: BettsQuality.entries.minus(BettsQuality.AUTO).map { BettsPicture.Option(it, it.label) }
 		return options.map { if (it.quality == BettsQuality.AUTO && isAuto && now != null) it.copy(label = "${it.label} ($now)") else it }
 	}
 
 	fun picked(source: MediaSourceInfo?): BettsQuality =
-		BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it == BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
+		BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
 
-	/** Picked in the player. */
-	fun pick(quality: BettsQuality) {
+	/** Picked in the player. Whether the video has to start again, which isn't so when it already plays like that. */
+	fun pick(quality: BettsQuality): Boolean {
 		preferences[UserPreferences.maxBitrate] = quality.megabits
-		item = null
+		val next = if (isAuto) speed.known?.let { picture?.best(it) } else picture?.stream(saved)
+		val same = next != null && next == stream
+		title = if (same) title?.copy(saved = saved) else null
+		return !same
+	}
+
+	/**
+	 * The server may not convert videos for this profile, and then gives nothing for a lower quality.
+	 * Whether there's still the original to try.
+	 */
+	fun fallBack(): Boolean {
+		val picture = picture ?: return false
+		if (stream == null || stream?.quality == BettsQuality.ORIGINAL) return false
+		canConvert = false
+		if (!isAuto) {
+			preferences[UserPreferences.maxBitrate] = BettsQuality.ORIGINAL.megabits
+			title = title?.copy(saved = saved)
+			Toast.makeText(context, R.string.betts_quality_only_original, Toast.LENGTH_LONG).show()
+		}
+		set(picture.original(), "since the server gives nothing else")
+		return true
+	}
+
+	/** The player closes. The next time starts with a fresh look at the connection. */
+	fun end() {
+		stop()
+		title = null
+		picture = null
+		stream = null
+		owner = null
 	}
 
 	/** Measures ahead of time, while a title's page is open, so that Play doesn't have to wait for it. */
@@ -69,13 +105,14 @@ class BettsAuto(
 
 	/** Settles the quality before a title starts, then calls [ready]. Only Auto may need a moment, to measure. */
 	fun choose(owner: LifecycleOwner, item: UUID, source: MediaSourceInfo?, ready: Runnable) {
-		job?.cancel()
+		stop()
 		this.owner = owner
 		val picture = BettsPicture.of(source)
-		val same = item == this.item && picture == this.picture
+		val title = Title(item, picture, saved)
 		this.picture = picture
-		if (!same) {
-			this.item = item
+		if (title != this.title) {
+			this.title = title
+			canConvert = true
 			watch = BettsAutoWatch()
 			stream = if (picture == null || isAuto) null else picture.stream(saved)
 		}
@@ -101,7 +138,7 @@ class BettsAuto(
 		stop()
 		this.converting = converting
 		val picture = picture ?: return
-		if (!isAuto) return
+		if (!isAuto || !canConvert) return
 
 		watch.starts(SystemClock.elapsedRealtime())
 		var lastPosition = -1L
@@ -122,15 +159,18 @@ class BettsAuto(
 		val current = stream ?: return
 		val ahead = player.totalBufferedDuration
 		val left = if (player.duration == C.TIME_UNSET) Long.MAX_VALUE else player.duration - position
+		// Faster playback needs the video sooner
+		val pace = player.playbackParameters.speed.coerceAtLeast(1f)
 		watch.loadedTo(now, position + ahead)
 
 		if (watch.isSlow(now, player.playbackState == Player.STATE_BUFFERING, ahead, left, converting)) {
-			val seen = DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate / 1_000_000f
+			val seen = DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate / 1_000_000f / pace
 			// How fast this title itself came in says more. A short outage shouldn't mean the worst picture right away.
-			val rate = (watch.loadRate() ?: 0.8f).coerceIn(0.25f, 0.8f)
+			val rate = (watch.loadRate()?.div(pace) ?: 0.8f).coerceIn(0.25f, 0.8f)
 			val estimate = minOf(seen, current.megabits * rate)
 			val next = picture.best(estimate)
-			speed.learn(estimate)
+			// Good enough for now, but the next title should find out for itself
+			speed.forget()
 			if (next.megabits < current.megabits * 0.95f) {
 				watch.wentDown(now)
 				change(next, "down, $estimate Mbps with $ahead ms ready", restart)
@@ -138,10 +178,13 @@ class BettsAuto(
 				// Already the lowest there is
 				watch.jumped(now)
 			}
-		} else if (current.quality != BettsQuality.ORIGINAL && job?.isActive != true && watch.mayRise(now, ahead)) {
+		} else if (current.quality == BettsQuality.ORIGINAL) {
+			// So that the next episode doesn't have to wait for a measurement
+			if (ahead > ENOUGH_AHEAD_MS) speed.confirm()
+		} else if (left > WORTH_IT_MS && job?.isActive != true && watch.mayRise(now, ahead)) {
 			job = owner?.lifecycleScope?.launch {
 				val measured = speed.measureAgain() ?: return@launch
-				val next = picture.best(measured * 0.85f)
+				val next = picture.best(measured * 0.85f / pace)
 				val better = next.quality < current.quality || next.megabits > current.megabits * 1.5f
 				if (better && stream == current && loop != null && player.playWhenReady) change(next, "up, $measured Mbps", restart)
 			}
@@ -167,5 +210,9 @@ class BettsAuto(
 	private companion object {
 		const val EVERY_MS = 1_000L
 		const val JUMP_MS = 4_000L
+		const val ENOUGH_AHEAD_MS = 20_000L
+
+		/** With less than this to go, a better picture isn't worth the interruption. */
+		const val WORTH_IT_MS = 180_000L
 	}
 }

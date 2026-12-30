@@ -18,6 +18,10 @@ class BettsPictureTests : FunSpec({
 		labels(720, 576, 2f) shouldContainExactly listOf("Auto", "Original (576p)", "360p")
 		labels(480, 360, null) shouldContainExactly listOf("Auto", "Original (360p)")
 	}
+	test("Upright videos from a phone") {
+		labels(1080, 1920, 15f) shouldContainExactly listOf("Auto", "Original (1080p)", "720p", "480p", "360p")
+		BettsPicture(720, 1280, 5f).quality shouldBe BettsQuality.HD
+	}
 	test("Sizes in between, and files much heavier than they need to be") {
 		labels(2560, 1440, 12f) shouldContainExactly listOf("Auto", "Original (1440p)", "1080p", "720p", "480p", "360p")
 		labels(1920, 1080, 32f) shouldContainExactly listOf("Auto", "Original (1080p)", "1080p, less data", "720p", "480p", "360p")

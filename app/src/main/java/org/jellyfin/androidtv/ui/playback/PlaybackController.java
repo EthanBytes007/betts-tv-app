@@ -645,6 +645,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mCurrentStreamInfo = response;
         mCurrentOptions.setMediaSourceId(response.getMediaSource().getId());
 
+        if (response.getMediaUrl() == null && auto.getValue().fallBack()) {
+            stop();
+            play(position);
+            return;
+        }
+
         if (response.getMediaUrl() == null) {
             // If baking subtitles doesn't work (e.g. no permissions to transcode), disable them
             if (response.getSubtitleDeliveryMethod() == SubtitleDeliveryMethod.ENCODE && (response.getMediaSource().getDefaultSubtitleStreamIndex() == null || response.getMediaSource().getDefaultSubtitleStreamIndex() != -1)) {
@@ -706,7 +712,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         if (mVideoManager != null) {
             mVideoManager.setMediaStreamInfo(api.getValue(), response);
-            auto.getValue().follow(mVideoManager.mExoPlayer, response.getPlayMethod() == PlayMethod.TRANSCODE, this::refreshStream);
+            followConnection();
         }
 
         PlaybackControllerHelperKt.applyMediaSegments(this, item, () -> {
@@ -915,8 +921,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     public void changeQuality(BettsQuality quality) {
         if (quality == auto.getValue().picked(getCurrentMediaSource())) return;
-        auto.getValue().pick(quality);
-        refreshStream();
+        if (auto.getValue().pick(quality)) refreshStream();
+        else followConnection();
+    }
+
+    private void followConnection() {
+        if (!hasInitializedVideoManager() || mCurrentStreamInfo == null) return;
+        auto.getValue().follow(mVideoManager.mExoPlayer, mCurrentStreamInfo.getPlayMethod() == PlayMethod.TRANSCODE, this::refreshStream);
     }
 
     public void refreshStream() {
@@ -932,6 +943,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             mFragment.closePlayer();
         }
         stop();
+        auto.getValue().end();
         if (mVideoManager != null)
             mVideoManager.destroy();
         mFragment = null;

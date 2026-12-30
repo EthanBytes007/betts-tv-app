@@ -1,66 +1,96 @@
 package org.jellyfin.androidtv.betts
 
 import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 import timber.log.Timber
 
 /** How fast the connection to the server is, in megabits per second. */
+@OptIn(UnstableApi::class)
 @Suppress("MagicNumber")
-class BettsSpeed(private val api: ApiClient) {
+class BettsSpeed(private val api: ApiClient, private val http: HttpDataSource.Factory) {
+	private data class Known(val megabits: Float, val server: String?, val at: Long)
+
 	private val measuring = Mutex()
-	private var last: Float? = null
-	private var lastAt = 0L
 
-	/** The last known speed, unless it's too old to rely on. */
-	val known get() = last?.takeIf { SystemClock.elapsedRealtime() - lastAt < KEEP_MS }
+	@Volatile
+	private var last: Known? = null
 
-	/** Learned while something was playing. */
-	fun learn(megabits: Float) {
-		last = megabits
-		lastAt = SystemClock.elapsedRealtime()
+	/** The last known speed, unless it's too old or from another server. */
+	val known get() = last?.takeIf { it.server == api.baseUrl && SystemClock.elapsedRealtime() - it.at < KEEP_MS }?.megabits
+
+	/** It still does what it did. */
+	fun confirm() {
+		if (known != null) last = last?.copy(at = SystemClock.elapsedRealtime())
+	}
+
+	fun forget() {
+		last = null
 	}
 
 	suspend fun knownOrMeasured(): Float? = measuring.withLock { known ?: measure() }
 
 	suspend fun measureAgain(): Float? = measuring.withLock { measure() }
 
-	/** Downloads a little from the server, and more when that was too quick to say anything. */
+	/** Downloads from the server for a moment. Nothing is kept, since a TV has little memory. */
 	private suspend fun measure(): Float? = withContext(Dispatchers.IO) {
-		var speed: Float? = null
-		for (size in SIZES) {
-			val start = SystemClock.elapsedRealtime()
-			val done = try {
-				withTimeoutOrNull(LONGEST_MS) { api.mediaInfoApi.getBitrateTestBytes(size).content.size }
-			} catch (e: CancellationException) {
-				throw e
-			} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-				Timber.w(e, "Unable to measure the connection")
-				break
-			}
-			val took = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1)
-			val megabits = size * 8f / 1000f / took
-			// Not even done in time, so it's slower than this
-			if (done == null) {
-				speed = minOf(speed ?: megabits, megabits) * 0.8f
-				break
-			}
-			speed = maxOf(speed ?: 0f, megabits)
-			if (took > ENOUGH_MS) break
+		val meter = BettsMeter()
+		val source = http.createDataSource()
+		try {
+			withTimeoutOrNull(LONGEST_MS) { runInterruptible { download(source, meter) } }
+		} catch (e: CancellationException) {
+			throw e
+		} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+			ensureActive()
+			Timber.w(e, "Unable to measure the connection")
+		} finally {
+			runCatching { source.close() }
 		}
-		Timber.i("Auto: the connection does %s Mbps", speed)
-		speed?.also(::learn)
+		meter.megabits.also { megabits ->
+			Timber.i("Auto: the connection does %s Mbps", megabits)
+			if (megabits != null) last = Known(megabits, api.baseUrl, SystemClock.elapsedRealtime())
+		}
+	}
+
+	private fun download(source: HttpDataSource, meter: BettsMeter) {
+		val authorization = AuthorizationHeaderBuilder.buildHeader(
+			clientName = api.clientInfo.name,
+			clientVersion = api.clientInfo.version,
+			deviceId = api.deviceInfo.id,
+			deviceName = api.deviceInfo.name,
+			accessToken = api.accessToken,
+		)
+		source.open(
+			DataSpec.Builder()
+				.setUri(api.mediaInfoApi.getBitrateTestBytesUrl(MOST_BYTES).toUri())
+				.setHttpRequestHeaders(mapOf("Authorization" to authorization))
+				.build()
+		)
+		val buffer = ByteArray(64 * 1024)
+		do {
+			val count = source.read(buffer, 0, buffer.size)
+			if (count > 0) meter.add(SystemClock.elapsedRealtime(), count)
+		} while (count != C.RESULT_END_OF_INPUT && meter.duration < ENOUGH_MS)
 	}
 
 	private companion object {
-		val SIZES = listOf(300_000, 3_000_000, 12_000_000)
-		const val ENOUGH_MS = 700L
+		const val MOST_BYTES = 20_000_000
+		const val ENOUGH_MS = 1_800L
 		const val LONGEST_MS = 5_000L
 		const val KEEP_MS = 600_000L
 	}

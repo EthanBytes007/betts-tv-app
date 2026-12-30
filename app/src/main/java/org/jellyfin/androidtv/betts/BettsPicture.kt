@@ -14,22 +14,26 @@ data class BettsStream(val quality: BettsQuality, val megabits: Float) {
 data class BettsPicture(val width: Int, val height: Int, val megabits: Float?) {
 	data class Option(val quality: BettsQuality, val label: String)
 
+	/** Videos from a phone may stand upright. */
+	private val long = maxOf(width, height)
+	private val short = minOf(width, height)
+
 	/** The closest size in the list. Wide movies have fewer lines and old shows are narrow, so either side counts. */
 	val quality = when {
-		width > 2600 || height > 1500 -> BettsQuality.UHD
-		width > 1400 || height > 800 -> BettsQuality.FULL_HD
-		width > 1000 || height > 580 -> BettsQuality.HD
-		width > 660 || height > 400 -> BettsQuality.SD
+		long > 2600 || short > 1500 -> BettsQuality.UHD
+		long > 1400 || short > 800 -> BettsQuality.FULL_HD
+		long > 1000 || short > 580 -> BettsQuality.HD
+		long > 660 || short > 400 -> BettsQuality.SD
 		else -> BettsQuality.LOW
 	}
 
-	private val isBetween = quality == BettsQuality.FULL_HD && (width > 2200 || height > 1200)
+	private val isBetween = quality == BettsQuality.FULL_HD && (long > 2200 || short > 1200)
 
 	val label = when {
-		width > 6000 -> "8K"
+		long > 6000 -> "8K"
 		isBetween -> "1440p"
-		quality == BettsQuality.SD && height > 500 -> "576p"
-		quality == BettsQuality.LOW && height in 1..300 -> "240p"
+		quality == BettsQuality.SD && short > 500 -> "576p"
+		quality == BettsQuality.LOW && short in 1..300 -> "240p"
 		else -> quality.label
 	}
 

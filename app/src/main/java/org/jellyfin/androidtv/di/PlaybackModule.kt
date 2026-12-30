@@ -45,7 +45,7 @@ val playbackModule = module {
 	single<MediaManager> { RewriteMediaManager(get(), get()) }
 
 	single { BettsTracks() }
-	single { BettsSpeed(get()) }
+	single { BettsSpeed(get(), get()) }
 	single { BettsAuto(androidContext(), get(), get()) }
 	single { BettsThemeMusic(androidContext(), get(), get(), get(), get()) }
 	single { PlaybackLauncher(get(), get(), get(), get(), get(), get()) }
