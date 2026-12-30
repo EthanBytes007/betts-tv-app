@@ -293,6 +293,14 @@
     <string name="betts_change_search" translatable="false">Change search</string>
     <string name="betts_search_failed" translatable="false">Search isn’t working right now</string>
     <string name="betts_search_failed_tip" translatable="false">The server didn’t answer. Try again in a moment.</string>
+    <string name="betts_listening" translatable="false">Listening…</string>
+    <string name="betts_player_subtitles" translatable="false">Subtitles</string>
+    <string name="betts_player_quality" translatable="false">Quality</string>
+    <string name="betts_player_speed" translatable="false">Speed</string>
+    <string name="betts_player_previous" translatable="false">Previous</string>
+    <string name="betts_player_next" translatable="false">Next</string>
+    <string name="betts_skip_back" translatable="false">Back %1$d seconds</string>
+    <string name="betts_skip_forward" translatable="false">Forward %1$d seconds</string>
     <string name="betts_voice_search" translatable="false">Search by voice</string>
     <string name="betts_voice_nothing_heard" translatable="false">Didn’t catch that. Try again.</string>
     <string name="betts_quality" translatable="false">Video quality</string>

@@ -24,7 +24,7 @@ grep -q "Search by voice" u.xml && echo "CHECK microphone shown: yes" || echo "C
 # The page's own microphone button
 key $BACK; sleep 2; dump; grep -q 'class="android.widget.EditText"' u.xml || { key $UP $UP $RIGHT $RIGHT $OK; sleep 5; key $BACK; }
 key $LEFT; sleep 1; key $OK; sleep 1; shot listening; sleep 8; texts "said copper sky"; shot said
-grep -q 'copper sky' u.xml && echo "CHECK words reach the results: yes" || { echo "CHECK words reach the results: NO"; adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $A --es query "copper sky"; sleep 14; }
+grep -q 'text="Copper Sky"' u.xml && grep -q 'EditText' u.xml && ! grep -q 'copper ski' u.xml && echo "CHECK words reach the results: yes" || { echo "CHECK words reach the results: NO"; adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $A --es query "copper sky"; sleep 14; }
 page; texts "Copper Sky page"; shot page
 for i in 1 2 3 4 5 6 7; do key $DOWN; dump; cat u.xml >> all.xml; done; sleep 2; shot page-below
 grep -q "Cast" all.xml && echo "CHECK cast row: yes" || echo "CHECK cast row: NO"
@@ -47,7 +47,7 @@ import re,sys
 for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
     if 'focused=\"true\"' in n and re.search(r'uality',n): sys.exit(0)
 sys.exit(1)" && break; key $RIGHT; dump; done
-  key $OK; sleep 2; texts "quality menu"; shot "quality-menu-$1"
+  shot "names-$1"; key $OK; sleep 2; texts "quality menu"; shot "quality-menu-$1"
   for t in $(seq 7); do key $UP; done; for t in $(seq "$2"); do key $DOWN; done; key $OK; sleep 12; sent "picked $1"; shot "playing-$1"; }
 quality 480p 4; quality 360p 5; quality Original 0
 for i in 1 2 3; do key $BACK; sleep 3; done

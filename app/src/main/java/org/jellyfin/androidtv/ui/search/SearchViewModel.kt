@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -10,7 +11,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.betts.BettsHeard
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import kotlin.time.Duration
@@ -30,6 +34,8 @@ class SearchViewModel(
 ) : ViewModel() {
 	companion object {
 		private val debounceDuration = 350.milliseconds
+		private val TITLES_WAIT = 1500.milliseconds
+		private const val LIKELY_TITLES = 500
 
 		// In the order people look for them
 		private val groups = listOf(
@@ -60,6 +66,23 @@ class SearchViewModel(
 
 	/** Something to look at before anything has been typed. Null until the server has answered. */
 	val newest = _newest.asStateFlow()
+
+	private var titles = emptyList<String>()
+	private var titlesJob: Job? = null
+
+	/** The library's titles, to understand what is said. Asked for once, by a page that can listen. */
+	fun loadTitles() {
+		if (titlesJob == null) titlesJob = viewModelScope.launch { titles = searchRepository.titles() }
+	}
+
+	/** The newest titles, for the TV to listen for. More would only slow it down. */
+	fun likelyTitles() = titles.take(LIKELY_TITLES)
+
+	/** What to search for, from the TV's guesses. */
+	suspend fun understand(guesses: List<String>): String {
+		withTimeoutOrNull(TITLES_WAIT) { titlesJob?.join() }
+		return withContext(Dispatchers.Default) { BettsHeard.best(guesses, titles) }
+	}
 
 	init {
 		viewModelScope.launch { _newest.value = searchRepository.newest().getOrNull().orEmpty() }

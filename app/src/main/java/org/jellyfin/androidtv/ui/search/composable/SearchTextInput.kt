@@ -32,7 +32,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,6 +55,7 @@ private const val HOLD_MS = 600L
 fun SearchTextInput(
 	query: TextFieldValue,
 	loading: Boolean,
+	hint: String,
 	onQueryChange: (query: TextFieldValue) -> Unit,
 	onQuerySubmit: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -123,7 +123,7 @@ fun SearchTextInput(
 					Icon(ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
 					Spacer(Modifier.width(12.dp))
 					Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-						if (query.text.isEmpty()) Text(stringResource(R.string.betts_search_hint), color = ink.copy(alpha = HINT_ALPHA), maxLines = 1)
+						if (query.text.isEmpty()) Text(hint, color = ink.copy(alpha = HINT_ALPHA), maxLines = 1)
 						innerTextField()
 					}
 					if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = ink)

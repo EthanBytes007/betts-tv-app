@@ -39,15 +39,15 @@ import org.jellyfin.androidtv.util.speech.rememberSpeechRecognizer
 @Composable
 fun SearchVoiceInput(
 	onQueryChange: (query: String) -> Unit,
-	onQuerySubmit: () -> Unit,
+	onHeard: (guesses: List<String>) -> Unit,
+	onListening: (Boolean) -> Unit,
+	likely: () -> List<String>,
 	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
 	val recognizer = rememberSpeechRecognizer(
-		onResult = { query ->
-			onQueryChange(query)
-			onQuerySubmit()
-		},
+		onResult = onHeard,
+		likely = likely,
 		onPartialResult = { query ->
 			onQueryChange(query)
 		},
@@ -69,6 +69,9 @@ fun SearchVoiceInput(
 			}
 		}
 	)
+
+	val listening = recognizer.status is SpeechRecognizerStatus.Listening
+	LaunchedEffect(listening) { onListening(listening) }
 
 	// Asked for with a button elsewhere. The microphone takes the selection, which also closes the keyboard
 	val button = remember { FocusRequester() }

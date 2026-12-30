@@ -251,7 +251,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                             if (item == null) return null;
 
                             mBaseItem = item;
-                            mDetailsOverviewRow.followServer(item);
+                            mDetailsOverviewRow.followServer(item, tracks.getValue().forItem(item.getId()));
                             if (mDorPresenter.getViewHolder() != null) mDorPresenter.getViewHolder().updateTracks(mDetailsOverviewRow);
                             if (mResumeButton != null) {
                                 boolean resumeVisible = (mBaseItem.getType() == BaseItemKind.SERIES && !mBaseItem.getUserData().getPlayed()) || JavaCompat.getCanResume(mBaseItem);

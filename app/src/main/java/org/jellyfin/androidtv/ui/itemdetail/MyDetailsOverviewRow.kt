@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.itemdetail
 import androidx.core.util.Consumer
 import androidx.core.view.isVisible
 import androidx.leanback.widget.Row
+import org.jellyfin.androidtv.betts.BettsTracks
 import org.jellyfin.androidtv.betts.usualAudio
 import org.jellyfin.androidtv.betts.usualSubtitle
 import org.jellyfin.androidtv.ui.TextUnderButton
@@ -41,10 +42,11 @@ class MyDetailsOverviewRow @JvmOverloads constructor(
 	}
 
 	/** After watching, the server knows what was picked in the player. */
-	fun followServer(new: BaseItemDto) {
+	fun followServer(new: BaseItemDto, pick: BettsTracks.Pick?) {
 		val same = new.mediaSources?.firstOrNull { it.id == source?.id } ?: return
-		audioIndex = same.usualAudio()
-		subtitleIndex = same.usualSubtitle()
+		// The server can be a moment behind, and what was playing here is certain
+		audioIndex = pick?.audio ?: same.usualAudio()
+		subtitleIndex = pick?.subtitle ?: same.usualSubtitle()
 	}
 
 	fun clearActions() = _actions.clear()

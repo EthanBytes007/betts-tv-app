@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -52,6 +53,7 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.betts.BettsCards
 import org.jellyfin.androidtv.betts.BettsLoading
@@ -112,6 +114,8 @@ private fun SearchPage(startQuery: String) {
 	val parking = remember { FocusRequester() }
 	val message = remember { FocusRequester() }
 
+	val scope = rememberCoroutineScope()
+	var listening by remember { mutableStateOf(false) }
 	val hasVoice = rememberSpeechRecognizerAvailability()
 	val startsWithVoice = remember { hasVoice && BettsVoice.asked }
 
@@ -203,12 +207,19 @@ private fun SearchPage(startQuery: String) {
 				.padding(horizontal = 48.dp)
 		) {
 			if (hasVoice) {
-				SearchVoiceInput(onQueryChange = { change(typed(it)) }, onQuerySubmit = ::submit)
+				LaunchedEffect(Unit) { viewModel.loadTitles() }
+				SearchVoiceInput(
+					onQueryChange = { change(typed(it)) },
+					onHeard = { guesses -> scope.launch { searchFor(viewModel.understand(guesses)) } },
+					onListening = { listening = it },
+					likely = viewModel::likelyTitles,
+				)
 			}
 
 			SearchTextInput(
 				query = query,
 				loading = state.loading,
+				hint = stringResource(if (listening) R.string.betts_listening else R.string.betts_search_hint),
 				onQueryChange = {
 					val new = it.text != query.text
 					change(it)

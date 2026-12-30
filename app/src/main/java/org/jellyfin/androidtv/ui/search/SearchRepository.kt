@@ -23,6 +23,9 @@ interface SearchRepository {
 
 	/** The movies and shows that were added last. */
 	suspend fun newest(): Result<List<BaseItemDto>>
+
+	/** The names of the movies and shows this person may see, newest first. Empty when the server doesn't answer. */
+	suspend fun titles(): List<String>
 }
 
 class SearchRepositoryImpl(
@@ -31,6 +34,24 @@ class SearchRepositoryImpl(
 	companion object {
 		private const val QUERY_LIMIT = 25
 		private const val NEWEST_LIMIT = 15
+		private const val TITLES_LIMIT = 6000
+	}
+
+	override suspend fun titles(): List<String> = try {
+		val request = GetItemsRequest(
+			includeItemTypes = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+			sortBy = setOf(ItemSortBy.DATE_CREATED),
+			sortOrder = setOf(SortOrder.DESCENDING),
+			limit = TITLES_LIMIT,
+			recursive = true,
+			enableImages = false,
+			enableUserData = false,
+			enableTotalRecordCount = false,
+		)
+		withContext(Dispatchers.IO) { apiClient.itemsApi.getItems(request).content }.items.mapNotNull { it.name }.distinct()
+	} catch (e: ApiClientException) {
+		Timber.w(e, "Failed to get the titles for voice search")
+		emptyList()
 	}
 
 	override suspend fun newest(): Result<List<BaseItemDto>> = try {

@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.util.speech
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -21,6 +22,8 @@ import com.google.accompanist.permissions.rememberPermissionState
 import org.jellyfin.androidtv.util.locale
 import timber.log.Timber
 
+private const val MAX_RESULTS = 5
+
 @Composable
 @Stable
 fun rememberSpeechRecognizerAvailability(context: Context = LocalContext.current): Boolean {
@@ -31,9 +34,14 @@ fun rememberSpeechRecognizerAvailability(context: Context = LocalContext.current
 @Composable
 fun rememberSpeechRecognizer(
 	/**
-	 * Invoked when voice input completes successfully with the spoken query.
+	 * Invoked when voice input completes successfully with what may have been said, the most likely first.
 	 */
-	onResult: (String) -> Unit,
+	onResult: (List<String>) -> Unit,
+
+	/**
+	 * Names to listen for. Not every TV uses them.
+	 */
+	likely: () -> List<String> = { emptyList() },
 
 	/**
 	 * Invoked during voice input with the incomplete spoken query.
@@ -65,11 +73,11 @@ fun rememberSpeechRecognizer(
 
 	DisposableEffect(speechRecognizer) {
 		val listener = object : RecognitionListener {
-			private fun finish(result: String) {
-				val words = result.ifBlank { heard.value }
+			private fun finish(results: List<String>) {
+				val words = results.filter { it.isNotBlank() }.ifEmpty { listOf(heard.value) }.filter { it.isNotBlank() }
 				heard.value = ""
 				status = SpeechRecognizerStatus.Idle
-				if (words.isBlank()) emitError(SpeechRecognizerStatus.NothingHeard) else onResult(words)
+				if (words.isEmpty()) emitError(SpeechRecognizerStatus.NothingHeard) else onResult(words)
 			}
 
 			override fun onReadyForSpeech(params: Bundle?) {
@@ -93,7 +101,7 @@ fun rememberSpeechRecognizer(
 			override fun onResults(results: Bundle?) {
 				status = SpeechRecognizerStatus.Idle
 				val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-				finish(matches?.firstOrNull().orEmpty())
+				finish(matches.orEmpty())
 			}
 
 			override fun onError(error: Int) {
@@ -104,7 +112,7 @@ fun rememberSpeechRecognizer(
 					SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> emitError(SpeechRecognizerStatus.Unavailable)
 
 					SpeechRecognizer.ERROR_NO_MATCH,
-					SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> finish("")
+					SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> finish(emptyList())
 
 					else -> emitError(SpeechRecognizerStatus.Error(error))
 				}
@@ -133,6 +141,10 @@ fun rememberSpeechRecognizer(
 			putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
 			putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, onPartialResult != null)
 			putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+			putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_RESULTS)
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(likely()))
+			}
 		}
 		speechRecognizer.startListening(intent)
 	}

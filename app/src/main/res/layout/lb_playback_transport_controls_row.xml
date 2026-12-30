@@ -7,7 +7,7 @@
     android:clipChildren="false"
     android:clipToPadding="false"
     android:orientation="vertical"
-    android:paddingBottom="12dp">
+    android:paddingBottom="4dp">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -128,5 +128,17 @@
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true" />
         </RelativeLayout>
+
+        <!-- The name of the selected button, which places itself under it -->
+        <TextView
+            android:id="@+id/button_name"
+            android:layout_width="wrap_content"
+            android:layout_height="18dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:visibility="invisible" />
     </androidx.leanback.widget.PlaybackTransportRowView>
 </LinearLayout>

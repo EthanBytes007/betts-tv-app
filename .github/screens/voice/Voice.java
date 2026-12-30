@@ -22,14 +22,15 @@ public class Voice extends RecognitionService {
 
     @Override protected void onStartListening(Intent intent, Callback callback) {
         int now = turn++;
-        android.util.Log.i("TestVoice", "asked to listen, turn " + now);
+        ArrayList<String> likely = intent.getStringArrayListExtra("android.speech.extra.BIASING_STRINGS");
+        android.util.Log.i("TestVoice", "asked to listen, turn " + now + ", names to expect " + (likely == null ? 0 : likely.size()));
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 callback.readyForSpeech(new Bundle());
                 callback.beginningOfSpeech();
-                if (now == 0) { callback.partialResults(words("copper")); Thread.sleep(700); callback.results(words("copper sky")); }
+                if (now == 0) { callback.partialResults(words("copper")); Thread.sleep(700); Bundle two = words("search for copper ski"); two.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).add("search for copper sky"); callback.results(two); }
                 // Heard something, but ends with "no match"
-                else if (now == 1) { callback.partialResults(words("night ferry")); Thread.sleep(700); callback.error(SpeechRecognizer.ERROR_NO_MATCH); }
+                else if (now == 1) { callback.partialResults(words("night fairy")); Thread.sleep(700); callback.error(SpeechRecognizer.ERROR_NO_MATCH); }
                 else if (now == 2) callback.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT);
                 else callback.results(words("paper moons"));
             } catch (RemoteException | InterruptedException e) { throw new RuntimeException(e); }
