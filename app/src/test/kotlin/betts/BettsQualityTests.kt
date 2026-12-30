@@ -8,7 +8,7 @@ class BettsQualityTests : FunSpec({
 	test("What is picked is what is shown as picked") {
 		BettsQuality.entries.forEach {
 			BettsQuality.of(it.megabits) shouldBe it
-			BettsQuality.megabits(it.megabits) shouldBe it.megabits.toFloat()
+			if (it != BettsQuality.AUTO) BettsQuality.megabits(it.megabits) shouldBe it.megabits.toFloat()
 		}
 	}
 	test("Every number from the old list has a place") {

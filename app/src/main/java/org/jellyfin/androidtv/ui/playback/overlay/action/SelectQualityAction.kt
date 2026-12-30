@@ -4,21 +4,15 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import org.jellyfin.androidtv.betts.BettsMenu
-import org.jellyfin.androidtv.betts.BettsQuality
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.PlaybackController
-import org.jellyfin.androidtv.ui.playback.VideoQualityController
 import org.jellyfin.androidtv.ui.playback.overlay.CustomPlaybackTransportControlGlue
 import org.jellyfin.androidtv.ui.playback.overlay.VideoPlayerAdapter
 
 class SelectQualityAction(
 	context: Context,
 	customPlaybackTransportControlGlue: CustomPlaybackTransportControlGlue,
-	userPreferences: UserPreferences
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
-	private val previousQualitySelection = userPreferences[UserPreferences.maxBitrate]
-	private val qualityController = VideoQualityController(previousQualitySelection, userPreferences)
 	private var popup: BettsMenu? = null
 
 	init {
@@ -33,21 +27,24 @@ class SelectQualityAction(
 	) {
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		dismissPopup()
+		// Only what this file can give, so nothing above its own quality
+		val source = playbackController.currentMediaSource.takeUnless { playbackController.isLiveTv }
+		val options = playbackController.auto.options(source)
 		popup = BettsMenu(context, view, Gravity.END).apply {
-			BettsQuality.entries.forEachIndexed { i, quality ->
-				menu.add(0, i, i, quality.label)
+			options.forEachIndexed { i, option ->
+				menu.add(0, i, i, option.label)
 			}
 
 			menu.setGroupCheckable(0, true, true)
-			menu.getItem(BettsQuality.of(qualityController.currentQuality).ordinal)?.isChecked = true
+			val picked = playbackController.auto.picked(source)
+			options.indexOfFirst { it.quality == picked }.takeIf { it >= 0 }?.let { menu.getItem(it).isChecked = true }
 
 			setOnDismissListener {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null
 			}
 			setOnMenuItemClickListener { menuItem ->
-				qualityController.currentQuality = BettsQuality.entries[menuItem.itemId].megabits
-				playbackController.refreshStream()
+				playbackController.changeQuality(options[menuItem.itemId].quality)
 				dismiss()
 				true
 			}

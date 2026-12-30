@@ -35,6 +35,10 @@ open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{pl
 run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=45", "-c:a", "libmp3lame", f"{d}/theme.mp3")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
 
+if os.environ.get("SCRIPT") == "auto.sh":   # Heavy and long enough to notice a slow connection, and one in 4K
+    def heavy(t, size, rate, d): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"sine=d={d}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate, "-x264-params", "nal-hrd=cbr:keyint=48", "-c:a", "aac", f"{M}/movies/{t}/{t}.mp4")
+    heavy("The Long Harbor (2025)", "1920x1080", "8M", 540); heavy("Blue Lantern (2011)", "3840x1600", "15M", 60)
+
 run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:" + os.environ.get("JELLYFIN", "10.11.11"))
 def call(method, path, body=None, token=None):
     r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": AUTH + (f', Token="{token}"' if token else "")})

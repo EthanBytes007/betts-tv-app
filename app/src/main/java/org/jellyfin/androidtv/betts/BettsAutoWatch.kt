@@ -1,0 +1,76 @@
+package org.jellyfin.androidtv.betts
+
+/** Decides when Auto has to change something, from how much video is ready to play. Times are in milliseconds. */
+@Suppress("MagicNumber")
+class BettsAutoWatch {
+	private data class Sample(val at: Long, val ahead: Long)
+
+	private val samples = ArrayDeque<Sample>()
+	private var calmUntil = 0L
+	private var stalledAt: Long? = null
+	private var lastStall: Long? = null
+	private var riseAfter = 0L
+	private var wait = FIRST_WAIT
+
+	/** A title starts, or goes on in another quality. */
+	fun starts(now: Long) {
+		calm(now)
+		stalledAt = null
+		lastStall = null
+		riseAfter = maxOf(riseAfter, now + wait)
+	}
+
+	/** After a jump the video has to load first, which says nothing about the connection. */
+	fun jumped(now: Long) = calm(now)
+
+	private fun calm(now: Long) {
+		calmUntil = now + 10_000
+		samples.clear()
+		if (stalledAt != null) stalledAt = now
+	}
+
+	/**
+	 * Whether the connection doesn't keep up.
+	 * [ahead] is how much is ready to play, [left] how much is still to come and [converts] whether the server makes another version.
+	 */
+	fun isSlow(now: Long, stalled: Boolean, ahead: Long, left: Long, converts: Boolean): Boolean {
+		if (!stalled) stalledAt = null
+		else if (stalledAt == null) {
+			stalledAt = now
+			if (now > calmUntil) {
+				val again = lastStall?.let { now - it < 60_000 } == true
+				lastStall = now
+				if (again) return true
+			}
+		}
+
+		val waiting = stalledAt?.let { now - it } ?: 0L
+		// A server needs some time to start converting
+		if (waiting > if (converts) 30_000 else 15_000) return true
+		if (now <= calmUntil) return false
+		if (waiting > 3_000) return true
+
+		samples.addLast(Sample(now, ahead))
+		while (samples.size > 1 && now - samples.first().at > 10_000) samples.removeFirst()
+		val before = samples.first()
+		return !stalled && now - before.at >= 8_000 && ahead < 8_000 && left > ahead + 15_000 && ahead < before.ahead - 3_000
+	}
+
+	/** Whether it's worth finding out if a better picture is possible. Says yes once per wait. */
+	fun mayRise(now: Long, ahead: Long): Boolean {
+		if (now < riseAfter || ahead < 20_000) return false
+		riseAfter = now + wait
+		return true
+	}
+
+	/** Each time it had to go down, the next try takes longer, so that the picture doesn't keep changing. */
+	fun wentDown(now: Long) {
+		wait = (wait * 2).coerceAtMost(LONGEST_WAIT)
+		riseAfter = now + wait
+	}
+
+	private companion object {
+		const val FIRST_WAIT = 90_000L
+		const val LONGEST_WAIT = 900_000L
+	}
+}

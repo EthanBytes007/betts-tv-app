@@ -49,7 +49,7 @@ for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
 sys.exit(1)" && break; key $RIGHT; dump; done
   shot "names-$1"; key $OK; sleep 2; texts "quality menu"; shot "quality-menu-$1"
   for t in $(seq 7); do key $UP; done; for t in $(seq "$2"); do key $DOWN; done; key $OK; sleep 12; sent "picked $1"; shot "playing-$1"; }
-quality 480p 4; quality 360p 5; quality Original 0
+quality 480p 2; quality 360p 3; quality Original 1
 for i in 1 2 3; do key $BACK; sleep 3; done
 # The remote's voice button, where the TV lets the app have it
 adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 12

@@ -13,6 +13,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.jellyfin.androidtv.R;
+import org.jellyfin.androidtv.betts.BettsAuto;
+import org.jellyfin.androidtv.betts.BettsQuality;
 import org.jellyfin.androidtv.betts.BettsTracks;
 import org.jellyfin.androidtv.data.compat.PlaybackException;
 import org.jellyfin.androidtv.data.compat.StreamInfo;
@@ -66,6 +68,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private Lazy<PlaybackManager> playbackManager = inject(PlaybackManager.class);
     private Lazy<UserPreferences> userPreferences = inject(UserPreferences.class);
     private final Lazy<BettsTracks> tracks = inject(BettsTracks.class);
+    private final Lazy<BettsAuto> auto = inject(BettsAuto.class);
     private Lazy<VideoQueueManager> videoQueueManager = inject(VideoQueueManager.class);
     private Lazy<ApiClient> api = inject(ApiClient.class);
     private Lazy<DataRefreshService> dataRefreshService = inject(DataRefreshService.class);
@@ -498,10 +501,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 // undo setting mSeekPosition for liveTV
                 if (isLiveTv) mSeekPosition = -1;
 
-                VideoOptions internalOptions = buildExoPlayerOptions(forcedSubtitleIndex, forcedAudioLanguage, item);
-
-                playInternal(getCurrentlyPlayingItem(), position, internalOptions);
                 mPlaybackState = PlaybackState.BUFFERING;
+                final long startPosition = position;
+                auto.getValue().choose(mFragment, item.getId(), isLiveTv ? null : getCurrentMediaSource(), () -> {
+                    // Stopped while the connection was measured
+                    if (mFragment == null || mPlaybackState != PlaybackState.BUFFERING) return;
+                    playInternal(item, startPosition, buildExoPlayerOptions(forcedSubtitleIndex, forcedAudioLanguage, item));
+                });
                 mFragment.setPlayPauseActionState(0);
                 mFragment.setCurrentTime(position);
 
@@ -552,7 +558,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         DeviceProfile internalProfile = DeviceProfileKt.createDeviceProfile(
                 mFragment.getContext(),
                 userPreferences.getValue(),
-                get(ServerVersion.class)
+                get(ServerVersion.class),
+                auto.getValue().getStream()
         );
         internalOptions.setProfile(internalProfile);
         return internalOptions;
@@ -699,6 +706,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         if (mVideoManager != null) {
             mVideoManager.setMediaStreamInfo(api.getValue(), response);
+            auto.getValue().follow(mVideoManager.mExoPlayer, response.getPlayMethod() == PlayMethod.TRANSCODE, this::refreshStream);
         }
 
         PlaybackControllerHelperKt.applyMediaSegments(this, item, () -> {
@@ -888,6 +896,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         refreshCurrentPosition();
         Timber.i("stop called at %s", mCurrentPosition);
         stopReportLoop();
+        auto.getValue().stop();
         if (mPlaybackState != PlaybackState.IDLE && mPlaybackState != PlaybackState.UNDEFINED) {
             mPlaybackState = PlaybackState.IDLE;
 
@@ -898,6 +907,16 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             }
             clearPlaybackSessionOptions();
         }
+    }
+
+    public BettsAuto getAuto() {
+        return auto.getValue();
+    }
+
+    public void changeQuality(BettsQuality quality) {
+        if (quality == auto.getValue().picked(getCurrentMediaSource())) return;
+        auto.getValue().pick(quality);
+        refreshStream();
     }
 
     public void refreshStream() {

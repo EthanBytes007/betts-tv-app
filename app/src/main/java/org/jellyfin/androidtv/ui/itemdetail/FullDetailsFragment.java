@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle;
 import org.jellyfin.androidtv.betts.BettsFocusKt;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.betts.BettsThemeMusic;
+import org.jellyfin.androidtv.betts.BettsAuto;
 import org.jellyfin.androidtv.betts.BettsTracks;
 import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.constant.CustomMessage;
@@ -143,6 +144,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     private final Lazy<KeyProcessor> keyProcessor = inject(KeyProcessor.class);
     final Lazy<PlaybackHelper> playbackHelper = inject(PlaybackHelper.class);
     private final Lazy<BettsTracks> tracks = inject(BettsTracks.class);
+    private final Lazy<BettsAuto> auto = inject(BettsAuto.class);
     private final Lazy<BettsThemeMusic> themeMusic = inject(BettsThemeMusic.class);
     private final Lazy<ImageHelper> imageHelper = inject(ImageHelper.class);
     private final Lazy<InteractionTrackerViewModel> interactionTracker = inject(InteractionTrackerViewModel.class);
@@ -220,6 +222,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     @Override
     public void onResume() {
         super.onResume();
+        auto.getValue().prepare(this);
 
         if (mBaseItem != null) {
             backgroundService.getValue().setBackground(mBaseItem);

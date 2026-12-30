@@ -6,6 +6,7 @@ package org.jellyfin.androidtv.betts
  */
 @Suppress("MagicNumber")
 enum class BettsQuality(val label: String, val megabits: String, val width: Int? = null, val height: Int? = null) {
+	AUTO("Auto", "auto"),
 	ORIGINAL("Original", "200"),
 	UHD("4K", "80"),
 	FULL_HD("1080p", "20", 1920, 1080),
@@ -16,6 +17,7 @@ enum class BettsQuality(val label: String, val megabits: String, val width: Int?
 	companion object {
 		/** The size that belongs to a saved number, also one from the old list. The old default was 100. */
 		fun of(saved: String?): BettsQuality {
+			if (saved == AUTO.megabits) return AUTO
 			val megabits = saved?.toFloatOrNull() ?: return ORIGINAL
 			return when {
 				// "0" meant automatic once
@@ -30,7 +32,7 @@ enum class BettsQuality(val label: String, val megabits: String, val width: Int?
 
 		/** The most data a saved number allows. A lower number from the old list stays as low as it was. */
 		fun megabits(saved: String?): Float = when (val quality = of(saved)) {
-			ORIGINAL -> quality.megabits.toFloat()
+			AUTO, ORIGINAL -> ORIGINAL.megabits.toFloat()
 			else -> saved?.toFloatOrNull() ?: quality.megabits.toFloat()
 		}
 	}

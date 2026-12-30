@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.util.profile
 import android.content.Context
 import androidx.media3.common.MimeTypes
 import org.jellyfin.androidtv.betts.BettsQuality
+import org.jellyfin.androidtv.betts.BettsStream
 import org.jellyfin.androidtv.constant.Codec
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.AudioBehavior
@@ -81,8 +82,6 @@ private val doviRangeTypes = setOf(
 	VideoRangeType.DOVI_INVALID,
 )
 
-private fun UserPreferences.getMaxBitrate(): Int = (BettsQuality.megabits(this[UserPreferences.maxBitrate]) * 1_000_000).roundToInt()
-
 private fun UserPreferences.getHdrRangeTypesFor(mode: HdrOverrideMode): Set<VideoRangeType> =
 	HdrFormat.entries
 		.filter { this[it.preference] == mode }
@@ -98,17 +97,20 @@ private fun UserPreferences.isAudioCodecEnabled(
 	BitstreamAudioMode.DISABLE -> false
 }
 
+@JvmOverloads
 fun createDeviceProfile(
 	context: Context,
 	userPreferences: UserPreferences,
 	serverVersion: ServerVersion,
+	stream: BettsStream? = null,
 ): DeviceProfile {
+	val saved = userPreferences[UserPreferences.maxBitrate]
 	val mediaTest = MediaCodecCapabilitiesTest(userPreferences[UserPreferences.softwareCodecsEnabled])
 
 	return createDeviceProfile(
 		mediaTest = mediaTest,
-		maxBitrate = userPreferences.getMaxBitrate(),
-		quality = BettsQuality.of(userPreferences[UserPreferences.maxBitrate]),
+		maxBitrate = ((stream?.limit ?: BettsQuality.megabits(saved)) * 1_000_000).roundToInt(),
+		quality = stream?.quality ?: BettsQuality.of(saved),
 		isAC3PrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.AC3, mediaTest),
 		isEAC3PrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.EAC3, mediaTest),
 		isDTSPrefEnabled = userPreferences.isAudioCodecEnabled(context, BitstreamAudioFormat.DTS, mediaTest),

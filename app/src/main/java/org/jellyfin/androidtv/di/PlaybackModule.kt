@@ -11,6 +11,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.betts.BettsThemeMusic
 import org.jellyfin.androidtv.betts.BettsTracks
+import org.jellyfin.androidtv.betts.BettsAuto
+import org.jellyfin.androidtv.betts.BettsSpeed
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.preference.constant.BufferLength
@@ -43,6 +45,8 @@ val playbackModule = module {
 	single<MediaManager> { RewriteMediaManager(get(), get()) }
 
 	single { BettsTracks() }
+	single { BettsSpeed(get()) }
+	single { BettsAuto(androidContext(), get(), get()) }
 	single { BettsThemeMusic(androidContext(), get(), get(), get(), get()) }
 	single { PlaybackLauncher(get(), get(), get(), get(), get(), get()) }
 
