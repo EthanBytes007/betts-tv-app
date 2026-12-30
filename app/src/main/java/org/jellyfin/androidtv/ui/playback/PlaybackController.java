@@ -114,6 +114,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private Runnable mReportLoop;
     private Handler mHandler;
 
+    // Whether the current stream got as far as playing
+    private boolean startedPlaying = false;
     private long mStartPosition = 0;
 
     // tmp position used when seeking
@@ -269,6 +271,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         playbackRetries++;
         lastPlaybackError = Instant.now().toEpochMilli();
+
+        // The server can't make this quality. Once could be the connection.
+        if (playbackRetries == 2 && !startedPlaying && auto.getValue().fallBack()) {
+            playbackRetries = 0;
+            stop();
+            play(mCurrentPosition);
+            return;
+        }
 
         if (playbackRetries < 3) {
             if (mFragment != null)
@@ -642,6 +652,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mCurrentOptions.setAudioStreamIndex(null); // reset audio stream index to allow auto selection on new item
 
         mStartPosition = position;
+        startedPlaying = false;
         mCurrentStreamInfo = response;
         mCurrentOptions.setMediaSourceId(response.getMediaSource().getId());
 
@@ -1270,6 +1281,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     @Override
     public void onPrepared() {
         if (mCurrentStreamInfo == null) return;
+        startedPlaying = true;
 
         if (mPlaybackState == PlaybackState.BUFFERING) {
             if (mFragment != null) {

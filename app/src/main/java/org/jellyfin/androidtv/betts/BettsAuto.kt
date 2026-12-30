@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import timber.log.Timber
@@ -34,6 +35,7 @@ class BettsAuto(
 	private val context: Context,
 	private val preferences: UserPreferences,
 	private val speed: BettsSpeed,
+	private val users: UserRepository,
 ) {
 	/** What the stream was chosen for. Anything else has to be chosen again, also after a change in the settings. */
 	private data class Title(val item: UUID, val picture: BettsPicture?, val saved: String)
@@ -53,9 +55,13 @@ class BettsAuto(
 		private set
 
 	private val saved get() = preferences[UserPreferences.maxBitrate]
+
+	/** Some profiles only get files as they are. Anything else would be refused, so it isn't offered either. */
+	private val mayConvert get() = users.currentUser.value?.policy?.enableVideoPlaybackTranscoding != false
 	val isAuto get() = BettsQuality.of(saved) == BettsQuality.AUTO
 
 	fun options(source: MediaSourceInfo?): List<BettsPicture.Option> {
+		if (!mayConvert) return listOf(BettsPicture.Option(BettsQuality.ORIGINAL, BettsPicture.of(source)?.options(saved)?.get(1)?.label ?: BettsQuality.ORIGINAL.label))
 		val now = stream?.let { if (it.quality == BettsQuality.ORIGINAL) picture?.label else it.quality.label }
 		// Nothing is known about live TV, so everything but Auto is there
 		val options = BettsPicture.of(source)?.options(saved) ?: BettsQuality.entries.minus(BettsQuality.AUTO).map { BettsPicture.Option(it, it.label) }
@@ -63,7 +69,7 @@ class BettsAuto(
 	}
 
 	fun picked(source: MediaSourceInfo?): BettsQuality =
-		BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
+		if (!mayConvert) BettsQuality.ORIGINAL else BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
 
 	/** Picked in the player. Whether the video has to start again, which isn't so when it already plays like that. */
 	fun pick(quality: BettsQuality): Boolean {
@@ -75,7 +81,7 @@ class BettsAuto(
 	}
 
 	/**
-	 * The server may not convert videos for this profile, and then gives nothing for a lower quality.
+	 * The server couldn't make a lower quality, for example because it may not do so for this profile.
 	 * Whether there's still the original to try.
 	 */
 	fun fallBack(): Boolean {
@@ -102,7 +108,7 @@ class BettsAuto(
 
 	/** Measures ahead of time, while a title's page is open, so that Play doesn't have to wait for it. */
 	fun prepare(owner: LifecycleOwner) {
-		if (isAuto && speed.known == null) owner.lifecycleScope.launch {
+		if (isAuto && mayConvert && speed.known == null) owner.lifecycleScope.launch {
 			// The page's own pictures go first, they would only slow each other down
 			delay(PAGE_LOADS_MS)
 			if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speed.knownOrMeasured()
@@ -120,7 +126,11 @@ class BettsAuto(
 			this.title = title
 			canConvert = true
 			watch = BettsAutoWatch()
-			stream = if (picture == null || isAuto) null else picture.stream(saved)
+			stream = when {
+				!mayConvert -> picture?.original() ?: BettsStream(BettsQuality.ORIGINAL, BettsQuality.ORIGINAL.megabits.toFloat())
+				picture == null || isAuto -> null
+				else -> picture.stream(saved)
+			}
 		}
 		if (picture == null || !isAuto || stream != null) return ready.run()
 
@@ -144,7 +154,7 @@ class BettsAuto(
 		stop()
 		this.converting = converting
 		val picture = picture ?: return
-		if (!isAuto || !canConvert) return
+		if (!isAuto || !canConvert || !mayConvert) return
 
 		watch.starts(SystemClock.elapsedRealtime())
 		var lastPosition = -1L
