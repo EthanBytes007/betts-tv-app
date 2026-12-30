@@ -174,9 +174,9 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         rewindAction = new RewindAction(context);
         fastForwardAction = new FastForwardAction(context);
         skipPreviousAction = new SkipPreviousAction(context);
-        skipPreviousAction.setLabels(new String[]{context.getString(R.string.betts_player_previous)});
+        skipPreviousAction.setLabel1(context.getString(R.string.betts_player_previous));
         skipNextAction = new SkipNextAction(context);
-        skipNextAction.setLabels(new String[]{context.getString(R.string.betts_player_next)});
+        skipNextAction.setLabel1(context.getString(R.string.betts_player_next));
         selectAudioAction = new SelectAudioAction(context, this);
         selectAudioAction.setLabels(new String[]{context.getString(R.string.betts_audio)});
         closedCaptionsAction = new ClosedCaptionsAction(context, this);
