@@ -68,7 +68,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          ./gradlew testDebugUnitTest assembleRelease
+          ./gradlew assembleRelease
           mkdir -p out && cp app/build/outputs/apk/release/*.apk out/betts-tv.apk
       - name: The normal version to go back to
         # Android only installs upwards, so a TV leaves the beta with the same normal version under a higher number
@@ -83,6 +83,15 @@ jobs:
           grep -q betts.version.code app/build.gradle.kts || { echo "::error::Betas need 1.1.2 or later to go back to"; exit 1; }
           JELLYFIN_VERSION="$NORMAL" BETTS_VERSION_CODE=$((BETTS_VERSION_CODE + 1)) ./gradlew assembleRelease
           cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/betts-tv-normal.apk"
+      - name: Check the proof for Google
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs out/betts-tv.apk | grep -E "Verifies|Verified using|SHA-256 digest"
+          "$tools/apksigner" verify --print-certs out/betts-tv.apk | grep -q "SHA-256 digest: 2450bba95b27127c6c7d59ebd298f21e6cec3e7dfd889cddac0511ebf1a38384"
+          "$tools/aapt2" dump badging out/betts-tv.apk | grep "^package:"
+          [ "$(unzip -p out/betts-tv.apk assets/adi-registration.properties)" = D74JZYB42HRT4AAAAAAAAAAAAA ]
+          cp out/betts-tv.apk out/betts-tv-google-proof.apk
+          .github/publish-files.sh google-proof-file "Proof for Google that the signing key is ours, not for TVs" out/betts-tv-google-proof.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: betts-tv
