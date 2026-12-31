@@ -35,6 +35,13 @@ open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{pl
 run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=45", "-c:a", "libmp3lame", f"{d}/theme.mp3")
 for e in (1, 2, 3): clip(f"{d}/Season 01/Night Ferry S01E0{e}.mp4")
 
+if os.environ.get("SCRIPT") == "resume.sh":   # Long ones to resume. Written to a pipe, a file has no index to jump with
+    for t, piped in (("Silver Pines (2018)", False), ("The Long Harbor (2025)", True)):
+        f = f"{M}/movies/{t}/{t}"; os.remove(f + ".mp4")
+        make = ["ffmpeg", "-loglevel", "error", "-y", "-i", f"{M}/movies/Copper Sky (2026)" + "/Copper Sky (2026).mp4", "-map", "0:0", "-map", "0:1", "-c", "copy", "-map_chapters", "-1", "-f", "matroska"]
+        if piped: subprocess.run(" ".join(f"'{x}'" for x in make) + f" - | cat > '{f}.mkv'", shell=True, check=True)
+        else: run(*make, f + ".mkv")
+
 if os.environ.get("SCRIPT") in ("auto.sh", "auto2.sh"):   # Heavy and long enough to notice a slow connection, and one in 4K
     def heavy(t, size, rate, d): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"sine=d={d}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate, "-x264-params", "nal-hrd=cbr:keyint=48", "-c:a", "aac", f"{M}/movies/{t}/{t}.mp4")
     heavy("The Long Harbor (2025)", "1920x1080", "8M", 540); heavy("Blue Lantern (2011)", "3840x1600", "15M", 60)
