@@ -87,6 +87,7 @@ public class VideoManager {
     private Limiter mLimiter;
     private PlaybackControllerNotifiable mPlaybackControllerNotifiable;
     private PlaybackOverlayFragmentHelper _helper;
+    private boolean mConnectionError = false;
     public ExoPlayer mExoPlayer;
     private PlayerView mExoPlayerView;
     private Handler mHandler = new Handler();
@@ -159,6 +160,8 @@ public class VideoManager {
         mExoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
+                mConnectionError = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                        || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT;
                 Timber.e("***** Got error from player");
                 if (mPlaybackControllerNotifiable != null) mPlaybackControllerNotifiable.onError();
                 stopProgressLoop();
@@ -397,6 +400,11 @@ public class VideoManager {
         }
 
         stopProgressLoop();
+    }
+
+    /** Whether the last error was only that the server couldn't be reached. */
+    public boolean isConnectionError() {
+        return mConnectionError;
     }
 
     public boolean isSeekable() {
