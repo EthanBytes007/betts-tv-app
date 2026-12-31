@@ -15,6 +15,7 @@ class BettsAutoWatch {
 	private var lastStall: Long? = null
 	private var riseAfter = 0L
 	private var wait = FIRST_WAIT
+	private var drops = 0
 
 	/** A title starts, or goes on in another quality. */
 	fun starts(now: Long) {
@@ -81,6 +82,8 @@ class BettsAutoWatch {
 
 	/** Whether it's worth finding out if a better picture is possible. Says yes once per wait. */
 	fun mayRise(now: Long, ahead: Long): Boolean {
+		// This connection goes up and down, and a steady picture is worth more than a better one now and then
+		if (drops >= MOST_DROPS) return false
 		if (now < riseAfter || ahead < 20_000) return false
 		riseAfter = now + wait
 		return true
@@ -88,12 +91,14 @@ class BettsAutoWatch {
 
 	/** Each time it had to go down, the next try takes longer, so that the picture doesn't keep changing. */
 	fun wentDown(now: Long) {
+		drops++
 		wait = (wait * 2).coerceAtMost(LONGEST_WAIT)
 		riseAfter = now + wait
 	}
 
 	private companion object {
 		const val FIRST_WAIT = 45_000L
+		const val MOST_DROPS = 2
 		const val LONGEST_WAIT = 900_000L
 	}
 }

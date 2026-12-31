@@ -32,6 +32,13 @@ class BettsAutoWatchTests : FunSpec({
 		watch.loadedTo(32_000, 900_000)
 		watch.loadRate() shouldBe null
 	}
+	test("After two drops it stays where it is for the rest of the title") {
+		val watch = watch()
+		watch.wentDown(100_000)
+		watch.mayRise(1_000_000, 40_000) shouldBe true
+		watch.wentDown(1_100_000)
+		(1_100L..9_000L step 10).any { watch.mayRise(it * 1000, 50_000) } shouldBe false
+	}
 	test("Going up is tried now and then, and less often after going down") {
 		val watch = watch()
 		watch.mayRise(40_000, 40_000) shouldBe false
