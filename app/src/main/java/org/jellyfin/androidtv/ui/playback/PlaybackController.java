@@ -117,6 +117,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private static final int MOST_INFO_RETRIES = 3;
     private static final long INFO_RETRY_DELAY = 2000;
     private int infoRetries = 0;
+    private int connectionErrors = 0;
     private UUID mNeedsSeekable;
     private UUID mNeverSeekable;
 
@@ -268,14 +269,15 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         // reset the retry count if it's been more than 30s since previous error
         if (playbackRetries > 0 && Instant.now().toEpochMilli() - lastPlaybackError > 30000) {
             Timber.i("playback stabilized - retry count reset to 0 from %s", playbackRetries);
-            playbackRetries = 0;
+            resetPlayerErrors();
         }
 
         playbackRetries++;
+        if (mVideoManager != null && mVideoManager.isConnectionError()) connectionErrors++;
         lastPlaybackError = Instant.now().toEpochMilli();
 
         if (mStartPosition > 0 && giveUpSeekable(mStartPosition)) {
-            playbackRetries = 0;
+            resetPlayerErrors();
             return;
         }
 
@@ -535,8 +537,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         internalOptions.setItemId(item.getId());
         internalOptions.setMediaSources(item.getMediaSources());
         internalOptions.setAlwaysBurnInSubtitleWhenTranscoding(userPreferences.getValue().get(UserPreferences.Companion.getSubtitlesBurnDuringTranscode()));
-        if (playbackRetries > 0 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
-        if (playbackRetries > 1) internalOptions.setEnableDirectStream(false);
+        // A connection that broke says nothing about the file, so only other errors count
+        int fileErrors = playbackRetries - connectionErrors;
+        if (fileErrors > 0 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
+        if (fileErrors > 1) internalOptions.setEnableDirectStream(false);
         if (item.getId().equals(mNeedsSeekable)) internalOptions.setEnableDirectPlay(false);
         if (mCurrentOptions != null) {
             internalOptions.setSubtitleStreamIndex(mCurrentOptions.getSubtitleStreamIndex());
@@ -957,6 +961,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     private void resetPlayerErrors() {
         playbackRetries = 0;
+        connectionErrors = 0;
         infoRetries = 0;
     }
 
