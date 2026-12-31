@@ -425,6 +425,11 @@ public class VideoManager {
     }
 
     public void setMediaStreamInfo(ApiClient api, StreamInfo streamInfo) {
+        setMediaStreamInfo(api, streamInfo, 0);
+    }
+
+    /** Starts at a position right away, without playing the beginning first. */
+    public void setMediaStreamInfo(ApiClient api, StreamInfo streamInfo, long position) {
         String path = streamInfo.getMediaUrl();
         if (path == null) {
             Timber.w("Video path is null cannot continue");
@@ -433,7 +438,7 @@ public class VideoManager {
         Timber.i("Video path set to: %s", path);
 
         try {
-            mExoPlayer.setMediaItem(createMediaItem(api, streamInfo));
+            mExoPlayer.setMediaItem(createMediaItem(api, streamInfo), position);
             mExoPlayer.prepare();
         } catch (IllegalStateException e) {
             Timber.e(e, "Unable to set video path.  Probably backing out.");

@@ -55,6 +55,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 import kotlin.Lazy;
 import timber.log.Timber;
@@ -121,6 +122,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     // The sound and subtitles have to be picked again
     private boolean needsTracks = false;
     private long mStartPosition = 0;
+    private UUID mNeedsSeekable;
+    private UUID mNeverSeekable;
 
     // tmp position used when seeking
     private long mSeekPosition = -1;
@@ -275,6 +278,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         playbackRetries++;
         lastPlaybackError = Instant.now().toEpochMilli();
+
+        if (mStartPosition > 0 && giveUpSeekable(mStartPosition)) {
+            playbackRetries = 0;
+            return;
+        }
 
         // The server can't make this quality. Once could be the connection.
         if (playbackRetries == 2 && !startedPlaying && auto.getValue().fallBack()) {
@@ -460,7 +468,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
                 // set mSeekPosition so the seekbar will not default to 0:00
                 mSeekPosition = position;
-                mCurrentPosition = 0;
+                // Also what the server is told until the video plays. With 0 it would forget the saved position.
+                mCurrentPosition = position;
 
                 mFragment.setFadingEnabled(false);
 
@@ -544,6 +553,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         internalOptions.setAlwaysBurnInSubtitleWhenTranscoding(userPreferences.getValue().get(UserPreferences.Companion.getSubtitlesBurnDuringTranscode()));
         if (playbackRetries > 0 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
         if (playbackRetries > 1) internalOptions.setEnableDirectStream(false);
+        if (item.getId().equals(mNeedsSeekable)) internalOptions.setEnableDirectPlay(false);
         if (mCurrentOptions != null) {
             internalOptions.setSubtitleStreamIndex(mCurrentOptions.getSubtitleStreamIndex());
             internalOptions.setAudioStreamIndex(mCurrentOptions.getAudioStreamIndex());
@@ -666,6 +676,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             return;
         }
 
+        if (response.getMediaUrl() == null && giveUpSeekable(position)) return;
+
         if (response.getMediaUrl() == null) {
             // If baking subtitles doesn't work (e.g. no permissions to transcode), disable them
             if (response.getSubtitleDeliveryMethod() == SubtitleDeliveryMethod.ENCODE && (response.getMediaSource().getDefaultSubtitleStreamIndex() == null || response.getMediaSource().getDefaultSubtitleStreamIndex() != -1)) {
@@ -726,7 +738,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (mFragment != null) mFragment.updateDisplay();
 
         if (mVideoManager != null) {
-            mVideoManager.setMediaStreamInfo(api.getValue(), response);
+            mVideoManager.setMediaStreamInfo(api.getValue(), response, position);
             followConnection();
         }
 
@@ -1221,7 +1233,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
         // rebuild the stream
         // if an older device uses exoplayer to play a transcoded stream but falls back to the generic http stream instead of hls, rebuild the stream
-        if (!mVideoManager.isSeekable()) {
+        if (!mVideoManager.isSeekable() && canRestartSeekable()) {
+            wasSeeking = false;
+            restartSeekable(pos);
+        } else if (!mVideoManager.isSeekable()) {
             Timber.d("Seek method - rebuilding the stream");
             //mkv transcodes require re-start of stream for seek
             mVideoManager.stopPlayback();
@@ -1380,23 +1395,35 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         }
     }
 
-    private void initialSeek(final long position) {
-        mHandler.post(new Runnable() {
-            @Override
-            public void run() {
-                if (mVideoManager == null)
-                    return;
-                if (mVideoManager.getDuration() <= 0) {
-                    // use mVideoManager.getDuration here for accurate results
-                    // wait until we have valid duration
-                    mHandler.postDelayed(this, 25);
-                } else if (mVideoManager.isSeekable()) {
-                    seek(position);
-                } else {
-                    finishedInitialSeek = true;
-                }
-            }
-        });
+    /**
+     * Some files have no index, and can only be played from the beginning. The server can put the same video
+     * in another container without that problem.
+     */
+    private void restartSeekable(long position) {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (item == null) return;
+        Timber.i("This file can't start at %s, asking the server for a version that can", position);
+        mNeedsSeekable = item.getId();
+        stop();
+        play(position);
+    }
+
+    private boolean canRestartSeekable() {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        return !isLiveTv && item != null && !isTranscoding()
+                && !item.getId().equals(mNeedsSeekable) && !item.getId().equals(mNeverSeekable);
+    }
+
+    /** The server can't or may not do that. Playing from the beginning is all that's left. */
+    private boolean giveUpSeekable(long position) {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (item == null || !item.getId().equals(mNeedsSeekable)) return false;
+        Timber.w("The server has no other version either");
+        mNeverSeekable = mNeedsSeekable;
+        mNeedsSeekable = null;
+        stop();
+        play(position);
+        return true;
     }
 
     private void itemComplete() {
@@ -1519,13 +1546,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         refreshCurrentPosition();
         if (isPlaying()) {
             if (!spinnerOff) {
-                if (mStartPosition > 0) {
-                    initialSeek(mStartPosition);
-                    mStartPosition = 0;
-                } else {
-                    finishedInitialSeek = true;
-                    stopSpinner();
+                long start = mStartPosition;
+                mStartPosition = 0;
+                if (start > 0 && !mVideoManager.isSeekable() && canRestartSeekable()) {
+                    restartSeekable(start);
+                    return;
                 }
+                finishedInitialSeek = true;
+                stopSpinner();
             }
         }
         if (mFragment != null)
