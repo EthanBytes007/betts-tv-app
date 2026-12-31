@@ -122,6 +122,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     // The sound and subtitles have to be picked again
     private boolean needsTracks = false;
     private long mStartPosition = 0;
+    // How often the server was asked for the current title without an answer
+    private static final int MOST_INFO_RETRIES = 2;
+    private static final long INFO_RETRY_DELAY = 2000;
+    private int infoRetries = 0;
     private UUID mNeedsSeekable;
     private UUID mNeverSeekable;
 
@@ -619,6 +623,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Timber.i("Internal player would %s", internalResponse.getPlayMethod().equals(PlayMethod.TRANSCODE) ? "transcode" : "direct stream");
                     if (mVideoManager == null)
                         return;
+                    infoRetries = 0;
                     mCurrentOptions = internalOptions;
                     updateBurningSubs(internalResponse);
                     startItem(item, position, internalResponse);
@@ -630,6 +635,18 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Timber.e(exception, "Unable to get stream info for internal player");
                     if (mVideoManager == null)
                         return;
+                    // The reason that the server gives comes wrapped in another one
+                    boolean isRefused = exception.getCause() instanceof PlaybackException;
+                    if (isRefused || infoRetries >= MOST_INFO_RETRIES) {
+                        infoRetries = 0;
+                        handlePlaybackInfoError(isRefused ? (PlaybackException) exception.getCause() : exception);
+                        return;
+                    }
+                    infoRetries++;
+                    mHandler.postDelayed(() -> {
+                        boolean isWaiting = mFragment != null && mPlaybackState == PlaybackState.BUFFERING && mCurrentStreamInfo == null;
+                        if (isWaiting && item == getCurrentlyPlayingItem()) playInternal(item, position, internalOptions);
+                    }, INFO_RETRY_DELAY);
                 }
             });
         }
@@ -1144,6 +1161,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     private void clearPlaybackSessionOptions() {
+        // A jump that was still to come belongs to this title, not to the next one
+        mHandler.removeCallbacks(skipRunnable);
+        currentSkipPos = 0;
         mDefaultAudioIndex = -1;
         mSeekPosition = -1;
         finishedInitialSeek = false;
