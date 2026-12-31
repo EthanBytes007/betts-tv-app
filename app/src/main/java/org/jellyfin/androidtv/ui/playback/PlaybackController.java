@@ -123,7 +123,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private boolean needsTracks = false;
     private long mStartPosition = 0;
     // How often the server was asked for the current title without an answer
-    private static final int MOST_INFO_RETRIES = 2;
+    private static final int MOST_INFO_RETRIES = 3;
     private static final long INFO_RETRY_DELAY = 2000;
     private int infoRetries = 0;
     private UUID mNeedsSeekable;
@@ -642,11 +642,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                         handlePlaybackInfoError(isRefused ? (PlaybackException) exception.getCause() : exception);
                         return;
                     }
+                    // After 2, 4 and 8 seconds
+                    long delay = INFO_RETRY_DELAY << infoRetries;
                     infoRetries++;
                     mHandler.postDelayed(() -> {
                         boolean isWaiting = mFragment != null && mPlaybackState == PlaybackState.BUFFERING && mCurrentStreamInfo == null;
                         if (isWaiting && item == getCurrentlyPlayingItem()) playInternal(item, position, internalOptions);
-                    }, INFO_RETRY_DELAY);
+                    }, delay);
                 }
             });
         }
@@ -1158,6 +1160,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     private void resetPlayerErrors() {
         playbackRetries = 0;
+        infoRetries = 0;
     }
 
     private void clearPlaybackSessionOptions() {
