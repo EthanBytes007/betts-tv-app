@@ -441,7 +441,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
             if (playbackController != null) {
                 if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
-                    playbackController.play(0);
+                    playbackController.play(playbackController.getCurrentPosition());
                     return true;
                 } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
                     playbackController.pause();
