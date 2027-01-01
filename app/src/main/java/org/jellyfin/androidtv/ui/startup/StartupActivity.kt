@@ -252,10 +252,10 @@ class StartupActivity : FragmentActivity() {
 		// Back from a trailer in another app, without asking for anything else
 		val left = place.take(sessionRepository.currentSession.value?.userId)
 			?.takeIf { destination == null && itemId == null }
+		place.next = left
 		if (left != null) Timber.i("Going on at $left")
 
 		val intent = Intent(this, MainActivity::class.java)
-		if (left != null) intent.putExtra(MainActivity.EXTRA_PLACE, left.toString())
 		// Clear navigation history
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
 		Timber.i("Opening next activity $intent")

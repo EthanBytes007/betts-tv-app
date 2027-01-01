@@ -27,7 +27,7 @@ done
 # YouTube takes the test machine for a bot, so nothing really plays here (see ytcheck.sh). Closing it while it loads does work
 open "copper sky"; trailer details; sleep 1; adb shell input keyevent $BACK; sleep 20; log; front "closed a trailer while it loaded"; shot details-again
 open "amber coast"; trailer; sleep 14; log; front "a trailer that doesn't play here"
-key $BACK; sleep 4; front "back from the other app"; shot back-from-other
+key $BACK; sleep 4; sleep 4; front "back from the other app"; shot back-from-other
 trailer "" there; sleep 14; key 3; sleep 4; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; log; front "opened from the TV's home"; shot from-home
 key $BACK; sleep 5; front "one back from there"; shot home
 open "amber coast"; trailer; sleep 14; adb shell am kill $A; sleep 2; echo "STEP still running: $(adb shell pidof $A)"

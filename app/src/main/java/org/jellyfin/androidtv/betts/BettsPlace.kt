@@ -12,6 +12,9 @@ import java.util.UUID
 class BettsPlace(context: Context) {
 	private val store = context.getSharedPreferences("betts_place", Context.MODE_PRIVATE)
 
+	/** Where the app goes on once it's in front again. That can be the same screen as before or a new one. */
+	var next: UUID? = null
+
 	/** Written right away, because Android doesn't wait when it needs the memory. */
 	fun leave(item: UUID, user: UUID, now: Long = System.currentTimeMillis()) = store.edit(commit = true) {
 		putString(KEY_ITEM, item.toString())
