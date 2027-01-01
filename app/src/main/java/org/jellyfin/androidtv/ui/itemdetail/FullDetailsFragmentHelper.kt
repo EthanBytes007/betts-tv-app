@@ -53,6 +53,8 @@ fun FullDetailsFragment.deleteItem(
 	navigationRepository: NavigationRepository,
 ) = lifecycleScope.launch {
 	Timber.i("Deleting item ${item.name} (id=${item.id})")
+	// Deleting takes a moment, and by then the page can be gone
+	val context = requireContext().applicationContext
 
 	try {
 		withContext(Dispatchers.IO) {
@@ -62,7 +64,7 @@ fun FullDetailsFragment.deleteItem(
 		Timber.e(error, "Failed to delete item ${item.name} (id=${item.id})")
 		Toast.makeText(
 			context,
-			getString(R.string.item_deletion_failed, item.name),
+			context.getString(R.string.item_deletion_failed, item.name),
 			Toast.LENGTH_LONG
 		).show()
 		return@launch
@@ -73,7 +75,7 @@ fun FullDetailsFragment.deleteItem(
 	if (navigationRepository.canGoBack) navigationRepository.goBack()
 	else navigationRepository.navigate(Destinations.home)
 
-	Toast.makeText(context, getString(R.string.item_deleted, item.name), Toast.LENGTH_LONG).show()
+	Toast.makeText(context, context.getString(R.string.item_deleted, item.name), Toast.LENGTH_LONG).show()
 }
 
 fun FullDetailsFragment.showDetailsMenu(

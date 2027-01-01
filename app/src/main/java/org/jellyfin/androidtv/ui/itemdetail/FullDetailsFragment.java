@@ -638,6 +638,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 .setMessage(getString(R.string.item_delete_confirm_message))
                 .setNegativeButton(R.string.lbl_no, null)
                 .setPositiveButton(R.string.lbl_delete, (dialog, which) -> {
+                    // The page behind the question is gone
+                    if (getContext() == null) return;
                     FullDetailsFragmentHelperKt.deleteItem(
                             this,
                             api.getValue(),

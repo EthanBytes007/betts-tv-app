@@ -19,7 +19,7 @@ open() { adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $
 trailer() { for t in $(seq 9); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | python3 -c "
 import re,sys
 x=sys.stdin.read()
-sys.exit(0 if any('focused=\"true\"' in n and 'railer' in n for n in re.findall(r'<node [^>]*>',x)) else 1)" && break; key $RIGHT; done; [ -n "$1" ] && shot "$1"; adb logcat -c; key $OK; }
+sys.exit(0 if any('focused=\"true\"' in n and 'railer' in n for n in re.findall(r'<node [^>]*>',x)) else 1)" && break; key $RIGHT; [ "$t" = 9 ] && { shot no-trailer-button; echo "NO trailer button"; exit 1; }; done; [ -n "$1" ] && shot "$1"; adb logcat -c; key $OK; }
 log() { adb logcat -d | grep -oE "Trailer .*|Going on at.*|No web view.*|Unable to open external.*" | sed 's/^/STEP log /'; }
 for try in 1 2 3 4; do adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
 key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12

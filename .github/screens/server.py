@@ -47,6 +47,11 @@ if os.environ.get("SCRIPT") in ("auto.sh", "auto2.sh", "jump.sh"):   # Heavy and
     def heavy(t, size, rate, d): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"sine=d={d}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate, "-x264-params", "nal-hrd=cbr:keyint=48", "-c:a", "aac", f"{M}/movies/{t}/{t}.mp4")
     heavy("The Long Harbor (2025)", "1920x1080", "8M", 540); heavy("Blue Lantern (2011)", "3840x1600", "15M", 60)
 
+if os.environ.get("SCRIPT") == "trailer.sh":   # One that YouTube lets others play, and one that isn't there
+    for t, v in (("Copper Sky (2026)", "M7lc1UVf-VE"), ("Amber Coast (2010)", "aaaaaaaaaaa")):
+        f = f"{M}/movies/{t}/movie.nfo"; x = open(f).read()
+        open(f, "w").write(x.replace("</movie>", f"<trailer>plugin://plugin.video.youtube/?action=play_video&amp;videoid={v}</trailer></movie>"))
+
 run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:" + os.environ.get("JELLYFIN", "10.11.11"))
 def call(method, path, body=None, token=None):
     r = u.Request(URL + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": AUTH + (f', Token="{token}"' if token else "")})
@@ -69,9 +74,4 @@ for wait in range(60):
 call("POST", "/System/Configuration/branding", {"LoginDisclaimer": "", "SplashscreenEnabled": False, "CustomCss": ":root { --tv-accent: #c9f7d0; --tv-on-accent: #06200c; --tv-lamp: #5fe08a; }"}, k)
 call("POST", "/Users/New", {"Name": "guest", "Password": "guest1234"}, k)
 for user in call("GET", "/Users", token=k): user["Policy"]["IsHidden"] = False; call("POST", f"/Users/{user['Id']}/Policy", user["Policy"], k)
-if os.environ.get("SCRIPT") == "trailer.sh":   # One that YouTube lets others play, and one that isn't there
-    for t, v in (("Copper Sky", "M7lc1UVf-VE"), ("Amber Coast", "aaaaaaaaaaa")):
-        i = call("GET", f"/Items?recursive=true&includeItemTypes=Movie&searchTerm={urllib.parse.quote(t)}", token=k)["Items"][0]["Id"]
-        f = call("GET", f"/Items/{i}", token=k); f["RemoteTrailers"] = [{"Name": "Trailer", "Url": f"https://www.youtube.com/watch?v={v}"}]; call("POST", f"/Items/{i}", f, k)
-        print(t, call("GET", f"/Items/{i}", token=k)["RemoteTrailers"])
 time.sleep(40); print("ready", n)
