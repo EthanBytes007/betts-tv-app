@@ -14,6 +14,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationAction
 import org.jellyfin.androidtv.util.createBundle
 import timber.log.Timber
@@ -40,7 +41,7 @@ private class HistoryEntry(
 			name = Class.forName(parcel.readString()!!) as Class<out Fragment>,
 			arguments = parcel.readBundle(this::class.java.classLoader)!!,
 			fragment = null,
-			savedState = ParcelCompat.readParcelable(parcel, this::class.java.classLoader, Fragment.SavedState::class.java)!!,
+			savedState = ParcelCompat.readParcelable(parcel, this::class.java.classLoader, Fragment.SavedState::class.java),
 		)
 
 		override fun newArray(size: Int): Array<HistoryEntry?> = arrayOfNulls(size)
@@ -75,6 +76,9 @@ class DestinationFragmentView @JvmOverloads constructor(
 
 		// Create the base transaction so we can mutate everything at once
 		val transaction = fragmentManager.beginTransaction()
+
+		// The app starts with this page, and back should still lead home
+		if (action.overHome && history.isEmpty()) history.push(HistoryEntry(Destinations.home.fragment.java))
 
 		if (action.overHome && history.size > 1) {
 			closeAllButFirst(transaction)
@@ -133,8 +137,8 @@ class DestinationFragmentView @JvmOverloads constructor(
 	private fun saveCurrentFragmentState() {
 		if (history.isEmpty()) return
 
-		// Update the top-most history entry with state from current fragment
-		val fragment = requireNotNull(fragmentManager.findFragmentByTag(FRAGMENT_TAG_CONTENT))
+		// Update the top-most history entry with state from current fragment. There is none when the app starts over home
+		val fragment = fragmentManager.findFragmentByTag(FRAGMENT_TAG_CONTENT) ?: return
 		history[history.size - 1].savedState = fragmentManager.saveFragmentInstanceState(fragment)
 	}
 

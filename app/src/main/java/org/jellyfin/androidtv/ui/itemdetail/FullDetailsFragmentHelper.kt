@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.itemdetail
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.view.View
 import android.widget.Toast
 import androidx.core.view.isVisible
@@ -9,6 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.betts.BettsPlace
+import org.jellyfin.androidtv.betts.BettsThemeMusic
+import org.jellyfin.androidtv.betts.BettsTrailer
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
@@ -18,6 +23,7 @@ import org.jellyfin.androidtv.util.TimeUtils
 import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
 import org.jellyfin.androidtv.util.popupMenu
 import org.jellyfin.androidtv.util.sdk.TrailerUtils.getExternalTrailerIntent
+import org.jellyfin.androidtv.util.sdk.TrailerUtils.getYoutubeTrailers
 import org.jellyfin.androidtv.util.sdk.compat.canResume
 import org.jellyfin.androidtv.util.sdk.compat.copyWithUserData
 import org.jellyfin.androidtv.util.showIfNotEmpty
@@ -154,20 +160,38 @@ fun FullDetailsFragment.togglePlayed() {
 	}
 }
 
+/** In another app, which may take the place of this one until it's opened again. */
+fun FullDetailsFragment.openTrailerOutside() {
+	val place by inject<BettsPlace>()
+	val session by inject<SessionRepository>()
+
+	try {
+		val intent = getExternalTrailerIntent(requireContext(), mBaseItem)
+			?: throw ActivityNotFoundException("No app for this trailer")
+		session.currentSession.value?.let { place.leave(mBaseItem.id, it.userId) }
+		// On its own, so that opening this app again doesn't bring the trailer back
+		startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+	} catch (exception: ActivityNotFoundException) {
+		place.clear()
+		Timber.w(exception, "Unable to open external trailer")
+		Toast.makeText(
+			requireContext(),
+			getString(R.string.betts_trailer_failed),
+			Toast.LENGTH_LONG
+		).show()
+	}
+}
+
 fun FullDetailsFragment.playTrailers() {
 	val localTrailerCount = mBaseItem.localTrailerCount ?: 0
 
 	// External trailer
-	if (localTrailerCount < 1) try {
-		val intent = getExternalTrailerIntent(requireContext(), mBaseItem)
-		if (intent != null) startActivity(intent)
-	} catch (exception: ActivityNotFoundException) {
-		Timber.w(exception, "Unable to open external trailer")
-		Toast.makeText(
-			requireContext(),
-			getString(R.string.no_player_message),
-			Toast.LENGTH_LONG
-		).show()
+	if (localTrailerCount < 1) {
+		val youtube = getYoutubeTrailers(requireContext(), mBaseItem)
+		if (youtube.isEmpty()) return openTrailerOutside()
+		val themeMusic by inject<BettsThemeMusic>()
+		themeMusic.stop()
+		BettsTrailer.show(this, youtube)
 	} else lifecycleScope.launch {
 		val api by inject<ApiClient>()
 

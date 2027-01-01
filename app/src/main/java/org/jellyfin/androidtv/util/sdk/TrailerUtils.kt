@@ -3,6 +3,8 @@ package org.jellyfin.androidtv.util.sdk
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import org.jellyfin.androidtv.betts.BettsTrailer
+import org.jellyfin.androidtv.betts.youtubeId
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 object TrailerUtils {
@@ -37,10 +39,17 @@ object TrailerUtils {
 			component != null && component.packageName != FRAMEWORK_STUB_PACKAGE
 		}
 
+	fun getYoutubeTrailers(context: Context, item: BaseItemDto): List<String> =
+		if (!BettsTrailer.isSupported(context)) emptyList()
+		else item.remoteTrailers.orEmpty().mapNotNull { it.url?.let(::youtubeId) }.distinct()
+
 	@JvmStatic
 	fun hasPlayableTrailers(context: Context, item: BaseItemDto): Boolean {
 		// Local trailer
 		if (item.localTrailerCount != null && item.localTrailerCount!! > 0) return true
+
+		// On YouTube, which plays in the app
+		if (getYoutubeTrailers(context, item).isNotEmpty()) return true
 
 		// External trailer
 		if (getExternalTrailerIntent(context, item) != null) return true

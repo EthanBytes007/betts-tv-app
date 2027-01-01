@@ -39,6 +39,7 @@ import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.betts.BettsIntro
+import org.jellyfin.androidtv.betts.BettsPlace
 import org.jellyfin.androidtv.betts.BettsIntroView
 import org.jellyfin.androidtv.betts.BettsLooks
 import org.jellyfin.androidtv.betts.BettsScene
@@ -85,6 +86,7 @@ class StartupActivity : FragmentActivity() {
 	private val socketListener: SocketHandler by inject()
 
 	private val userPreferences: UserPreferences by inject()
+	private val place: BettsPlace by inject()
 	private var intro: BettsIntroView? = null
 
 	/** Black until it's known which screen the startup animation belongs to. */
@@ -118,7 +120,7 @@ class StartupActivity : FragmentActivity() {
 
 		val hideSplash = intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)
 		// Someone who asked for something in particular gets that right away
-		val direct = BettsVoice.isSearch(intent.action) || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID)
+		val direct = BettsVoice.isSearch(intent.action) || intent.action == Intent.ACTION_VIEW || intent.hasExtra(EXTRA_ITEM_ID) || place.isWaiting
 		if (savedInstanceState != null || hideSplash || direct) BettsIntro.skip()
 		if (BettsIntro.isPending(userPreferences[UserPreferences.startupAnimation])) {
 			BettsIntro.prepare(this)
@@ -247,7 +249,13 @@ class StartupActivity : FragmentActivity() {
 
 		navigationRepository.reset(destination, true)
 
+		// Back from a trailer in another app, without asking for anything else
+		val left = place.take(sessionRepository.currentSession.value?.userId)
+			?.takeIf { destination == null && itemId == null }
+		if (left != null) Timber.i("Going on at $left")
+
 		val intent = Intent(this, MainActivity::class.java)
+		if (left != null) intent.putExtra(MainActivity.EXTRA_PLACE, left.toString())
 		// Clear navigation history
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
 		Timber.i("Opening next activity $intent")

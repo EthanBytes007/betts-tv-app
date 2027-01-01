@@ -69,4 +69,9 @@ for wait in range(60):
 call("POST", "/System/Configuration/branding", {"LoginDisclaimer": "", "SplashscreenEnabled": False, "CustomCss": ":root { --tv-accent: #c9f7d0; --tv-on-accent: #06200c; --tv-lamp: #5fe08a; }"}, k)
 call("POST", "/Users/New", {"Name": "guest", "Password": "guest1234"}, k)
 for user in call("GET", "/Users", token=k): user["Policy"]["IsHidden"] = False; call("POST", f"/Users/{user['Id']}/Policy", user["Policy"], k)
+if os.environ.get("SCRIPT") == "trailer.sh":   # One that YouTube lets others play, and one that isn't there
+    for t, v in (("Copper Sky", "M7lc1UVf-VE"), ("Amber Coast", "aaaaaaaaaaa")):
+        i = call("GET", f"/Items?recursive=true&includeItemTypes=Movie&searchTerm={urllib.parse.quote(t)}", token=k)["Items"][0]["Id"]
+        f = call("GET", f"/Items/{i}", token=k); f["RemoteTrailers"] = [{"Name": "Trailer", "Url": f"https://www.youtube.com/watch?v={v}"}]; call("POST", f"/Items/{i}", f, k)
+        print(t, call("GET", f"/Items/{i}", token=k)["RemoteTrailers"])
 time.sleep(40); print("ready", n)

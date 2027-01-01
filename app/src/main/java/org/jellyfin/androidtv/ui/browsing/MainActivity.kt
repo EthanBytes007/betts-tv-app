@@ -27,6 +27,8 @@ import org.jellyfin.androidtv.betts.BettsIntro
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
+import org.jellyfin.androidtv.betts.BettsPlace
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.jellyfin.androidtv.betts.BettsUpdater
 import org.jellyfin.androidtv.betts.BettsVoice
 import org.jellyfin.androidtv.betts.BettsLooks
@@ -68,6 +70,10 @@ import timber.log.Timber
 import java.lang.ref.WeakReference
 
 class MainActivity : FragmentActivity() {
+	companion object {
+		const val EXTRA_PLACE = "betts_place"
+	}
+
 	private val navigationRepository by inject<NavigationRepository>()
 	private val sessionRepository by inject<SessionRepository>()
 	private val userRepository by inject<UserRepository>()
@@ -76,6 +82,7 @@ class MainActivity : FragmentActivity() {
 	private val api by inject<ApiClient>()
 	private val updater by inject<BettsUpdater>()
 	private val userPreferences by inject<UserPreferences>()
+	private val place by inject<BettsPlace>()
 	private var intro: BettsIntroView? = null
 	private var showContent by mutableStateOf(true)
 
@@ -97,6 +104,9 @@ class MainActivity : FragmentActivity() {
 			}.launchIn(lifecycleScope)
 
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset(clearHistory = true)
+		if (savedInstanceState == null) intent.getStringExtra(EXTRA_PLACE)?.toUUIDOrNull()?.let {
+			navigationRepository.navigateFromHome(Destinations.itemDetails(it))
+		}
 
 		navigationRepository.currentAction
 			.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
@@ -150,6 +160,8 @@ class MainActivity : FragmentActivity() {
 		super.onResume()
 
 		if (!validateAuthentication()) return
+		// Back, without having to start again
+		place.clear()
 
 		applyTheme()
 

@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.di
 
 import org.jellyfin.androidtv.betts.BettsRecentSearches
+import org.jellyfin.androidtv.betts.BettsPlace
 import org.jellyfin.androidtv.betts.BettsUpdater
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -148,6 +149,7 @@ val appModule = module {
 	single<UserRepository> { UserRepositoryImpl() }
 	single { BettsNewTitles(get(), get(), get()) }
 	single { BettsUpdater(androidContext()) }
+	single { BettsPlace(androidContext()) }
 	single { BettsRecentSearches(androidContext(), get()) }
 	single<UserViewsRepository> { UserViewsRepositoryImpl(get()) }
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
