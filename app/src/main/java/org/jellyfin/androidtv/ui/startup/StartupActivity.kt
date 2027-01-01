@@ -250,10 +250,13 @@ class StartupActivity : FragmentActivity() {
 		// Back from a trailer in another app, without asking for anything else
 		val left = place.take(sessionRepository.currentSession.value?.userId)
 			?.takeIf { destination == null && itemId == null }
-		place.next = left
-		if (left != null) Timber.i("Going on at $left, still open: ${MainActivity.isOpen}")
-		// Still open, it stays just as it was
-		if (left == null || !MainActivity.isOpen) navigationRepository.reset(destination, true)
+		val isStillThere = left != null && MainActivity.isOpen
+		if (left != null) Timber.i("Going on at $left, still open: $isStillThere")
+		// Still open, it stays just as it was. Otherwise it's opened again, also when Android brings back the old screen
+		if (!isStillThere) {
+			navigationRepository.reset(destination, true)
+			place.next = left
+		}
 
 		val intent = Intent(this, MainActivity::class.java)
 		// Clear navigation history

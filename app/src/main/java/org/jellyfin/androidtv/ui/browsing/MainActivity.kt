@@ -76,7 +76,6 @@ class MainActivity : FragmentActivity() {
 		val isOpen get() = open.get()?.let { !it.isFinishing && !it.isDestroyed } == true
 	}
 
-	private var isNew = false
 	private val navigationRepository by inject<NavigationRepository>()
 	private val sessionRepository by inject<SessionRepository>()
 	private val userRepository by inject<UserRepository>()
@@ -99,7 +98,6 @@ class MainActivity : FragmentActivity() {
 		BettsDrawer.close()
 		val here = WeakReference(this)
 		open = here
-		isNew = savedInstanceState == null
 		BettsDrawer.page = { here.get()?.menuPlace() }
 
 		interactionTrackerViewModel.keepScreenOn.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
@@ -164,10 +162,8 @@ class MainActivity : FragmentActivity() {
 		if (!validateAuthentication()) return
 		// Back, without having to start again
 		place.clear()
-		// A screen that was still there already shows it
-		if (isNew) place.next?.let { navigationRepository.navigateFromHome(Destinations.itemDetails(it)) }
+		place.next?.let { navigationRepository.navigateFromHome(Destinations.itemDetails(it)) }
 		place.next = null
-		isNew = false
 
 		applyTheme()
 
