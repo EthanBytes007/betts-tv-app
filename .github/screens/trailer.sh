@@ -21,9 +21,12 @@ import re,sys
 x=sys.stdin.read()
 sys.exit(0 if any('focused=\"true\"' in n and 'railer' in n for n in re.findall(r'<node [^>]*>',x)) else 1)" && break; key $RIGHT; [ "$t" = 9 ] && { shot no-trailer-button; echo "NO trailer button"; exit 1; }; done; [ -n "$1" ] && shot "$1"; adb logcat -c; key $OK; }
 log() { adb logcat -d | grep -oE "Trailer .*|Going on at.*|No web view.*|Unable to open external.*" | sed 's/^/STEP log /'; }
-for try in 1 2 3 4; do adb shell am force-stop $A; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; adb shell dumpsys window | grep mCurrentFocus | grep -q $A && break; done
-key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
-key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
+for try in 1 2 3 4; do
+  adb shell pm clear $A >/dev/null; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 22
+  key $OK; sleep 4; adb shell input text "10.0.2.2:8096"; sleep 2; key $ENTER; sleep 12
+  key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q "More info" && break; echo "STEP signing in again"
+done
 open "copper sky"; trailer details; sleep 12; log; shot trailer; key $OK; sleep 3; shot trailer-paused; key $OK $RIGHT; sleep 4; shot trailer-further
 key $BACK; sleep 3; front "closed the trailer"; shot details-again
 open "amber coast"; trailer; sleep 10; log; front "a trailer that doesn't play here"
