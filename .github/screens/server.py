@@ -43,7 +43,7 @@ if os.environ.get("SCRIPT") == "resume.sh":
         run(*make, "/tmp/r.mkv")
         run("mkvmerge", "-q", "-o", f + ".mkv", *(["--cues", "0:none", "--cues", "1:none"] if piped else []), "/tmp/r.mkv")
 
-if os.environ.get("SCRIPT") in ("auto.sh", "auto2.sh"):   # Heavy and long enough to notice a slow connection, and one in 4K
+if os.environ.get("SCRIPT") in ("auto.sh", "auto2.sh", "jump.sh"):   # Heavy and long enough to notice a slow connection, and one in 4K
     def heavy(t, size, rate, d): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"sine=d={d}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate, "-x264-params", "nal-hrd=cbr:keyint=48", "-c:a", "aac", f"{M}/movies/{t}/{t}.mp4")
     heavy("The Long Harbor (2025)", "1920x1080", "8M", 540); heavy("Blue Lantern (2011)", "3840x1600", "15M", 60)
 
