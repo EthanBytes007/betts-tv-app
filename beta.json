@@ -1,0 +1,20 @@
+{
+  "beta": {
+    "versionCode": 2000316,
+    "version": "1.6.0-beta.2",
+    "notes": "New\n• Auto quality follows your internet speed\n• Only shows sizes the movie really has\n\nImproved\n• Quality changes without a black screen\n• Movies resume right at your spot\n• Recovers when the connection drops\n• Play waits less on a bad connection\n• Fewer speed tests while you watch\n\nFixed\n• Resume could start a movie over\n• Your saved spot could be lost\n• Loading could go on forever\n• Audio and quality picks could get lost\n• Skipping could close the app\n• Skip Intro could disappear\n• One movie could change your quality setting",
+    "apk": "betts-tv.apk",
+    "size": 35641282,
+    "sha256": "617dd2adc2dd4ff86546d365b91954eb4bc24da17c0dd219d2769e2419eb81ac",
+    "tag": "v1.6.0-beta.2"
+  },
+  "normal": {
+    "versionCode": 2000317,
+    "version": "1.5.0",
+    "notes": "",
+    "apk": "betts-tv-normal.apk",
+    "size": 35624339,
+    "sha256": "4d41f20ca99d9bbcd1ac574e572b6b21dc5bc97084b00f5217025623d543f557",
+    "tag": "v1.6.0-beta.2"
+  }
+}
