@@ -24,13 +24,13 @@ for try in 1 2 3 4; do
   key $RIGHT $OK; sleep 5; adb shell input text "test1234"; sleep 2; key $ENTER; sleep 18
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q "More info" && break; echo "STEP signing in again"
 done
-open "copper sky"; trailer details; for t in 1 2 3 4 5 6; do sleep 5; adb exec-out screencap -p > w$t.png; done; log; curl -s "https://www.youtube.com/embed/aqz-KE-bpKQ" -H "Referer: https://tv.betts.app/" | grep -oE "\"(status|reason)\":\"[^\"]*" | sort | uniq -c | sed "s/^/STEP youtube from here /"; adb logcat -d | grep -iE "chromium|cr_" | tail -12 | cut -c1-220 | sed "s/^/STEP web /"; front "while the trailer should play"; adb shell dumpsys window | grep mFocusedApp | grep -q $A || { key $BACK; sleep 3; }; shot trailer; key $OK; sleep 3; shot trailer-paused; key $OK $RIGHT; sleep 4; shot trailer-further
-key $BACK; sleep 3; front "closed the trailer"; shot details-again
-open "amber coast"; trailer; sleep 10; log; front "a trailer that doesn't play here"
+# YouTube takes the test machine for a bot, so nothing really plays here (see ytcheck.sh). Closing it while it loads does work
+open "copper sky"; trailer details; sleep 1; adb shell input keyevent $BACK; sleep 20; log; front "closed a trailer while it loaded"; shot details-again
+open "amber coast"; trailer; sleep 14; log; front "a trailer that doesn't play here"
 key $BACK; sleep 4; front "back from the other app"; shot back-from-other
-trailer "" there; sleep 10; key 3; sleep 4; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; log; front "opened from the TV's home"; shot from-home
+trailer "" there; sleep 14; key 3; sleep 4; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; log; front "opened from the TV's home"; shot from-home
 key $BACK; sleep 5; front "one back from there"; shot home
-open "amber coast"; trailer; sleep 10; adb shell am kill $A; sleep 2; echo "STEP still running: $(adb shell pidof $A)"
+open "amber coast"; trailer; sleep 14; adb shell am kill $A; sleep 2; echo "STEP still running: $(adb shell pidof $A)"
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; shot after-kill; front "opened after Android closed it"
 if ! adb shell cat /sdcard/u.xml | grep -q "Amber Coast"; then key $OK; sleep 18; shot after-profile; front "after picking the profile"; fi; log
 key 3; sleep 3; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; front "opened later, without a trailer"
