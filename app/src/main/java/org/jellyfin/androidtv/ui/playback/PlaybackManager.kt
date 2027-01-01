@@ -83,8 +83,10 @@ class PlaybackManager(
 		callback: Response<StreamInfo>
 	) = lifecycleOwner.lifecycleScope.launch {
 		if (stream.playSessionId != null && stream.playMethod != PlayMethod.DIRECT_PLAY) {
+			// Without a connection this fails, which is no reason to stop here
 			withContext(Dispatchers.IO) {
-				api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId)
+				runCatching { api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId) }
+					.onFailure { Timber.w(it, "Unable to stop converting") }
 			}
 		}
 
@@ -97,7 +99,8 @@ class PlaybackManager(
 	/** The server doesn't have to go on with a version that nobody watches anymore. */
 	fun stopEncoding(stream: StreamInfo) {
 		val session = stream.playSessionId ?: return
-		if (stream.playMethod != PlayMethod.TRANSCODE) return
+		// The server also has work to do when it only puts the video in another container
+		if (stream.playMethod == PlayMethod.DIRECT_PLAY) return
 		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
 			runCatching { api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, session) }
 				.onFailure { Timber.w(it, "Unable to stop converting") }

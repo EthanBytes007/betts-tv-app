@@ -463,6 +463,11 @@ public class VideoManager {
         return isInitialized() && mExoPlayer.getPlayWhenReady() && mExoPlayer.getPlaybackState() == Player.STATE_READY;
     }
 
+    /** Where the player is, also while it loads. Right after a jump {@link #getCurrentPosition} still gives the old place. */
+    public long getPlace() {
+        return isInitialized() ? mExoPlayer.getCurrentPosition() : 0;
+    }
+
     public long getAhead() {
         return isInitialized() ? mExoPlayer.getTotalBufferedDuration() : 0;
     }
@@ -474,8 +479,8 @@ public class VideoManager {
         mHandover.prepare(createMediaItem(api, streamInfo), at, duration, language, getAhead() < BettsHandoverTiming.LITTLE, done);
     }
 
-    /** Goes on with the version that was prepared. The last picture stays on the screen until the first new one. */
-    public void startNext(long at, @Nullable String language) {
+    /** Goes on with the version that was prepared. The last picture stays on the screen until the first new one. False when it isn't there. */
+    public boolean startNext(long at, @Nullable String language) {
         mChanging = true;
         mHandoverStart = SystemClock.elapsedRealtime();
         mExoPlayerView.setKeepContentOnPlayerReset(true);
@@ -484,7 +489,10 @@ public class VideoManager {
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
                 .setPreferredAudioLanguage(language)
                 .build());
-        if (!mHandover.use(at)) endChange();
+        if (mHandover.use(at)) return true;
+        mHandoverStart = 0;
+        endChange();
+        return false;
     }
 
     private void endChange() {

@@ -16,12 +16,14 @@ class BettsAutoWatch {
 	private var riseAfter = 0L
 	private var wait = FIRST_WAIT
 	private var drops = 0
+	private var vainTries = 0
 
 	/** A title starts, or goes on in another quality. */
 	fun starts(now: Long) {
 		calm(now)
 		stalledAt = null
 		lastStall = null
+		vainTries = 0
 		riseAfter = maxOf(riseAfter, now + wait)
 	}
 
@@ -89,6 +91,15 @@ class BettsAutoWatch {
 		return true
 	}
 
+	/**
+	 * The connection wasn't good enough for a better picture. Finding that out takes data that the video needs too,
+	 * so the next try takes longer each time.
+	 */
+	fun foundNothing(now: Long) {
+		vainTries++
+		riseAfter = now + (wait shl vainTries.coerceAtMost(4)).coerceAtMost(maxOf(wait, LONGEST_VAIN_WAIT))
+	}
+
 	/** Each time it had to go down, the next try takes longer, so that the picture doesn't keep changing. */
 	fun wentDown(now: Long) {
 		drops++
@@ -100,5 +111,6 @@ class BettsAutoWatch {
 		const val FIRST_WAIT = 45_000L
 		const val MOST_DROPS = 2
 		const val LONGEST_WAIT = 900_000L
+		const val LONGEST_VAIN_WAIT = 360_000L
 	}
 }

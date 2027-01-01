@@ -6,9 +6,11 @@ import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.sdk.end
@@ -59,6 +61,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 
 	// Already using this subtitle index
 	if (mCurrentOptions.subtitleStreamIndex == index && !force) return
+	val isOther = (mCurrentOptions.subtitleStreamIndex ?: -1) != index
 
 	// Save subtitle language preference for restoration after NextUp screen
 	val videoQueueManager by fragment.inject<VideoQueueManager>()
@@ -82,6 +85,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 			play(mCurrentPosition, -1)
 		} else {
 			disableDefaultSubtitles()
+			if (isOther) tracksChanged()
 		}
 	} else if (burningSubs) {
 		Timber.i("Restarting playback to disable subtitle baking")
@@ -162,6 +166,7 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 						.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
 						.build()
 				}
+				if (isOther) tracksChanged()
 			}
 
 			stream.deliveryMethod == SubtitleDeliveryMethod.DROP || stream.deliveryMethod == null -> {
@@ -171,6 +176,8 @@ fun PlaybackController.setSubtitleIndex(index: Int, force: Boolean = false) {
 		}
 	}
 }
+
+private const val SEGMENTS_WAIT_MS = 1_500L
 
 fun PlaybackController.applyMediaSegments(
 	item: BaseItemDto,
@@ -182,13 +189,20 @@ fun PlaybackController.applyMediaSegments(
 	fragment?.viewLifecycleOwnerLiveData?.value?.lifecycleScope?.launch {
 		// A button to skip that is there stays there when only the quality changes
 		if (isNew) fragment?.clearSkipOverlay()
-		val mediaSegments = runCatching {
-			mediaSegmentRepository.getSegmentsForItem(item)
-		}.getOrNull().orEmpty()
+		val loading = async {
+			if (!isNew && mSegmentsItem == item.id && mSegments.isNotEmpty()) mSegments
+			else mediaSegmentRepository.getSegmentsForItem(item)
+		}
+		// The video doesn't have to wait for a slow answer
+		val isQuick = withTimeoutOrNull(SEGMENTS_WAIT_MS) { loading.join() } != null
+		if (!isQuick) callback()
+		val mediaSegments = loading.await()
 
 		ensureActive()
-		// Playback may have ended while the media segments were loading
-		if (!hasFragment()) return@launch
+		// Playback may have ended while the media segments were loading, or gone on to the next title
+		if (!hasFragment() || !hasInitializedVideoManager() || currentlyPlayingItem?.id != item.id) return@launch
+		mSegments = mediaSegments
+		mSegmentsItem = item.id
 
 		for (mediaSegment in mediaSegments) {
 			val action = mediaSegmentRepository.getMediaSegmentAction(mediaSegment)
@@ -200,7 +214,7 @@ fun PlaybackController.applyMediaSegments(
 			}
 		}
 
-		callback()
+		if (isQuick) callback()
 	}
 }
 

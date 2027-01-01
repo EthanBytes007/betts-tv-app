@@ -39,6 +39,15 @@ class BettsAutoWatchTests : FunSpec({
 		watch.wentDown(1_100_000)
 		(1_100L..9_000L step 10).any { watch.mayRise(it * 1000, 50_000) } shouldBe false
 	}
+	test("When the connection isn't good enough to go up, it's tried less and less often") {
+		val watch = watch()
+		val tries = (1..3_600).filter { second ->
+			watch.mayRise(second * 1000L, 40_000).also { if (it) watch.foundNothing(second * 1000L) }
+		}
+		tries.take(5) shouldBe listOf(45, 135, 315, 675, 1_035)
+		watch.starts(3_600_000)
+		watch.mayRise(3_960_000, 40_000) shouldBe true
+	}
 	test("Going up is tried now and then, and less often after going down") {
 		val watch = watch()
 		watch.mayRise(40_000, 40_000) shouldBe false

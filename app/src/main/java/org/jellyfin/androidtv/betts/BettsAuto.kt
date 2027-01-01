@@ -45,11 +45,10 @@ class BettsAuto(
 	private var title: Title? = null
 	private var canConvert = true
 	private var failures = 0
+
+	/** What plays, and the setting that it was for. While the next version is prepared, [stream] is already that one. */
 	private var streamBefore: BettsStream? = null
 	private var savedBefore = ""
-
-	/** While the next version is still being prepared, [streamBefore] is what plays. */
-	private var isChanging = false
 	private var picture: BettsPicture? = null
 	private var owner: LifecycleOwner? = null
 	private var job: Job? = null
@@ -64,6 +63,9 @@ class BettsAuto(
 
 	/** Some profiles only get files as they are. Anything else would be refused, so it isn't offered either. */
 	private val mayConvert get() = users.currentUser.value?.policy?.enableVideoPlaybackTranscoding != false
+
+	/** This title plays as it is, whatever the setting says. */
+	private val hasFallenBack get() = !isAuto && !canConvert && stream?.quality == BettsQuality.ORIGINAL
 	val isAuto get() = BettsQuality.of(saved) == BettsQuality.AUTO
 
 	fun options(source: MediaSourceInfo?): List<BettsPicture.Option> {
@@ -75,12 +77,11 @@ class BettsAuto(
 	}
 
 	fun picked(source: MediaSourceInfo?): BettsQuality =
-		if (!mayConvert) BettsQuality.ORIGINAL else BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
+		if (!mayConvert || hasFallenBack) BettsQuality.ORIGINAL else BettsPicture.of(source)?.picked(saved) ?: BettsQuality.of(saved).takeIf { it != BettsQuality.AUTO } ?: BettsQuality.ORIGINAL
 
 	/** Picked in the player. What plays goes on meanwhile, and [change] or [same] is called once it's clear what to do. */
 	fun pick(owner: LifecycleOwner, quality: BettsQuality, change: Runnable, same: Runnable) {
 		stop()
-		remember()
 		preferences[UserPreferences.maxBitrate] = quality.megabits
 		val picture = picture
 		if (picture == null) {
@@ -93,7 +94,6 @@ class BettsAuto(
 			failures = 0
 			val isSame = next == streamBefore
 			set(next, "picked")
-			isChanging = !isSame
 			if (isSame) same.run() else change.run()
 		}
 		if (!isAuto) return settle(picture.stream(saved))
@@ -101,15 +101,9 @@ class BettsAuto(
 		job = owner.lifecycleScope.launch { settle(speed.knownOrMeasured()?.let(picture::best) ?: picture.original()) }
 	}
 
-	private fun remember() {
-		if (!isChanging) streamBefore = stream
-		savedBefore = saved
-	}
-
 	/** The change to another quality didn't work out, and what was playing still does. */
 	fun undo() {
-		isChanging = false
-		stream = streamBefore ?: return
+		stream = streamBefore
 		failures++
 		if (savedBefore != saved) {
 			preferences[UserPreferences.maxBitrate] = savedBefore
@@ -124,17 +118,13 @@ class BettsAuto(
 
 	/**
 	 * The server couldn't make a lower quality, for example because it may not do so for this profile.
-	 * Whether there's still the original to try.
+	 * Whether there's still the original to try. It's for this title only, so the setting stays what it was.
 	 */
 	fun fallBack(): Boolean {
 		val picture = picture ?: return false
 		if (stream == null || stream?.quality == BettsQuality.ORIGINAL) return false
 		canConvert = false
-		if (!isAuto) {
-			preferences[UserPreferences.maxBitrate] = BettsQuality.ORIGINAL.megabits
-			title = title?.copy(saved = saved)
-			Toast.makeText(context, R.string.betts_quality_failed, Toast.LENGTH_LONG).show()
-		}
+		if (!isAuto) Toast.makeText(context, R.string.betts_quality_failed, Toast.LENGTH_LONG).show()
 		set(picture.original(), "since the server gives nothing else")
 		return true
 	}
@@ -142,10 +132,10 @@ class BettsAuto(
 	/** The player closes. The next time starts with a fresh look at the connection. */
 	fun end() {
 		stop()
-		isChanging = false
 		title = null
 		picture = null
 		stream = null
+		streamBefore = null
 		owner = null
 	}
 
@@ -200,7 +190,8 @@ class BettsAuto(
 	fun follow(player: ExoPlayer, converting: Boolean, restart: Runnable) {
 		stop()
 		this.converting = converting
-		isChanging = false
+		streamBefore = stream
+		savedBefore = saved
 		val picture = picture ?: return
 		if (!isAuto || !canConvert || !mayConvert) return
 
@@ -247,19 +238,19 @@ class BettsAuto(
 			if (ahead > ENOUGH_AHEAD_MS) speed.confirm()
 		} else if (left > WORTH_IT_MS && job?.isActive != true && watch.mayRise(now, ahead)) {
 			job = owner?.lifecycleScope?.launch {
-				val measured = speed.measureAgain() ?: return@launch
-				val next = picture.best(measured * 0.85f / pace)
-				val better = next.quality < current.quality || next.megabits > current.megabits * 1.5f
-				if (better && stream == current && loop != null && player.playWhenReady) change(next, "up, $measured Mbps", restart)
+				val measured = speed.measureAgain()
+				if (stream != current || loop == null) return@launch
+				val next = measured?.let { picture.best(it * 0.85f / pace) }
+				val isBetter = next != null && (next.quality < current.quality || next.megabits > current.megabits * 1.5f)
+				if (next == null || !isBetter) watch.foundNothing(SystemClock.elapsedRealtime())
+				else if (player.playWhenReady) change(next, "up, $measured Mbps", restart)
 			}
 		}
 	}
 
 	private fun change(next: BettsStream, why: String, restart: Runnable) {
 		stop()
-		remember()
 		set(next, why)
-		isChanging = true
 		restart.run()
 	}
 

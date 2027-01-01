@@ -42,10 +42,12 @@ import org.jellyfin.sdk.model.api.BaseItemDto;
 import org.jellyfin.sdk.model.api.BaseItemKind;
 import org.jellyfin.sdk.model.api.DeviceProfile;
 import org.jellyfin.sdk.model.api.LocationType;
+import org.jellyfin.sdk.model.api.MediaSegmentDto;
 import org.jellyfin.sdk.model.api.MediaSourceInfo;
 import org.jellyfin.sdk.model.api.MediaStream;
 import org.jellyfin.sdk.model.api.MediaStreamType;
 import org.jellyfin.sdk.model.api.PlayMethod;
+import org.jellyfin.sdk.model.api.PlaybackErrorCode;
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod;
 import org.jellyfin.sdk.model.serializer.UUIDSerializerKt;
 import org.koin.java.KoinJavaComponent;
@@ -54,6 +56,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -587,14 +590,17 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (!isLiveTv && currentMediaSource != null) {
             internalOptions.setMediaSourceId(currentMediaSource.getId());
         }
-        DeviceProfile internalProfile = DeviceProfileKt.createDeviceProfile(
+        internalOptions.setProfile(createProfile());
+        return internalOptions;
+    }
+
+    private DeviceProfile createProfile() {
+        return DeviceProfileKt.createDeviceProfile(
                 mFragment.getContext(),
                 userPreferences.getValue(),
                 get(ServerVersion.class),
                 auto.getValue().getStream()
         );
-        internalOptions.setProfile(internalProfile);
-        return internalOptions;
     }
 
     private void playInternal(final BaseItemDto item, final Long position, final VideoOptions internalOptions) {
@@ -641,6 +647,14 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                         return;
                     // The reason that the server gives comes wrapped in another one
                     boolean isRefused = exception.getCause() instanceof PlaybackException;
+                    boolean isIncompatible = isRefused
+                            && ((PlaybackException) exception.getCause()).getErrorCode() == PlaybackErrorCode.NO_COMPATIBLE_STREAM;
+                    if (isIncompatible && auto.getValue().fallBack()) {
+                        infoRetries = 0;
+                        stop();
+                        play(position);
+                        return;
+                    }
                     if (isRefused || infoRetries >= MOST_INFO_RETRIES) {
                         infoRetries = 0;
                         handlePlaybackInfoError(isRefused ? (PlaybackException) exception.getCause() : exception);
@@ -766,13 +780,15 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         }
 
         PlaybackControllerHelperKt.applyMediaSegments(this, item, true, () -> {
+            // Stopped in the meantime, or already on to the next one
+            if (mVideoManager == null || mCurrentStreamInfo != response) return null;
             // Set video start delay
             long videoStartDelay = userPreferences.getValue().get(UserPreferences.Companion.getVideoStartDelay());
             if (videoStartDelay > 0) {
                 mHandler.postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        if (mVideoManager != null) {
+                        if (mVideoManager != null && mCurrentStreamInfo == response) {
                             mVideoManager.start();
                         }
                     }
@@ -867,6 +883,20 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         Timber.d("default audio index set to %s", mDefaultAudioIndex);
     }
 
+    /** Picked with a phone. It counts as much as a pick on the TV, also when the video has to start again. */
+    public void pickAudio(int index) {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (item != null && index >= 0) tracks.getValue().changeAudio(item.getId(), index);
+        switchAudioStream(index);
+    }
+
+    public void pickSubtitle(int index) {
+        BaseItemDto item = getCurrentlyPlayingItem();
+        if (item == null || mCurrentOptions == null || mCurrentStreamInfo == null) return;
+        tracks.getValue().changeSubtitle(item.getId(), index);
+        PlaybackControllerHelperKt.setSubtitleIndex(this, index);
+    }
+
     public void switchAudioStream(int index) {
         if (!(isPlaying() || isPaused()) || index < 0)
             return;
@@ -905,8 +935,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (!isTranscoding() && mVideoManager.setExoPlayerTrack(index, MediaStreamType.AUDIO, currentMediaSource.getMediaStreams())) {
             mCurrentOptions.setMediaSourceId(currentMediaSource.getId());
             mCurrentOptions.setAudioStreamIndex(index);
+            tracksChanged();
         } else {
             startSpinner();
+            // Another quality was on its way, so this goes on in that one
+            if (mNext != null) mCurrentOptions.setProfile(createProfile());
             mCurrentOptions.setMediaSourceId(currentMediaSource.getId());
             mCurrentOptions.setAudioStreamIndex(index);
             stop();
@@ -1000,6 +1033,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private static final int MOST_TRIES = 4;
     private NextStream mNext;
 
+    // The parts to skip, kept since another quality has the same ones
+    List<MediaSegmentDto> mSegments = Collections.emptyList();
+    UUID mSegmentsItem;
+
     /** Goes on in the quality that was chosen, with as little to notice as possible. */
     private void changeStream() {
         cancelNext();
@@ -1047,8 +1084,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         boolean converts = next.info.getPlayMethod() == PlayMethod.TRANSCODE;
         next.isReady = false;
         next.tries++;
-        next.at = BettsHandoverTiming.place(mVideoManager.getCurrentPosition(), mVideoManager.getAhead(), mVideoManager.isMoving(), converts);
-        Timber.i("Auto: getting ready to change at %s, now %s with %s ahead", next.at, mVideoManager.getCurrentPosition(), mVideoManager.getAhead());
+        next.at = BettsHandoverTiming.place(mVideoManager.getPlace(), mVideoManager.getAhead(), mVideoManager.isMoving(), converts);
+        Timber.i("Auto: getting ready to change at %s, now %s with %s ahead", next.at, mVideoManager.getPlace(), mVideoManager.getAhead());
         mVideoManager.prepareNext(api.getValue(), next.info, next.at, next.language, auto.getValue().isHeavy(), ready -> {
             if (mNext != next) return;
             if (!ready) {
@@ -1078,7 +1115,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 } else mHandler.postDelayed(this, 250);
                 return;
             }
-            switch (BettsHandoverTiming.step(mVideoManager.getCurrentPosition(), next.at, mVideoManager.isMoving())) {
+            switch (BettsHandoverTiming.step(mVideoManager.getPlace(), next.at, mVideoManager.isMoving())) {
                 case WAIT:
                     mHandler.postDelayed(this, 30);
                     break;
@@ -1087,7 +1124,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     break;
                 case AGAIN:
                     // The place went by, or someone jumped to another one
-                    if (next.tries >= MOST_TRIES) {
+                    // Paused, the place stays where it is, and starting again would also end the pause
+                    if (next.tries >= MOST_TRIES && !isPaused()) {
                         refreshStream();
                     } else {
                         prepareNext();
@@ -1115,8 +1153,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         needsTracks = true;
         mCurrentTranscodeStartTime = next.info.getPlayMethod() == PlayMethod.TRANSCODE ? Instant.now().toEpochMilli() : 0;
 
-        mVideoManager.startNext(next.at, next.language);
+        boolean isStarted = mVideoManager.startNext(next.at, next.language);
         playbackManager.getValue().stopEncoding(before);
+        if (!isStarted) {
+            refreshStream();
+            return;
+        }
         // The player forgets these with the old version
         PlaybackControllerHelperKt.applyMediaSegments(this, getCurrentlyPlayingItem(), false, () -> null);
         followConnection();
@@ -1128,6 +1170,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         cancelNext();
         auto.getValue().undo();
         followConnection();
+    }
+
+    /** Other sound or subtitles were picked, which the version that is being prepared doesn't have yet. */
+    void tracksChanged() {
+        if (mNext != null) changeStream();
     }
 
     private void cancelNext() {
@@ -1310,6 +1357,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 mPlaybackState = PlaybackState.PLAYING;
                 if (mFragment != null) mFragment.setFadingEnabled(true);
                 startReportLoop();
+                // The old place is no use anymore, and loading it would only slow down the new one
+                if (mNext != null && mNext.info != null) {
+                    mNext.tries = 0;
+                    prepareNext();
+                }
             }
         }
     }
