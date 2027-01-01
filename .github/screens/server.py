@@ -47,10 +47,10 @@ if os.environ.get("SCRIPT") in ("auto.sh", "auto2.sh", "jump.sh"):   # Heavy and
     def heavy(t, size, rate, d): run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"sine=d={d}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate, "-x264-params", "nal-hrd=cbr:keyint=48", "-c:a", "aac", f"{M}/movies/{t}/{t}.mp4")
     heavy("The Long Harbor (2025)", "1920x1080", "8M", 540); heavy("Blue Lantern (2011)", "3840x1600", "15M", 60)
 
-if os.environ.get("SCRIPT") == "trailer.sh":   # One that YouTube lets others play, and one that isn't there
-    for t, v in (("Copper Sky (2026)", "M7lc1UVf-VE"), ("Amber Coast (2010)", "aaaaaaaaaaa")):
+if os.environ.get("SCRIPT") == "trailer.sh":   # Some that YouTube lets others play, and one that isn't there
+    for t, ids in (("Copper Sky (2026)", ["aqz-KE-bpKQ", "jNQXAC9IVRw", "eRsGyueVLvQ", "M7lc1UVf-VE"]), ("Amber Coast (2010)", ["aaaaaaaaaaa"])):
         f = f"{M}/movies/{t}/movie.nfo"; x = open(f).read()
-        open(f, "w").write(x.replace("</movie>", f"<trailer>plugin://plugin.video.youtube/?action=play_video&amp;videoid={v}</trailer></movie>"))
+        open(f, "w").write(x.replace("</movie>", "".join(f"<trailer>plugin://plugin.video.youtube/play/?video_id={v}</trailer>" for v in ids) + "</movie>"))
 
 run("docker", "run", "-d", "--name", "jf", "-p", "8096:8096", "-v", f"{M}:/media:ro", "jellyfin/jellyfin:" + os.environ.get("JELLYFIN", "10.11.11"))
 def call(method, path, body=None, token=None):
