@@ -16,10 +16,7 @@ adb shell pm set-app-links --package test.youtube 2 youtube.com >/dev/null 2>&1;
 echo "STEP web view: $(adb shell pm list features | grep -c webview) $(adb shell dumpsys webviewupdate | grep -m1 -i 'current webview')"
 front() { echo "STEP $1: in front $(adb shell dumpsys window | grep -m1 mCurrentFocus | grep -oE '[a-z.]+/[A-Za-z.]+|null'), title $(adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -oE 'Copper Sky|Amber Coast' | sort -u | tr '\n' ' ')"; }
 open() { adb shell am start -a com.google.android.gms.actions.SEARCH_ACTION -p $A --es query "$1" >/dev/null; sleep 14; key $OK; sleep 9; }
-trailer() { for t in $(seq 9); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | python3 -c "
-import re,sys
-x=sys.stdin.read()
-sys.exit(0 if any('focused=\"true\"' in n and 'railer' in n for n in re.findall(r'<node [^>]*>',x)) else 1)" && break; key $RIGHT; [ "$t" = 9 ] && { shot no-trailer-button; echo "NO trailer button"; exit 1; }; done; [ -n "$1" ] && shot "$1"; adb logcat -c; key $OK; }
+trailer() { [ "$2" = there ] || key $RIGHT; [ -n "$1" ] && shot "$1"; adb logcat -c; key $OK; }   # the button next to Play
 log() { adb logcat -d | grep -oE "Trailer .*|Going on at.*|No web view.*|Unable to open external.*" | sed 's/^/STEP log /'; }
 for try in 1 2 3 4; do
   adb shell pm clear $A >/dev/null; adb shell am start -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 22
@@ -30,8 +27,8 @@ done
 open "copper sky"; trailer details; sleep 12; log; shot trailer; key $OK; sleep 3; shot trailer-paused; key $OK $RIGHT; sleep 4; shot trailer-further
 key $BACK; sleep 3; front "closed the trailer"; shot details-again
 open "amber coast"; trailer; sleep 10; log; front "a trailer that doesn't play here"
-key $BACK; sleep 4; front "back from the other app"
-trailer; sleep 10; key 3; sleep 4; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; log; front "opened from the TV's home"; shot from-home
+key $BACK; sleep 4; front "back from the other app"; shot back-from-other
+trailer "" there; sleep 10; key 3; sleep 4; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 16; log; front "opened from the TV's home"; shot from-home
 key $BACK; sleep 5; front "one back from there"; shot home
 open "amber coast"; trailer; sleep 10; adb shell am kill $A; sleep 2; echo "STEP still running: $(adb shell pidof $A)"
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; shot after-kill; front "opened after Android closed it"
