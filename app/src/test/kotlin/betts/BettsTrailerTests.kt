@@ -18,10 +18,13 @@ class BettsTrailerTests : FunSpec({
 		listOf("https://vimeo.com/123456789", "https://youtube.com/watch?v=short", "https://youtube.com/watch?v=M7lc1UVf-VEtoolong", "https://evil.com/?u=youtube.com/watch?v=M7lc1UVf-VE", "https://notyoutube.com/watch?v=M7lc1UVf-VE", "")
 			.map(::youtubeId).toSet() shouldBe setOf(null)
 	}
-	test("A place is kept for an hour") {
-		BettsPlace.isRecent(1_000, 61_000) shouldBe true
-		BettsPlace.isRecent(1_000, 3_601_000) shouldBe false
-		BettsPlace.isRecent(0, 1_798_000_000_000) shouldBe false
-		BettsPlace.isRecent(61_000, 1_000) shouldBe false
+	test("A place is kept until the TV is turned off") {
+		BettsPlace.isSameSitting(asleepThen = 90_000, asleepNow = 90_000, bootsThen = 4, bootsNow = 4) shouldBe true
+		BettsPlace.isSameSitting(asleepThen = 90_000, asleepNow = 90_002, bootsThen = 4, bootsNow = 4) shouldBe true
+		// Slept in between
+		BettsPlace.isSameSitting(asleepThen = 90_000, asleepNow = 700_000, bootsThen = 4, bootsNow = 4) shouldBe false
+		// Started again, with or without a count
+		BettsPlace.isSameSitting(asleepThen = 0, asleepNow = 0, bootsThen = 4, bootsNow = 5) shouldBe false
+		BettsPlace.isSameSitting(asleepThen = 90_000, asleepNow = 0, bootsThen = 0, bootsNow = 0) shouldBe false
 	}
 })

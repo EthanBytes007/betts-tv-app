@@ -33,5 +33,7 @@ key $BACK; sleep 5; front "one back from there"; shot home
 open "amber coast"; trailer; sleep 14; adb shell am kill $A; sleep 2; echo "STEP still running: $(adb shell pidof $A)"
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; shot after-kill; front "opened after Android closed it"
 if ! adb shell cat /sdcard/u.xml | grep -q "Amber Coast"; then key $OK; sleep 18; shot after-profile; front "after picking the profile"; fi; log
+key 3; sleep 2; open "amber coast"; trailer; sleep 14; key 223; sleep 5; key 224; sleep 4; adb shell dumpsys window | grep -q "mFocusedApp.*test.youtube" && key 3
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; front "opened after the TV was turned off"; shot after-off
 key 3; sleep 3; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n $A/org.jellyfin.androidtv.ui.startup.StartupActivity >/dev/null; sleep 20; front "opened later, without a trailer"
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught') $(adb logcat -d | grep -c 'FATAL EXCEPTION')"
