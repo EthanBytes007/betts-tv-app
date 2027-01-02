@@ -308,8 +308,10 @@ object BrowsingUtils {
 
 	@JvmStatic
 	fun createBrowseGridItemsRequest(parent: BaseItemDto): GetItemsRequest {
+		// A poster grid needs only light fields. The heavy ones (media sources, streams, chapters, trickplay) make
+		// each page huge, and a big library could stall part-way on a low-memory box; full data is fetched on select.
 		val baseRequest = GetItemsRequest(
-			fields = ItemRepository.itemFields,
+			fields = ItemRepository.browseFields,
 			parentId = parent.id,
 		)
 
