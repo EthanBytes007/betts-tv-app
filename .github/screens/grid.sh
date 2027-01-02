@@ -1,30 +1,28 @@
 #!/bin/bash
-# How far does the Movies side-menu grid actually load? The library has ~510 titles; the counter should match and scrolling should reach the end.
+# How far does a library grid (the side-menu "whole library" path, same as the Movies menu) actually load?
+# The test's "Documentaries" library holds ~510 films. Counter should match and scrolling should reach the end.
 . .github/screens/autolib.sh
 LEFT=21
-focus() { # press $2 until the focused node matches regex $1
-  for t in $(seq 22); do dump; python3 -c "
+focus() { for t in $(seq 22); do dump; python3 -c "
 import re,sys
 for n in re.findall(r'<node [^>]*>', open('u.xml').read()):
   if 'focused=\"true\"' in n and re.search(sys.argv[1], n): sys.exit(0)
 sys.exit(1)" "$1" && return 0; key "$2"; done; return 1; }
-counter() { dump; python3 -c "
-import re; v=[x for x in re.findall(r'text=\"([0-9][0-9,]+)\"', open('u.xml').read())]
-print(next((x for x in v if int(x.replace(',',''))>50), '?'))"; }
+maxloaded() { adb logcat -d | grep -oE 'itemsLoaded <[0-9]+>' | grep -oE '[0-9]+' | sort -n | tail -1; }
+total() { adb logcat -d | grep -oE 'from total <[0-9]+>' | grep -oE '[0-9]+' | tail -1; }
 
-sleep 4; key $LEFT; sleep 2; dump; shot drawer   # open the side menu
-focus 'text="Movies"' $DOWN || focus 'text="Movies"' $UP
-echo "STEP found Movies entry: $?"; key $OK; sleep 8; dump; shot grid
-echo "STEP counter at top: $(counter)"
-adb logcat -c
-for round in $(seq 46); do
+sleep 4; key $LEFT; sleep 2; dump; shot drawer
+focus 'text="Documentaries"' $DOWN; echo "STEP focused the library entry: $?"
+adb logcat -c; key $OK; sleep 9; dump; shot grid
+echo "STEP total the grid reports: $(total)   first load: $(maxloaded)"
+for round in $(seq 48); do
   key $DOWN; key $DOWN
-  if [ $((round % 8)) -eq 0 ]; then echo "STEP round $round counter=$(counter) maxLoaded=$(adb logcat -d | grep -oE 'itemsLoaded <[0-9]+>' | grep -oE '[0-9]+' | sort -n | tail -1)"; fi
+  if [ $((round % 8)) -eq 0 ]; then echo "STEP round $round: maxLoaded=$(maxloaded) total=$(total)"; fi
 done
-key $RIGHT; for r in $(seq 20); do key $DOWN; done   # push hard to the very bottom
-shot grid-bottom; dump
-echo "STEP final counter: $(counter)"
-echo "STEP max itemsLoaded seen: $(adb logcat -d | grep -oE 'itemsLoaded <[0-9]+>' | grep -oE '[0-9]+' | sort -n | tail -1)"
-adb logcat -d | grep -oE "Loading more items trigger pos <[0-9]+> itemsLoaded <[0-9]+> from total <[0-9]+> with chunkSize <[0-9]+>" | tail -12 | sed 's/^/STEP trig /'
-adb logcat -d | grep -oE "Creating items from [0-9]+ existing and [0-9]+ new, adapter size is [0-9]+" | tail -12 | sed 's/^/STEP set /'
+key $RIGHT; for r in $(seq 16); do key $DOWN; done
+sleep 3; shot grid-bottom
+echo "STEP FINAL maxLoaded=$(maxloaded) total=$(total)"
+echo "=== last load-more triggers"; adb logcat -d | grep -oE "Loading more items trigger pos <[0-9]+> itemsLoaded <[0-9]+> from total <[0-9]+> with chunkSize <[0-9]+>" | tail -10 | sed 's/^/STEP trig /'
+echo "=== last setItems"; adb logcat -d | grep -oE "Creating items from [0-9]+ existing and [0-9]+ new, adapter size is [0-9]+" | tail -10 | sed 's/^/STEP set /'
+echo "=== retrieve errors?"; adb logcat -d | grep -iE "retrieve|getItems|http" | grep -iE "error|exception|fail|401|403|500" | tail -6 | cut -c1-180 | sed 's/^/STEP err /'
 echo "STEP crashes: $(adb logcat -d | grep -c 'ACRA caught') $(adb logcat -d | grep -c 'FATAL EXCEPTION')"
