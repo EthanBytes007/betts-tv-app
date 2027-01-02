@@ -2,7 +2,7 @@
 # Fast scrolling (holding the d-pad) through a ~1200-title library. Does the batch loader keep up, or stall partway?
 . .github/screens/autolib.sh
 LEFT=21
-maxloaded() { adb logcat -d | grep -oE "Creating items from [0-9]+ existing and [0-9]+ new" | tail -1 | grep -oE "[0-9]+" | paste -sd+ | bc; }
+maxloaded() { adb logcat -d | grep -oE "Creating items from [0-9]+ existing and [0-9]+ new" | tail -1 | grep -oE "[0-9]+" | awk '{t+=$1} END{print t}'; }
 total() { adb logcat -d | grep -oE 'from total <[0-9]+>' | grep -oE '[0-9]+' | tail -1; }
 burst() { adb shell "for i in \$(seq $1); do input keyevent 20; done"; }   # rapid DOWN, on-device, no gaps
 
