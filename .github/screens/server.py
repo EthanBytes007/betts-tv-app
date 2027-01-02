@@ -30,13 +30,14 @@ for i, t in enumerate(["Amber Coast", "Blue Lantern", "Deep Water", "Glass Orcha
     open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>{2010+i}</year><mpaa>PG</mpaa></movie>")
 if os.environ.get("SCRIPT") == "grid.sh":   # Many movies, to see how far the grid loads
     base = f"{M}/movies/Amber Coast (2010)/Amber Coast (2010).mp4"
-    for i in range(485):
+    for i in range(1200):
         t = f"Reel {i:04d} (2000)"; d = f"{M}/movies/{t}"; os.makedirs(d, exist_ok=True)
         try: os.link(base, f"{d}/{t}.mp4")
         except OSError: shutil.copy(base, f"{d}/{t}.mp4")
         open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><year>2000</year><mpaa>PG</mpaa></movie>")
 
 for d in os.listdir(f"{M}/movies"):
+    if d.startswith("Reel "): continue
     for lang in ("en", "es"): open(f"{M}/movies/{d}/{d}.{lang}.srt", "w").write(f"1\n00:00:01,000 --> 00:0{9 if os.environ.get('SCRIPT') == 'auto3.sh' else 0}:50,000\nA made-up subtitle line\n")
 d = f"{M}/shows/Night Ferry (2025)"; os.makedirs(d + "/Season 01"); art(d, "Night Ferry", "#1b2a6b", "#7bd3c0")
 open(d + "/tvshow.nfo", "w").write(f"<tvshow><title>Night Ferry</title><plot>{plot}</plot><year>2025</year></tvshow>")
