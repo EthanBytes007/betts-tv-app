@@ -30,7 +30,7 @@ for i, t in enumerate(["Amber Coast", "Blue Lantern", "Deep Water", "Glass Orcha
     open(f"{d}/movie.nfo", "w").write(f"<movie><title>{t}</title><plot>{plot}</plot><year>{2010+i}</year><mpaa>PG</mpaa></movie>")
 if os.environ.get("SCRIPT") == "grid.sh":   # Many movies, to see how far the grid loads
     base = f"{M}/movies/Amber Coast (2010)/Amber Coast (2010).mp4"
-    for i in range(1200):
+    for i in range(600):
         t = f"Reel {i:04d} (2000)"; d = f"{M}/movies/{t}"; os.makedirs(d, exist_ok=True)
         try: os.link(base, f"{d}/{t}.mp4")
         except OSError: shutil.copy(base, f"{d}/{t}.mp4")
